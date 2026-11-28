@@ -151,9 +151,13 @@ def canonical_physical_manifest_signature_payload(raw_manifest_bytes: bytes) -> 
     ).encode("ascii")
 
 
-def _snapshot_bytes_mapping(value: object, field: str) -> dict[str, bytes]:
+def _snapshot_bytes_mapping(
+    value: object, field: str, *, maximum_entries: int
+) -> dict[str, bytes]:
     if type(value) is not dict:
         raise TypeError(f"{field} must be an exact dict")
+    if len(value) > maximum_entries:
+        raise ValueError(f"{field} exceeds the maximum {maximum_entries} entries")
     try:
         items = tuple(value.items())
     except RuntimeError as exc:
@@ -233,23 +237,23 @@ def _validate_original_receipt_bytes(value: object) -> bytes:
     return value
 
 
+def _validate_original_manifest_bytes(value: object) -> bytes:
+    if type(value) is not bytes:
+        raise TypeError("original_manifest_bytes must be exact bytes")
+    if not 1 <= len(value) <= MAX_PHYSICAL_MANIFEST_BYTES:
+        raise ValueError(
+            "original_manifest_bytes must be non-empty and within the physical-manifest size limit"
+        )
+    return value
+
+
 def _bind_receipt_manifest_and_artifacts(
     receipt,
     original_manifest_bytes: bytes,
     artifact_bytes_by_sha256: dict[str, bytes],
 ):
-    if type(original_manifest_bytes) is not bytes:
-        raise TypeError("original_manifest_bytes must be exact bytes")
-    if not 1 <= len(original_manifest_bytes) <= MAX_PHYSICAL_MANIFEST_BYTES:
-        raise ValueError(
-            "original_manifest_bytes must be non-empty and within the physical-manifest size limit"
-        )
     manifest = parse_unverified_physical_manifest(original_manifest_bytes)
-    supplied = _snapshot_bytes_mapping(
-        artifact_bytes_by_sha256, "artifact_bytes_by_sha256"
-    )
-    if len(supplied) > len(PHYSICAL_REQUIRED_ARTIFACT_TYPES) + 1:
-        raise ValueError("artifact byte mapping exceeds the exact physical-evidence artifact count")
+    supplied = artifact_bytes_by_sha256
 
     manifest_type = "PHYSICAL-EVIDENCE-MANIFEST"
     expected_types = set(PHYSICAL_REQUIRED_ARTIFACT_TYPES) | {manifest_type}
@@ -286,6 +290,10 @@ def _bind_receipt_manifest_and_artifacts(
 
     manifest_claim = receipt_by_type[manifest_type]
     manifest_digest = hashlib.sha256(original_manifest_bytes).hexdigest()
+    if supplied.get(manifest_digest) != original_manifest_bytes:
+        raise ValueError(
+            "artifact byte mapping must contain the exact original physical manifest bytes"
+        )
     if (
         manifest_claim.sha256 != manifest_digest
         or manifest_claim.byte_length != len(original_manifest_bytes)
@@ -369,8 +377,19 @@ def verify_independent_provenance_with_nested_signatures(
     local cryptographic and byte-binding check succeeds.
     """
     _validate_original_receipt_bytes(original_receipt_bytes)
+    _validate_original_manifest_bytes(original_manifest_bytes)
     if type(verified_trust_policy) is not VerifiedTrustPolicy:
         raise TypeError("verified_trust_policy must be an exact VerifiedTrustPolicy")
+    artifact_bytes = _snapshot_bytes_mapping(
+        artifact_bytes_by_sha256,
+        "artifact_bytes_by_sha256",
+        maximum_entries=len(PHYSICAL_REQUIRED_ARTIFACT_TYPES) + 1,
+    )
+    signature_bytes = _snapshot_bytes_mapping(
+        signature_bytes_by_sha256,
+        "signature_bytes_by_sha256",
+        maximum_entries=256,
+    )
     verified_at = _utc_instant(verification_time, "verification_time")
 
     root_attestation = verify_receipt_attestation_with_verified_policy(
@@ -385,14 +404,8 @@ def verify_independent_provenance_with_nested_signatures(
     manifest, manifest_digest, artifact_matches = _bind_receipt_manifest_and_artifacts(
         receipt,
         original_manifest_bytes,
-        artifact_bytes_by_sha256,
+        artifact_bytes,
     )
-
-    signature_bytes = _snapshot_bytes_mapping(
-        signature_bytes_by_sha256, "signature_bytes_by_sha256"
-    )
-    if len(signature_bytes) > 256:
-        raise ValueError("signature byte mapping exceeds the maximum 256 signatures")
     expected_signature_digests = {
         item.signature_sha256 for item in manifest.signatures
     }
@@ -503,6 +516,15 @@ def verify_independent_provenance_with_signed_policy_and_nested_signatures(
 ) -> PhysicalEvidenceSignatureChainInspection:
     """Deployment-facing raw-policy entry point; successful results remain blocked."""
     _validate_original_receipt_bytes(original_receipt_bytes)
+    _validate_original_manifest_bytes(original_manifest_bytes)
+    if type(artifact_bytes_by_sha256) is not dict:
+        raise TypeError("artifact_bytes_by_sha256 must be an exact dict")
+    if len(artifact_bytes_by_sha256) > len(PHYSICAL_REQUIRED_ARTIFACT_TYPES) + 1:
+        raise ValueError("artifact_bytes_by_sha256 exceeds the physical-evidence artifact count")
+    if type(signature_bytes_by_sha256) is not dict:
+        raise TypeError("signature_bytes_by_sha256 must be an exact dict")
+    if len(signature_bytes_by_sha256) > 256:
+        raise ValueError("signature_bytes_by_sha256 exceeds the maximum 256 signatures")
     if type(signed_policy_envelope_bytes) is not bytes:
         raise TypeError("signed_policy_envelope_bytes must be exact bytes")
     if not 1 <= len(signed_policy_envelope_bytes) <= MAX_POLICY_BYTES:
