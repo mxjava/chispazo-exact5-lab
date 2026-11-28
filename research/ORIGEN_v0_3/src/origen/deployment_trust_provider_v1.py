@@ -392,6 +392,7 @@ class DeploymentTrustInspection:
     operation_id_sha256: str | None = None
     operation_replayed: bool = False
     operation_receipt_sha256: str | None = None
+    accepted_external_evidence_watermark_sha256: str | None = None
 
 
 class TrustProviderUnavailable(RuntimeError):
@@ -1120,6 +1121,7 @@ def _read_verified_operation_receipt(
             operation_id_sha256=operation_id_sha256,
             operation_replayed=True,
             operation_receipt_sha256=hashlib.sha256(raw).hexdigest(),
+            accepted_external_evidence_watermark_sha256=document["accepted_external_evidence_watermark_sha256"],
         )
     except (TypeError, ValueError) as exc:
         raise TrustProviderUnavailable(
@@ -1248,6 +1250,89 @@ def _verify_committed_operation_receipt(
             operation_id_sha256=operation_id_sha256,
         ) from exc
     return actual_digest
+
+
+def _reconcile_replayed_operation_commit(
+    provider: DeploymentTrustProvider,
+    initial_snapshot: DeploymentTrustSnapshot,
+    commit: DeploymentTrustCommit,
+    *,
+    operation_id_sha256: str,
+    raw_policy_envelope_bytes: bytes,
+    raw_receipt_bytes: bytes,
+) -> DeploymentTrustInspection:
+    """Reconcile an idempotent CAS replay against a fresh snapshot and signed receipt."""
+    if not commit.operation_replayed:
+        raise ValueError("replay reconciliation requires an exact replay acknowledgement")
+    read_snapshot = getattr(provider, "read_snapshot", None)
+    if not callable(read_snapshot):
+        raise TrustProviderUnavailable(
+            "provider cannot refresh its snapshot after an idempotent CAS replay",
+            operation_id_sha256=operation_id_sha256,
+        )
+    try:
+        current_snapshot = _snapshot_copy(
+            read_snapshot(policy_domain=CLASSIC_POLICY_DOMAIN)
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "provider snapshot refresh failed after an idempotent CAS replay",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+
+    current_watermark_sha256 = _accepted_external_evidence_watermark_sha256(
+        current_snapshot.accepted_external_evidence_watermark
+    )
+    if (
+        current_snapshot.state_backend_id != initial_snapshot.state_backend_id
+        or current_snapshot.root_key_id != initial_snapshot.root_key_id
+        or current_snapshot.root_generation != initial_snapshot.root_generation
+        or current_snapshot.state_generation != commit.state_generation
+        or current_snapshot.accepted_policy_sequence != commit.policy_sequence
+        or current_snapshot.accepted_policy_envelope_sha256 != commit.policy_envelope_sha256
+        or current_snapshot.trusted_time_latest_utc != commit.trusted_time_latest_utc
+        or current_watermark_sha256 != commit.accepted_external_evidence_watermark_sha256
+    ):
+        raise TrustProviderUnavailable(
+            "idempotent CAS replay does not reconcile to the current provider snapshot",
+            operation_id_sha256=operation_id_sha256,
+        )
+
+    replay = _read_verified_operation_receipt(
+        provider,
+        current_snapshot,
+        operation_id_sha256=operation_id_sha256,
+        raw_policy_envelope_bytes=raw_policy_envelope_bytes,
+        raw_receipt_bytes=raw_receipt_bytes,
+    )
+    if replay is None:
+        raise TrustProviderUnavailable(
+            "idempotent CAS replay has no readable durable operation receipt",
+            operation_id_sha256=operation_id_sha256,
+        )
+    if (
+        commit.operation_id_sha256 != replay.operation_id_sha256
+        or commit.operation_receipt_sha256 is None
+        or commit.operation_receipt_sha256 != replay.operation_receipt_sha256
+        or commit.state_generation != replay.state_generation_after
+        or commit.outcome is not replay.state_outcome
+        or commit.policy_sequence != replay.policy_sequence
+        or commit.policy_envelope_sha256 != replay.policy_envelope_sha256
+        or commit.receipt_sha256 != replay.receipt_sha256
+        or commit.trusted_time_latest_utc != replay.time_window_end_utc
+        or commit.accepted_external_evidence_watermark_sha256
+        != replay.accepted_external_evidence_watermark_sha256
+        or replay.provisioning_record_sha256 != current_snapshot.provisioning_record_sha256
+        or replay.trust_configuration_sha256 != _trust_configuration_sha256(current_snapshot)
+        or replay.clock_source_id != current_snapshot.clock_source_id
+        or replay.clock_sample_sha256 != _clock_sample_sha256(current_snapshot)
+        or replay.clock_sample_valid_until_utc != current_snapshot.clock_sample_valid_until_utc
+    ):
+        raise TrustProviderUnavailable(
+            "idempotent CAS replay acknowledgement does not match the signed durable operation receipt",
+            operation_id_sha256=operation_id_sha256,
+        )
+    return replay
 
 
 def _trust_configuration_sha256(snapshot: DeploymentTrustSnapshot) -> str:
@@ -2041,6 +2126,16 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
             operation_id_sha256=operation_id_sha256,
         ) from exc
 
+    if commit.operation_replayed:
+        return _reconcile_replayed_operation_commit(
+            provider,
+            snapshot,
+            commit,
+            operation_id_sha256=operation_id_sha256,
+            raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+            raw_receipt_bytes=original_receipt_bytes,
+        )
+
     if commit.outcome in {
         TrustStateOutcome.CONFLICT,
         TrustStateOutcome.ROLLBACK,
@@ -2152,6 +2247,7 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         operation_id_sha256=operation_id_sha256,
         operation_replayed=commit.operation_replayed,
         operation_receipt_sha256=operation_receipt_digest,
+        accepted_external_evidence_watermark_sha256=next_external_evidence_watermark_sha256,
     )
 
 
