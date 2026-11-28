@@ -1,0 +1,57 @@
+{
+  "schema": "origen.chispazo.official-status-only.v1",
+  "observed_at_local": "2026-11-28T16:57:12-06:00",
+  "timezone": "America/Mexico_City",
+  "sources": {
+    "official_chispazo_results": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+    "official_chispazo_product_schedule": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+    "official_main_home_index": "https://www.loterianacional.gob.mx/home/index",
+    "official_commercializer_home_index": "https://comercializadores.loterianacional.gob.mx/home/",
+    "official_mask_index": "https://www.loterianacional.gob.mx/Mascarillas/Mascarillas"
+  },
+  "published_results": {
+    "contest_id": 12401,
+    "date": "2026-11-28",
+    "combination": [
+      "07",
+      "09",
+      "11",
+      "15",
+      "25"
+    ],
+    "first_place_winners": 3,
+    "second_place_winners": 212,
+    "third_place_winners": 4448,
+    "fourth_place_winners": 29656,
+    "total_winners": 34319,
+    "total_payout_mxn": "854974.56",
+    "source_observation": "Direct official results page at observation time shows contest 12401, date 28-Nov-2026 and the winning combination. The page does not print the modality in the result row.",
+    "modality_classification": "DE_LAS_TRES_SUPPORTED_BY_OFFICIAL_15_00_LISTING_AND_PRODUCT_SCHEDULE",
+    "modality_basis": "Official commercializer search-index snapshot lists Chispazo 12401 at 15:00; official Chispazo product page maps 15:00 to De las Tres. The direct commercializer HTML and direct main-home HTML are stale relative to this indexed listing."
+  },
+  "scheduled_classic": {
+    "contest_id": 12402,
+    "date": "2026-11-28",
+    "time_local": "21:00",
+    "source_observation": "Fresh official search-index snapshot of the Lotería Nacional home index lists Chispazo contest 12402 at 28-Nov-2026 21:00. Direct HTML open of home/index still shows 27-Nov contest 12400 and is stale.",
+    "modality_basis": "Official Chispazo product page maps 21:00 to Clásico.",
+    "classification": "OFFICIAL_SEARCH_INDEX_LISTING_WITH_STALE_DIRECT_HTML_CAVEAT_RESULT_NOT_YET_PUBLISHED"
+  },
+  "mask_index": {
+    "latest_visible_date": "2026-11-27",
+    "chispazo_mask_for_2026_11_28_visible": false,
+    "observation": "The direct official mask index lists results through 27-Nov-2026; no 28-Nov Chispazo mask is visible."
+  },
+  "physical_evidence_acquired_for_2026_11_28": false,
+  "source_original_bytes_captured": false,
+  "source_byte_sha256": "NOT_CAPTURED",
+  "canonical_history_append": false,
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE",
+  "source_caveats": {
+    "result_page": "Directly updated to contest 12401; result row does not explicitly name De las Tres.",
+    "commercializer_home_direct_html": "STALE at observation time; indexed snapshot is the source for 12401 15:00 schedule.",
+    "main_home_direct_html": "STALE at observation time; indexed snapshot is the source for 12402 21:00 schedule.",
+    "modality_mapping": "Official Chispazo product page explicitly maps 15:00 to De las Tres and 21:00 to Clásico.",
+    "physical_evidence": "No Acta, CS-11, weighing strip, calibration certificate, original recording, signed custody receipt or independent timestamp/ledger evidence acquired."
+  }
+}
