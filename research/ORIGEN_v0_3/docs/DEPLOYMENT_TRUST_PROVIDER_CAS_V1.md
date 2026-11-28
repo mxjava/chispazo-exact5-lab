@@ -653,11 +653,13 @@ acknowledgement, or signed-field mismatch raises
 not report success, issue a second CAS, or consume another timestamp nonce.
 The caller must reconcile/retry only with the same exact evidence operation ID.
 
-The provider implementation must atomically persist the state transition and
-signed operation receipt in one durable transaction. Application read-after-
-write verifies the provider's acknowledgement and exposed bytes; it does not
-prove storage durability, linearizability, or institutional operation. The
-synthetic provider tests exercise the contract only.
+The application also requires an active operation-receipt signer before
+attempting CAS; an absent signer fails before any provider write. The provider
+implementation must atomically persist the state transition and signed
+operation receipt in one durable transaction. Application read-after-write
+verifies the provider's acknowledgement and exposed bytes; it does not prove
+storage durability, linearizability, or institutional operation. The synthetic
+provider tests exercise the contract only.
 
 This ordering is necessary because an operation that committed before a policy
 rotation may contain policy bytes that are now below the live sequence floor.
