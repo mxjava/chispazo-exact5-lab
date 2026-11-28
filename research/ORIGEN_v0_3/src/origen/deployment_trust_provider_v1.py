@@ -1125,6 +1125,123 @@ def _read_verified_operation_receipt(
         ) from exc
 
 
+
+def _verify_committed_operation_receipt(
+    provider: DeploymentTrustProvider,
+    snapshot: DeploymentTrustSnapshot,
+    commit: DeploymentTrustCommit,
+    *,
+    verified_policy: VerifiedTrustPolicyV3,
+    operation_id_sha256: str,
+    raw_policy_envelope_bytes: bytes,
+    raw_receipt_bytes: bytes,
+    policy_digest: str,
+    receipt_digest: str,
+    expected_watermark_sha256: str,
+    trust_configuration_digest: str,
+    clock_sample_digest: str,
+    earliest: datetime,
+    latest: datetime,
+) -> str:
+    """Read back and verify the exact durable receipt acknowledged by the CAS."""
+    if commit.operation_replayed:
+        raise TrustProviderUnavailable(
+            "provider reported an unexpected operation replay after the pre-CAS lookup",
+            operation_id_sha256=operation_id_sha256,
+        )
+    if commit.operation_receipt_sha256 is None:
+        raise TrustProviderUnavailable(
+            "provider commit acknowledgement omits the durable operation receipt digest",
+            operation_id_sha256=operation_id_sha256,
+        )
+    reader = getattr(provider, "read_operation_receipt", None)
+    if not callable(reader):
+        raise TrustProviderUnavailable(
+            "provider cannot read back the durable operation receipt after CAS",
+            operation_id_sha256=operation_id_sha256,
+        )
+    try:
+        raw_operation_receipt = reader(
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            expected_state_backend_id=snapshot.state_backend_id,
+            operation_id_sha256=operation_id_sha256,
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "provider operation receipt read-back failed after CAS; durable outcome requires reconciliation",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+    if type(raw_operation_receipt) is not bytes or not raw_operation_receipt:
+        raise TrustProviderUnavailable(
+            "provider did not return the durable operation receipt acknowledged by CAS",
+            operation_id_sha256=operation_id_sha256,
+        )
+    actual_digest = hashlib.sha256(raw_operation_receipt).hexdigest()
+    if actual_digest != commit.operation_receipt_sha256:
+        raise TrustProviderUnavailable(
+            "provider durable operation receipt digest does not match the CAS acknowledgement",
+            operation_id_sha256=operation_id_sha256,
+        )
+
+    try:
+        document = _verify_deployment_trust_operation_receipt(
+            raw_operation_receipt,
+            snapshot=snapshot,
+            expected_operation_id_sha256=operation_id_sha256,
+            raw_policy_envelope_bytes=raw_policy_envelope_bytes,
+            raw_receipt_bytes=raw_receipt_bytes,
+        )
+        stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+        expected_fields = {
+            "policy_domain": CLASSIC_POLICY_DOMAIN,
+            "state_backend_id": snapshot.state_backend_id,
+            "operation_id_sha256": operation_id_sha256,
+            "policy_envelope_sha256": policy_digest,
+            "receipt_sha256": receipt_digest,
+            "policy_sequence": verified_policy.policy_sequence,
+            "state_generation_before": snapshot.state_generation,
+            "state_generation_after": commit.state_generation,
+            "outcome": commit.outcome.value,
+            "accepted_external_evidence_watermark_sha256": expected_watermark_sha256,
+            "trusted_time_latest_utc": stamp(commit.trusted_time_latest_utc),
+            "root_key_id": snapshot.root_key_id,
+            "root_generation": snapshot.root_generation,
+            "provisioning_record_sha256": snapshot.provisioning_record_sha256,
+            "trust_configuration_sha256": trust_configuration_digest,
+            "clock_source_id": snapshot.clock_source_id,
+            "clock_sample_sha256": clock_sample_digest,
+            "clock_sample_valid_until_utc": stamp(snapshot.clock_sample_valid_until_utc),
+            "time_window_start_utc": stamp(earliest),
+            "time_window_end_utc": stamp(latest),
+            "provider_key_id": snapshot.operation_receipt_key_id,
+        }
+        for field, expected in expected_fields.items():
+            if document[field] != expected:
+                raise ValueError(
+                    f"durable operation receipt does not bind the CAS {field}"
+                )
+        if (
+            snapshot.operation_receipt_key_id is None
+            or snapshot.operation_receipt_public_key_bytes is None
+        ):
+            raise ValueError("provider operation-receipt signing key is not provisioned")
+        _require_operation_receipt_key_authorized(
+            verified_policy,
+            snapshot,
+            provider_key_id=document["provider_key_id"],
+            provider_public_key_bytes=snapshot.operation_receipt_public_key_bytes,
+            earliest=earliest,
+            latest=latest,
+            expected_revoked=False,
+            require_validity_for_window=True,
+        )
+    except (TypeError, ValueError) as exc:
+        raise TrustProviderUnavailable(
+            "provider durable operation receipt failed exact-byte, signature, or CAS-binding verification",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+    return actual_digest
+
 def _trust_configuration_sha256(snapshot: DeploymentTrustSnapshot) -> str:
     """Fingerprint immutable deployment trust configuration, not its authenticity."""
     payload = {
@@ -1632,6 +1749,11 @@ def _commit_copy(value: object) -> DeploymentTrustCommit:
     operation_id_sha256 = value.operation_id_sha256
     if operation_id_sha256 is not None:
         _require_sha256(operation_id_sha256, "provider commit operation_id_sha256")
+    if type(value.operation_replayed) is not bool:
+        raise TypeError("provider commit operation_replayed must be an exact boolean")
+    operation_receipt_sha256 = value.operation_receipt_sha256
+    if operation_receipt_sha256 is not None:
+        _require_sha256(operation_receipt_sha256, "provider commit operation_receipt_sha256")
     return DeploymentTrustCommit(
         outcome=value.outcome,
         state_generation=value.state_generation,
@@ -1641,6 +1763,8 @@ def _commit_copy(value: object) -> DeploymentTrustCommit:
         accepted_external_evidence_watermark_sha256=accepted_watermark_sha256,
         receipt_sha256=receipt_sha256,
         operation_id_sha256=operation_id_sha256,
+        operation_replayed=value.operation_replayed,
+        operation_receipt_sha256=operation_receipt_sha256,
     )
 
 
@@ -1971,6 +2095,23 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
             "transaction outcome is unknown; reconcile durable provider state before retrying"
         )
 
+    operation_receipt_digest = _verify_committed_operation_receipt(
+        provider,
+        snapshot,
+        commit,
+        verified_policy=verified_policy,
+        operation_id_sha256=operation_id_sha256,
+        raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+        raw_receipt_bytes=original_receipt_bytes,
+        policy_digest=policy_digest,
+        receipt_digest=receipt_digest,
+        expected_watermark_sha256=next_external_evidence_watermark_sha256,
+        trust_configuration_digest=trust_configuration_digest,
+        clock_sample_digest=clock_sample_digest,
+        earliest=earliest,
+        latest=latest,
+    )
+
     return DeploymentTrustInspection(
         receipt_sha256=hashlib.sha256(original_receipt_bytes).hexdigest(),
         policy_envelope_sha256=policy_digest,
@@ -1993,6 +2134,8 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         timestamp_nonce_challenge_id=timestamp_nonce_challenge_id,
         timestamp_nonce_challenge_sha256=timestamp_nonce_challenge_sha256,
         operation_id_sha256=operation_id_sha256,
+        operation_replayed=False,
+        operation_receipt_sha256=operation_receipt_digest,
     )
 
 def _inspect_receipt_with_deployment_trust_provider_using_provider(
