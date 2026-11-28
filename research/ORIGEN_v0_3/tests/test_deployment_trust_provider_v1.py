@@ -183,7 +183,9 @@ class SyntheticTrustProvider:
         document["signature_b64"] = base64.b64encode(
             self.operation_receipt_private_key.sign(message)
         ).decode("ascii")
-        self.operation_receipt_records[operation_id_sha256] = _canonical(document)
+        raw_record = _canonical(document)
+        self.operation_receipt_records[operation_id_sha256] = raw_record
+        return raw_record
 
     def _consume_timestamp_nonce_challenge(self, challenge_id):
         challenge = self.pending_timestamp_nonce_challenge
@@ -245,17 +247,16 @@ class SyntheticTrustProvider:
                 self.snapshot.trusted_time_latest_utc,
             )
         if operation_id_sha256 in self.operation_commits:
-            return DeploymentTrustCommit(
-                TrustStateOutcome.IDEMPOTENT,
-                self.snapshot.state_generation,
-                policy_sequence,
-                policy_envelope_sha256,
-                self.snapshot.trusted_time_latest_utc,
-                _accepted_external_evidence_watermark_sha256(
-                    self.snapshot.accepted_external_evidence_watermark
+            existing = self.operation_commits[operation_id_sha256]
+            existing_receipt = self.operation_receipt_records.get(operation_id_sha256)
+            return replace(
+                existing,
+                operation_replayed=True,
+                operation_receipt_sha256=(
+                    None
+                    if existing_receipt is None
+                    else hashlib.sha256(existing_receipt).hexdigest()
                 ),
-                hashlib.sha256(raw_receipt_bytes).hexdigest(),
-                operation_id_sha256,
             )
         if self.fail_commit:
             raise OSError("synthetic durable commit failure")
@@ -502,8 +503,7 @@ class SyntheticTrustProvider:
                 hashlib.sha256(raw_receipt_bytes).hexdigest(),
                 operation_id_sha256,
             )
-            self.operation_commits[operation_id_sha256] = commit
-            self._persist_operation_receipt(
+            raw_operation_receipt = self._persist_operation_receipt(
                 expected_state_generation=expected_state_generation,
                 expected_trust_configuration_sha256=expected_trust_configuration_sha256,
                 expected_clock_sample_sha256=expected_clock_sample_sha256,
@@ -516,6 +516,11 @@ class SyntheticTrustProvider:
                 operation_id_sha256=operation_id_sha256,
                 commit=commit,
             )
+            commit = replace(
+                commit,
+                operation_receipt_sha256=hashlib.sha256(raw_operation_receipt).hexdigest(),
+            )
+            self.operation_commits[operation_id_sha256] = commit
             return commit
 
         if policy_advanced:
@@ -546,8 +551,7 @@ class SyntheticTrustProvider:
             hashlib.sha256(raw_receipt_bytes).hexdigest(),
             operation_id_sha256,
         )
-        self.operation_commits[operation_id_sha256] = commit
-        self._persist_operation_receipt(
+        raw_operation_receipt = self._persist_operation_receipt(
             expected_state_generation=expected_state_generation,
             expected_trust_configuration_sha256=expected_trust_configuration_sha256,
             expected_clock_sample_sha256=expected_clock_sample_sha256,
@@ -560,6 +564,11 @@ class SyntheticTrustProvider:
             operation_id_sha256=operation_id_sha256,
             commit=commit,
         )
+        commit = replace(
+            commit,
+            operation_receipt_sha256=hashlib.sha256(raw_operation_receipt).hexdigest(),
+        )
+        self.operation_commits[operation_id_sha256] = commit
         return commit
 
 
