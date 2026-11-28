@@ -2105,5 +2105,42 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+    def test_commit_acknowledgement_must_bind_persisted_operation_receipt_digest(self):
+        original_compare = self.provider.compare_and_advance
+
+        def mismatched_receipt_digest(**kwargs):
+            commit = original_compare(**kwargs)
+            return replace(commit, operation_receipt_sha256="0" * 64)
+
+        self.provider.compare_and_advance = mismatched_receipt_digest
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "operation receipt",
+        ):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 1)
+
+    def test_successful_commit_must_be_reconciled_to_exact_persisted_operation_receipt(self):
+        original_reader = self.provider.read_operation_receipt
+        reads = 0
+
+        def receipt_disappears_after_commit(**kwargs):
+            nonlocal reads
+            reads += 1
+            if reads >= 2:
+                return None
+            return original_reader(**kwargs)
+
+        self.provider.read_operation_receipt = receipt_disappears_after_commit
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "operation receipt",
+        ):
+            self.inspect()
+        self.assertEqual(reads, 2)
+        self.assertEqual(self.provider.commit_count, 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
