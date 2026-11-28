@@ -716,3 +716,33 @@ synthetic. No external provider, operation ledger, signing key, or durable
 retention service is deployed. The lookup interface is not evidence that a
 provider is authentic or independent. Production remains
 BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
+
+### Concurrent same-operation CAS replay after a preflight miss
+
+A caller can read the durable operation-receipt index and receive `None`, then
+lose the race to another worker that commits the same exact stable operation ID
+before the caller's own CAS reaches the provider. The provider's idempotency
+lookup inside the linearizable CAS must return the original commit fields and
+set `operation_replayed=true`; it must not apply the state transition or
+consume the timestamp nonce again.
+
+The replay response preserves the original signed operation outcome and
+original before/after generation pair. It is not rewritten as a new
+`IDEMPOTENT` transition: that would contradict the durable operation receipt
+for an original `ADVANCED`, `TIME_ADVANCED`, or evidence-advance operation.
+The application accepts this post-CAS replay only after checking all ordinary
+acknowledgement bindings and reading back the exact provider-signed operation
+receipt. The signed record must match the exact stable operation ID, original
+policy/receipt bytes, original outcome, original generation transition,
+trusted-time interval, provider configuration, and evidence watermark.
+The returned inspection preserves `operation_replayed=true`.
+
+A missing or mismatched read-back, changed operation fields, altered receipt
+digest, invalid signature, or provider exception remains an unknown outcome;
+the application does not retry CAS, consume a second nonce, or report success.
+This synthetic regression exercises the race in which the pre-CAS lookup
+returns `None`, a concurrent worker commits, and the current worker receives
+the provider's signed idempotent replay. It does not prove real-provider
+linearizability or durable storage. Production remains
+`BLOCKED / RESEARCH_ONLY_NO_EDGE`.
