@@ -29,6 +29,7 @@ from origen.trust_policy_envelope_v1 import (
     verify_signed_trust_policy,
 )
 from origen.trust_verifier_v1 import CryptographicallyVerifiedReceipt
+from origen.trust_receipt_v1 import MAX_TRUST_RECEIPT_BYTES
 from test_trust_verifier_v1 import signed_receipt
 
 
@@ -193,6 +194,34 @@ class TestVerifiedPolicyReceiptBridgeV1(unittest.TestCase):
             self.verify(tampered, root_public, verified_policy)
 
 
+
+    def test_raw_policy_entrypoint_rejects_invalid_receipt_before_policy_verification(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        cases = (
+            ("non-bytes", bytearray(receipt_bytes), TypeError, "exact bytes"),
+            ("empty", b"", ValueError, "must not be empty"),
+            (
+                "oversized",
+                b"x" * (MAX_TRUST_RECEIPT_BYTES + 1),
+                ValueError,
+                "must not exceed",
+            ),
+        )
+        for label, invalid_receipt, error_type, message in cases:
+            with self.subTest(label=label):
+                with patch(
+                    "origen.independent_trust_adapter.verify_signed_trust_policy"
+                ) as policy_verifier:
+                    with self.assertRaisesRegex(error_type, message):
+                        inspect_independent_provenance_with_signed_policy(
+                            invalid_receipt,
+                            signed_policy_envelope_bytes=policy_bytes,
+                            pinned_root_public_key_bytes=root_public,
+                            expected_root_key_id="offline-root-2026",
+                            minimum_policy_sequence=7,
+                            verification_time=NOW,
+                        )
+                    policy_verifier.assert_not_called()
 
     def test_raw_signed_policy_entrypoint_verifies_receipt_and_stays_blocked(self):
         receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
