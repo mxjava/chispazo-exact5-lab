@@ -629,6 +629,36 @@ The provider contract is:
   never falls through to ordinary policy verification after a provider has
   returned a purported record that fails verification.
 
+
+### CAS acknowledgement and read-after-write receipt binding
+
+A successful `compare_and_advance` acknowledgement must include both
+`operation_replayed=false` and the SHA-256 digest of the durable signed
+operation receipt atomically persisted for this exact operation ID. The
+application preserves and validates those fields rather than silently dropping
+them during acknowledgement copying.
+
+After CAS, the application performs a read-after-write lookup using the same
+fixed CLASSIC domain, state backend ID and operation ID. It requires exact
+non-empty bytes, checks their SHA-256 against the CAS acknowledgement, verifies
+the provider Ed25519 signature, and compares every signed field to the snapshot,
+policy, receipt, clock sample, state-generation transition, outcome and
+resulting external-evidence watermark used by that CAS. The signer must be the
+active key authorized by the same root-signed V3 policy for
+`DEPLOYMENT_STATE_PROVIDER / OPERATION_RECEIPT`.
+
+A missing record, mismatched digest, unexpected replay flag, malformed
+acknowledgement, or signed-field mismatch raises
+`TrustProviderUnavailable` with the stable operation ID. The application does
+not report success, issue a second CAS, or consume another timestamp nonce.
+The caller must reconcile/retry only with the same exact evidence operation ID.
+
+The provider implementation must atomically persist the state transition and
+signed operation receipt in one durable transaction. Application read-after-
+write verifies the provider's acknowledgement and exposed bytes; it does not
+prove storage durability, linearizability, or institutional operation. The
+synthetic provider tests exercise the contract only.
+
 This ordering is necessary because an operation that committed before a policy
 rotation may contain policy bytes that are now below the live sequence floor.
 The provider must retain the signed durable operation receipt and make it
