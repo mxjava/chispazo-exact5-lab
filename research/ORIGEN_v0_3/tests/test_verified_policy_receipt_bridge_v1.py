@@ -223,6 +223,19 @@ class TestVerifiedPolicyReceiptBridgeV1(unittest.TestCase):
                         )
                     policy_verifier.assert_not_called()
 
+    def test_noncanonical_signed_policy_bytes_are_rejected_at_deployment_entrypoint(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        noncanonical = b" " + policy_bytes + b"\n"
+        with self.assertRaisesRegex(ValueError, "canonical JSON encoding"):
+            inspect_independent_provenance_with_signed_policy(
+                receipt_bytes,
+                signed_policy_envelope_bytes=noncanonical,
+                pinned_root_public_key_bytes=root_public,
+                expected_root_key_id="offline-root-2026",
+                minimum_policy_sequence=7,
+                verification_time=NOW,
+            )
+
     def test_raw_signed_policy_entrypoint_verifies_receipt_and_stays_blocked(self):
         receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
         result = inspect_independent_provenance_with_signed_policy(
