@@ -50,6 +50,18 @@ def _normalize_signed_policy_verification_time(value: object) -> datetime:
     except Exception as exc:
         raise ValueError("verification_time cannot be normalized to UTC") from exc
 
+def _validate_original_receipt_bytes(value: object) -> bytes:
+    """Reject invalid or oversized receipt inputs before cryptographic work."""
+    if type(value) is not bytes:
+        raise TypeError("original_receipt_bytes must be exact bytes")
+    if not value:
+        raise ValueError("original_receipt_bytes must not be empty")
+    if len(value) > MAX_TRUST_RECEIPT_BYTES:
+        raise ValueError(
+            f"original_receipt_bytes must not exceed {MAX_TRUST_RECEIPT_BYTES} bytes"
+        )
+    return value
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,14 +90,7 @@ def inspect_independent_provenance_with_policy(
     independent custody are verified by provisioned services, the returned
     provenance status is always BLOCKED_PROVENANCE.
     """
-    if type(original_receipt_bytes) is not bytes:
-        raise TypeError("original_receipt_bytes must be exact bytes")
-    if not original_receipt_bytes:
-        raise ValueError("original_receipt_bytes must not be empty")
-    if len(original_receipt_bytes) > MAX_TRUST_RECEIPT_BYTES:
-        raise ValueError(
-            f"original_receipt_bytes must not exceed {MAX_TRUST_RECEIPT_BYTES} bytes"
-        )
+    _validate_original_receipt_bytes(original_receipt_bytes)
     root_attestation = verify_receipt_attestation_with_verified_policy(
         original_receipt_bytes,
         verified_policy,
@@ -136,6 +141,8 @@ def inspect_independent_provenance_with_signed_policy(
     time. It verifies only the root receipt attestation, not nested signatures,
     RFC 3161, ledger inclusion, physical truth or independent custody.
     """
+    # Bound and type-check the untrusted receipt before policy parsing or signature work.
+    _validate_original_receipt_bytes(original_receipt_bytes)
     if type(signed_policy_envelope_bytes) is not bytes:
         raise TypeError("signed_policy_envelope_bytes must be exact bytes")
     if not signed_policy_envelope_bytes:
@@ -176,12 +183,5 @@ def verify_independent_provenance(original_receipt_bytes: bytes) -> ProvenanceSt
     Its return type has no AUTHENTICATED member, so this module cannot issue
     an authenticated status.
     """
-    if type(original_receipt_bytes) is not bytes:
-        raise TypeError("original_receipt_bytes must be exact bytes")
-    if not original_receipt_bytes:
-        raise ValueError("original_receipt_bytes must not be empty")
-    if len(original_receipt_bytes) > MAX_TRUST_RECEIPT_BYTES:
-        raise ValueError(
-            f"original_receipt_bytes must not exceed {MAX_TRUST_RECEIPT_BYTES} bytes"
-        )
+    _validate_original_receipt_bytes(original_receipt_bytes)
     return ProvenanceStatus.BLOCKED_PROVENANCE
