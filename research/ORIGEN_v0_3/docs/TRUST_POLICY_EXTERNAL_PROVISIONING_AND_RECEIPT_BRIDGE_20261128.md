@@ -188,3 +188,20 @@ short-circuiting on invalid receipt signatures, unexpected gate status, and
 backend-error propagation. This is a fail-closed orchestration contract only:
 the current public adapter remains unprovisioned and returns BLOCKED. No
 authenticated provenance status is added.
+
+## 10. Official institutional source check — SGVO-PRO-05 revision 39
+
+The official Lotería Nacional public PDF for **SGVO-PRO-05, Procedimiento Sorteos Electrónicos**, identifies revision 39 and publication date 20-Mar-2026:
+
+https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
+
+Relevant published procedure details:
+
+- It defines “Firma Electrónica” generically as an algorithm generated to guarantee the veracity and integrity of a document/file (PDF glossary, page 30).
+- It describes the participation-file signature being recorded before the draw on removable media and delivered by the Lotería IT representative to the SEGOB inspector for deposit in an OIC-controlled safe (policy 8, PDF page 5).
+- It describes checking that the first and last four digits in the electronic-signature record match, and retaining the CD II and printed form with the SEGOB inspector/OIC (activities 18–19, PDF page 19).
+- It explicitly maps Chispazo's winner relation and associated basic/result/mask reports in its product matrix (PDF pages 6–7).
+
+A text search of this public procedure found no published **SHA-256**, **RFC 3161**, certificate, or public-key specification. This is a limit of the public document, not proof that Lotería has no internal cryptographic infrastructure. The procedure is a verified institutional process source, but it does **not** provision an independently verifiable trust anchor for this repository.
+
+The PDF was read through the official URL; original binary bytes were not captured in this run and its SHA-256 remains **NOT_CAPTURED**. Do not substitute a synthetic Ed25519 root or infer a public key from the procedure.
