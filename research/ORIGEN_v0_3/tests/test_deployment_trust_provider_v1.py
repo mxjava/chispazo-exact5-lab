@@ -2115,6 +2115,20 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+
+    def test_missing_operation_receipt_signer_fails_before_cas(self):
+        self.provider.snapshot = replace(
+            self.provider.snapshot,
+            operation_receipt_key_id=None,
+            operation_receipt_public_key_bytes=None,
+        )
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "operation-receipt signing key is not provisioned",
+        ):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
     def test_successful_commit_returns_verified_durable_operation_receipt_digest(self):
         result = self.inspect()
         raw_record = self.provider.operation_receipt_records[result.operation_id_sha256]
