@@ -256,3 +256,4 @@
 
 - 2026-11-28: Added a raw signed-policy deployment entrypoint for the receipt/provenance bridge; exact envelope verification is performed inside the call, caller-supplied VerifiedTrustPolicy substitution is excluded at that boundary, and provenance remains BLOCKED.
 - 2026-11-28: Re-enter the public independent-provenance gate after receipt root-attestation verification; require the exact BLOCKED enum, preserve original receipt-byte identity, and fail on unexpected gate results or errors.
+- 2026-11-28: Audited official SGVO-PRO-05 revision 39 for the public electronic-signature process; it documents CD II/OIC custody and a generic integrity algorithm but publishes no SHA-256, RFC 3161, certificate or public-key anchor. No institutional root is provisioned from this source.
