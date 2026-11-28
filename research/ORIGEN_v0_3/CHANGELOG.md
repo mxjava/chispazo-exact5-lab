@@ -253,3 +253,21 @@
 - Home index shows a 23-Nov 15:00 card numbered 12391, but the rendered card does not explicitly name the product; it is not bound to the Chispazo target register. No 23-Nov 21:00 Classic contest ID or result was visible.
 - No new draw-specific primary physical evidence was obtained. The official 22-Nov PDF could be browser-rendered but not downloaded as original bytes; SHA-256 remains NOT_CAPTURED. SGVO-PRO-05 revision 39 remains procedural reference only.
 - No canonical append, V294 change, main write, merge, promotion, prospective score, or eligibility change.
+
+- 2026-11-28: Added a raw signed-policy deployment entrypoint for the receipt/provenance bridge; exact envelope verification is performed inside the call, caller-supplied VerifiedTrustPolicy substitution is excluded at that boundary, and provenance remains BLOCKED.
+- 2026-11-28: Re-enter the public independent-provenance gate after receipt root-attestation verification; require the exact BLOCKED enum, preserve original receipt-byte identity, and fail on unexpected gate results or errors.
+- 2026-11-28: Audited official SGVO-PRO-05 revision 39 for the public electronic-signature process; it documents CD II/OIC custody and a generic integrity algorithm but publishes no SHA-256, RFC 3161, certificate or public-key anchor. No institutional root is provisioned from this source.
+
+
+## Raw receipt preflight before signed-policy verification (2026-11-28)
+
+- Regression-first test commit `61dc73ad5a622cd4ee64dfbca4e9d032bf88b1c9` reproduced that the deployment-facing signed-policy entrypoint verified/parses the policy before rejecting a non-bytes, empty, or oversized original receipt. ORIGEN isolated run `46188993597` failed in all three subcases (498 tests run); the general CI run `46188993493` was still running at the time of the fix.
+- Added one shared exact-bytes/nonempty/maximum-size receipt validator and invoke it before signed-policy verification, as well as from the object-taking bridge and public blocked gate.
+- Regression tests use only synthetic policy/receipt fixtures. This is an input-order/resource-bound fix; it does not authenticate provisioning, time, physical evidence, external ledger or custody. Provenance remains `BLOCKED_PROVENANCE`.
+
+
+## Canonical raw signed-policy envelope bytes (2026-11-28)
+
+- Regression-first commit `11b940b9fb1538ac991cf76fad11c20ce36596b0` supplied valid leading/trailing whitespace around an otherwise correctly signed envelope. ORIGEN isolated run `46189329584` reproduced the defect: **499 tests, one failure**, because the deployment-facing verifier accepted the alternate raw representation.
+- The verifier now requires the complete received envelope bytes, including the signature member, to equal the canonical UTF-8 JSON serialization before Ed25519 verification. This binds `envelope_sha256` to one exact signed representation.
+- The regression uses synthetic keys and receipts. Root provisioning, anti-rollback persistence, trusted time, nested signatures, RFC 3161, ledger and custody remain unprovisioned; provenance stays blocked.

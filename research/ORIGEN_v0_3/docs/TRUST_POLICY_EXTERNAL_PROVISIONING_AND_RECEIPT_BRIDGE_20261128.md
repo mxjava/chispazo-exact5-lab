@@ -148,3 +148,62 @@ fixture is not a substitute for any of these external proofs.
 - Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
 
 This design is not authorization to promote any branch or enable production.
+
+## 8. Deployment-facing raw-envelope entrypoint (research implementation)
+
+The follow-on integration exposes
+`inspect_independent_provenance_with_signed_policy`. It accepts the exact
+signed policy-envelope bytes plus the caller/deployment root pin, root key ID,
+minimum sequence and verification instant. It normalizes the original
+caller-supplied timezone once, verifies the exact raw envelope inside the
+function, and only then verifies the original receipt with the verifier-created
+policy. The deployment-facing function does not accept a prebuilt
+`VerifiedTrustPolicy` object.
+
+Before parsing or verifying the policy envelope, the deployment-facing entrypoint now rejects a non-exact-bytes receipt, an empty receipt, or a receipt exceeding `MAX_TRUST_RECEIPT_BYTES`. This avoids spending cryptographic/parser work on an invalid or oversized receipt. The same shared validator is used by the object-taking bridge and public fail-closed gate.
+
+Synthetic adversarial tests cover signed-envelope mutation, wrong root pin,
+wrong root key ID, rollback floor, exact raw-envelope input, absence of a
+caller-supplied policy-object parameter, and single sampling of a stateful
+timezone. The lower-level object-taking function remains available as a
+diagnostic primitive.
+
+This closes object substitution at this API boundary; it is not an
+institutional trust boundary. The root pin, key ID, sequence floor and clock
+remain caller/deployment supplied. The original public
+`verify_independent_provenance` boundary remains fail-closed, and successful
+inspection remains `BLOCKED_PROVENANCE`. No nested physical signatures,
+RFC 3161, external ledger, witness quorum, physical truth, or independent
+custody is authenticated by this increment.
+
+## 9. Public independent-provenance gate re-entry
+
+The policy/receipt bridge now invokes the public
+`verify_independent_provenance` boundary only after the exact receipt root
+attestation succeeds. It passes the same immutable receipt-bytes object and
+requires the exact `ProvenanceStatus.BLOCKED_PROVENANCE` enum member. An
+unexpected type/value raises a contract error; backend exceptions propagate.
+A receipt-signature failure prevents the independent gate from being called.
+
+Four additional synthetic tests cover call ordering and object identity,
+short-circuiting on invalid receipt signatures, unexpected gate status, and
+backend-error propagation. This is a fail-closed orchestration contract only:
+the current public adapter remains unprovisioned and returns BLOCKED. No
+authenticated provenance status is added.
+
+## 10. Official institutional source check — SGVO-PRO-05 revision 39
+
+The official Lotería Nacional public PDF for **SGVO-PRO-05, Procedimiento Sorteos Electrónicos**, identifies revision 39 and publication date 20-Mar-2026:
+
+https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
+
+Relevant published procedure details:
+
+- It defines “Firma Electrónica” generically as an algorithm generated to guarantee the veracity and integrity of a document/file (PDF glossary, page 30).
+- It describes the participation-file signature being recorded before the draw on removable media and delivered by the Lotería IT representative to the SEGOB inspector for deposit in an OIC-controlled safe (policy 8, PDF page 5).
+- It describes checking that the first and last four digits in the electronic-signature record match, and retaining the CD II and printed form with the SEGOB inspector/OIC (activities 18–19, PDF page 19).
+- It explicitly maps Chispazo's winner relation and associated basic/result/mask reports in its product matrix (PDF pages 6–7).
+
+A text search of this public procedure found no published **SHA-256**, **RFC 3161**, certificate, or public-key specification. This is a limit of the public document, not proof that Lotería has no internal cryptographic infrastructure. The procedure is a verified institutional process source, but it does **not** provision an independently verifiable trust anchor for this repository.
+
+The PDF was read through the official URL; original binary bytes were not captured in this run and its SHA-256 remains **NOT_CAPTURED**. Do not substitute a synthetic Ed25519 root or infer a public key from the procedure.
