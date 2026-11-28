@@ -49,6 +49,8 @@ MAX_CLOCK_SAMPLE_BYTES = 4096
 MAX_OPERATION_RECEIPT_BYTES = 8192
 MAX_OPERATION_RECEIPT_RETIRED_KEYS = 16
 OPERATION_RECEIPT_SCHEMA = "origen.deployment-trust-operation-receipt.v1"
+OPERATION_RECEIPT_SIGNER_ROLE = "DEPLOYMENT_STATE_PROVIDER"
+OPERATION_RECEIPT_ARTIFACT_TYPE = "OPERATION_RECEIPT"
 _CLOCK_SAMPLE_UTC = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z\Z"
 )
@@ -1004,6 +1006,63 @@ def _read_verified_operation_receipt(
             raw_policy_envelope_bytes=raw_policy_envelope_bytes,
             raw_receipt_bytes=raw_receipt_bytes,
         )
+        # A provider signature is not a substitute for the root-signed role
+        # delegation that authorized its key when the operation was committed.
+        # Replay is checked against the original policy at the signed operation
+        # time, before applying the current policy sequence floor.
+        if (
+            document["root_generation"] != snapshot.root_generation
+            or document["root_key_id"] != snapshot.root_key_id
+        ):
+            raise ValueError(
+                "operation receipt root generation/key differs from the current pinned root; "
+                "historical root rollover chain is not provisioned"
+            )
+        original_window_start = _clock_sample_timestamp(
+            document["time_window_start_utc"], "operation receipt time_window_start_utc"
+        )
+        original_window_end = _clock_sample_timestamp(
+            document["time_window_end_utc"], "operation receipt time_window_end_utc"
+        )
+        original_policy = verify_signed_trust_policy_v3(
+            raw_policy_envelope_bytes,
+            pinned_root_public_key_bytes=snapshot.root_public_key_bytes,
+            expected_root_key_id=snapshot.root_key_id,
+            expected_policy_domain=CLASSIC_POLICY_DOMAIN,
+            minimum_policy_sequence=1,
+            verification_time=original_window_end,
+        )
+        if original_policy.policy_sequence != document["policy_sequence"]:
+            raise ValueError("operation receipt policy sequence does not match its original signed policy")
+        if not (
+            original_policy.issued_at_utc <= original_window_start
+            and original_policy.not_before_utc <= original_window_start
+            and original_window_end < original_policy.expires_at_utc
+        ):
+            raise ValueError(
+                "original signed policy does not cover the complete operation receipt time window"
+            )
+        provider_key_id = document["provider_key_id"]
+        if provider_key_id == snapshot.operation_receipt_key_id:
+            provider_key_bytes = snapshot.operation_receipt_public_key_bytes
+        else:
+            retired_matches = [
+                key for key in snapshot.operation_receipt_retired_keys
+                if key.key_id == provider_key_id
+            ]
+            if len(retired_matches) != 1:
+                raise ValueError("historical operation receipt key is not uniquely retained")
+            provider_key_bytes = retired_matches[0].public_key_bytes
+        _require_operation_receipt_key_authorized(
+            original_policy,
+            snapshot,
+            provider_key_id=provider_key_id,
+            provider_public_key_bytes=provider_key_bytes,
+            earliest=original_window_start,
+            latest=original_window_end,
+            expected_revoked=False,
+            require_validity_for_window=True,
+        )
         state_generation_after = document["state_generation_after"]
         if state_generation_after > snapshot.state_generation:
             raise ValueError("operation receipt is ahead of the current provider state generation")
@@ -1260,6 +1319,102 @@ def _require_clock_sample_key_authorized(
     )
     if required not in verified_policy.key_authorizations:
         raise ValueError("root-signed policy does not authorize clock-sample attestation role")
+
+
+def _require_operation_receipt_key_authorized(
+    verified_policy: VerifiedTrustPolicyV3,
+    snapshot: DeploymentTrustSnapshot,
+    *,
+    provider_key_id: str,
+    provider_public_key_bytes: bytes,
+    earliest: datetime,
+    latest: datetime,
+    expected_revoked: bool = False,
+    expected_valid_from_utc: datetime | None = None,
+    expected_valid_until_utc: datetime | None = None,
+    require_validity_for_window: bool = True,
+) -> None:
+    """Bind one provider receipt key to the root-signed V3 role matrix."""
+    matches = [
+        key for key in verified_policy.policy.issuer_keys
+        if key.issuer_id == snapshot.state_backend_id
+        and key.key_id == provider_key_id
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            "root-signed policy does not contain exactly one provider operation receipt signer key"
+        )
+    key = matches[0]
+    if key.public_key_bytes != provider_public_key_bytes:
+        raise ValueError(
+            "provider operation receipt public key does not match the root-authorized key"
+        )
+    if key.revoked is not expected_revoked:
+        raise ValueError(
+            "provider operation receipt key revocation state does not match the root-signed policy"
+        )
+    required = (
+        snapshot.state_backend_id,
+        provider_key_id,
+        OPERATION_RECEIPT_SIGNER_ROLE,
+        (OPERATION_RECEIPT_ARTIFACT_TYPE,),
+    )
+    if required not in verified_policy.key_authorizations:
+        raise ValueError(
+            "root-signed policy does not authorize the operation receipt signer role/artifact"
+        )
+    if expected_valid_from_utc is not None and key.valid_from_utc != expected_valid_from_utc:
+        raise ValueError(
+            "provider retained operation receipt key valid-from does not match the root-signed policy"
+        )
+    if expected_valid_until_utc is not None and key.valid_until_utc != expected_valid_until_utc:
+        raise ValueError(
+            "provider retained operation receipt key valid-until does not match the root-signed policy"
+        )
+    if require_validity_for_window and not (
+        key.valid_from_utc <= earliest and latest <= key.valid_until_utc
+    ):
+        raise ValueError(
+            "trusted-time uncertainty interval crosses provider operation receipt key validity"
+        )
+
+
+def _require_operation_receipt_keyring_authorized(
+    verified_policy: VerifiedTrustPolicyV3,
+    snapshot: DeploymentTrustSnapshot,
+    *,
+    earliest: datetime,
+    latest: datetime,
+) -> None:
+    """Require root authorization for the active and every retained provider key."""
+    if (
+        snapshot.operation_receipt_key_id is None
+        or snapshot.operation_receipt_public_key_bytes is None
+    ):
+        raise ValueError("provider operation receipt signing key is not provisioned")
+    _require_operation_receipt_key_authorized(
+        verified_policy,
+        snapshot,
+        provider_key_id=snapshot.operation_receipt_key_id,
+        provider_public_key_bytes=snapshot.operation_receipt_public_key_bytes,
+        earliest=earliest,
+        latest=latest,
+        expected_revoked=False,
+        require_validity_for_window=True,
+    )
+    for retained in snapshot.operation_receipt_retired_keys:
+        _require_operation_receipt_key_authorized(
+            verified_policy,
+            snapshot,
+            provider_key_id=retained.key_id,
+            provider_public_key_bytes=retained.public_key_bytes,
+            earliest=earliest,
+            latest=latest,
+            expected_revoked=retained.revoked,
+            expected_valid_from_utc=retained.valid_from_utc,
+            expected_valid_until_utc=retained.valid_until_utc,
+            require_validity_for_window=False,
+        )
 
 
 def _clock_sample_sha256(snapshot: DeploymentTrustSnapshot) -> str:
@@ -1647,6 +1802,12 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
     if type(verified_policy) is not VerifiedTrustPolicyV3:
         raise TypeError("policy verifier returned an unexpected result type")
     _require_clock_sample_key_authorized(
+        verified_policy,
+        snapshot,
+        earliest=earliest,
+        latest=latest,
+    )
+    _require_operation_receipt_keyring_authorized(
         verified_policy,
         snapshot,
         earliest=earliest,

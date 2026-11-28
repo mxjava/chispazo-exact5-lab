@@ -1,3 +1,10 @@
+## 2026-11-28 — root-authorized provider operation-receipt keys (PR #161)
+
+- Reproduced that the provider operation-receipt signing key was verified from the provider snapshot/configuration digest but was not required to have a V3 root-signed role/artifact delegation.
+- Require active and retained operation-receipt keys to match the V3 policy's exact issuer/key/public bytes and the DEPLOYMENT_STATE_PROVIDER / OPERATION_RECEIPT authorization. Active key validity covers the complete current time-uncertainty interval; retained-key metadata must exactly match the signed policy.
+- Durable replay now re-verifies the original policy at the signed operation-time interval (before applying the current sequence floor) and authorizes the exact historical signer. Replay across root-generation changes fails closed until a historical root chain is available.
+- Synthetic adversarial tests cover missing delegation, wrong role/artifact, public-key substitution, revocation and unlisted retained keys. No provider is institutionally provisioned; production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
 ## Retained operation-receipt verification keys across provider rotation (2026-11-28)
 - Reproduced that the authenticated lost-ack replay path only trusted the provider's current operation-receipt signing key; rotating that key made previously committed signed operation receipts unverifiable even when the provider retained them.
 - Added a bounded canonical retained-key tuple with unique key IDs/public keys, exact UTC validity intervals and explicit revocation state. The active signing key remains separate.

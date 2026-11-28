@@ -90,8 +90,12 @@ def signed_clock_sample(
 class SyntheticTrustProvider:
     """Test-only CAS provider. It is not a deployment backend."""
 
-    def __init__(self, snapshot):
-        self.operation_receipt_private_key = Ed25519PrivateKey.generate()
+    def __init__(self, snapshot, *, operation_receipt_private_key=None):
+        self.operation_receipt_private_key = (
+            Ed25519PrivateKey.generate()
+            if operation_receipt_private_key is None
+            else operation_receipt_private_key
+        )
         self.operation_receipt_key_id = "synthetic-operation-receipt-key-1"
         operation_receipt_public_key = self.operation_receipt_private_key.public_key().public_bytes(
             encoding=serialization.Encoding.Raw,
@@ -569,10 +573,17 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         self.clock_sample_key_id = "synthetic-clock-key-1"
         self.clock_sample_id = "synthetic-clock-sample-0001"
+        self.operation_receipt_private_key = Ed25519PrivateKey.generate()
+        self.operation_receipt_key_id = "synthetic-operation-receipt-key-1"
+        self.operation_receipt_public_key_bytes = self.operation_receipt_private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
         clock_authorization = self.clock_policy_key_entry()
+        operation_receipt_authorization = self.operation_receipt_policy_key_entry()
         self.policy_bytes, self.root_public_key = signed_v3_policy(
             self.receipt_public_key,
-            additional_issuer_keys=(clock_authorization,),
+            additional_issuer_keys=(clock_authorization, operation_receipt_authorization),
         )
         self.clock_sample_valid_until_utc = NOW + timedelta(seconds=60)
         self.clock_sample_envelope_bytes = signed_clock_sample(
@@ -607,7 +618,10 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             state_backend_id="synthetic-cas-store",
             provisioning_record_sha256="b" * 64,
         )
-        self.provider = SyntheticTrustProvider(self.snapshot)
+        self.provider = SyntheticTrustProvider(
+            self.snapshot,
+            operation_receipt_private_key=self.operation_receipt_private_key,
+        )
         # Subsequent fixture mutations must retain the provider-pinned synthetic
         # operation-receipt verification key and its trust-configuration binding.
         self.snapshot = self.provider.snapshot
@@ -635,6 +649,31 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             "revoked": revoked,
             "authorizations": [
                 {"role": role, "artifact_types": ["CLOCK_SAMPLE"]}
+            ],
+        }
+
+    def operation_receipt_policy_key_entry(
+        self,
+        *,
+        revoked=False,
+        role="DEPLOYMENT_STATE_PROVIDER",
+        artifact_types=("OPERATION_RECEIPT",),
+        key_id=None,
+        public_key_bytes=None,
+    ):
+        return {
+            "issuer_id": "synthetic-cas-store",
+            "key_id": self.operation_receipt_key_id if key_id is None else key_id,
+            "public_key_b64": base64.b64encode(
+                self.operation_receipt_public_key_bytes
+                if public_key_bytes is None
+                else public_key_bytes
+            ).decode("ascii"),
+            "valid_from_utc": "2026-01-01T00:00:00Z",
+            "valid_until_utc": "2027-01-01T00:00:00Z",
+            "revoked": revoked,
+            "authorizations": [
+                {"role": role, "artifact_types": sorted(set(artifact_types))}
             ],
         }
 
@@ -821,7 +860,10 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, 0)
 
     def test_clock_key_must_be_authorized_by_root_signed_policy(self):
-        policy_bytes, root_public = signed_v3_policy(self.receipt_public_key)
+        policy_bytes, root_public = signed_v3_policy(
+            self.receipt_public_key,
+            additional_issuer_keys=(self.operation_receipt_policy_key_entry(),),
+        )
         self.provider.snapshot = replace(
             self.snapshot,
             root_public_key_bytes=root_public,
@@ -838,7 +880,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         clock_authorization = self.clock_policy_key_entry(revoked=True)
         policy_bytes, root_public = signed_v3_policy(
             self.receipt_public_key,
-            additional_issuer_keys=(clock_authorization,),
+            additional_issuer_keys=(clock_authorization, self.operation_receipt_policy_key_entry()),
         )
         self.provider.snapshot = replace(
             self.snapshot,
@@ -855,7 +897,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         # signature alone must not substitute for root-signed role delegation.
         policy_bytes, root_public = signed_v3_policy(
             self.receipt_public_key,
-            additional_issuer_keys=(self.clock_policy_key_entry(),),
+            additional_issuer_keys=(self.clock_policy_key_entry(), self.operation_receipt_policy_key_entry()),
         )
         self.provider.snapshot = replace(
             self.snapshot,
@@ -864,6 +906,71 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.policy_bytes = policy_bytes
 
         with self.assertRaisesRegex(ValueError, "operation receipt signer"):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
+    def test_operation_receipt_signer_wrong_role_or_artifact_is_rejected(self):
+        entry = self.operation_receipt_policy_key_entry(
+            role="UNRELATED_PROVIDER_ROLE",
+            artifact_types=("UNRELATED_ARTIFACT",),
+        )
+        policy_bytes, root_public = signed_v3_policy(
+            self.receipt_public_key,
+            additional_issuer_keys=(self.clock_policy_key_entry(), entry),
+        )
+        self.provider.snapshot = replace(
+            self.snapshot,
+            root_public_key_bytes=root_public,
+        )
+        self.policy_bytes = policy_bytes
+        with self.assertRaisesRegex(ValueError, "does not authorize the operation receipt signer role/artifact"):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
+    def test_operation_receipt_signer_public_key_must_match_root_authorized_key(self):
+        entry = self.operation_receipt_policy_key_entry()
+        policy_bytes, root_public = signed_v3_policy(
+            self.receipt_public_key,
+            additional_issuer_keys=(self.clock_policy_key_entry(), entry),
+        )
+        self.provider.snapshot = replace(
+            self.snapshot,
+            root_public_key_bytes=root_public,
+            operation_receipt_public_key_bytes=bytes.fromhex("99" * 32),
+        )
+        self.policy_bytes = policy_bytes
+        with self.assertRaisesRegex(ValueError, "public key does not match the root-authorized key"):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
+    def test_revoked_active_operation_receipt_signer_is_rejected_by_root_policy(self):
+        entry = self.operation_receipt_policy_key_entry(revoked=True)
+        policy_bytes, root_public = signed_v3_policy(
+            self.receipt_public_key,
+            additional_issuer_keys=(self.clock_policy_key_entry(), entry),
+        )
+        self.provider.snapshot = replace(
+            self.snapshot,
+            root_public_key_bytes=root_public,
+        )
+        self.policy_bytes = policy_bytes
+        with self.assertRaisesRegex(ValueError, "revocation state"):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
+    def test_unlisted_retired_operation_receipt_key_is_rejected_before_cas(self):
+        retired = OperationReceiptVerificationKeyV1(
+            key_id="synthetic-unlisted-retired-key",
+            public_key_bytes=bytes.fromhex("77" * 32),
+            valid_from_utc=NOW - timedelta(days=365),
+            valid_until_utc=NOW + timedelta(days=365),
+            revoked=False,
+        )
+        self.provider.snapshot = replace(
+            self.snapshot,
+            operation_receipt_retired_keys=(retired,),
+        )
+        with self.assertRaisesRegex(ValueError, "does not contain exactly one provider operation receipt signer key"):
             self.inspect()
         self.assertEqual(self.provider.commit_count, 0)
 
@@ -1029,13 +1136,13 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             self.receipt_public_key,
             root_private=root_private,
             expires_at_utc="2026-12-01T00:00:00Z",
-            additional_issuer_keys=(self.clock_policy_key_entry(),),
+            additional_issuer_keys=(self.clock_policy_key_entry(), self.operation_receipt_policy_key_entry()),
         )
         second, _ = signed_v3_policy(
             self.receipt_public_key,
             root_private=root_private,
             expires_at_utc="2026-12-02T00:00:00Z",
-            additional_issuer_keys=(self.clock_policy_key_entry(),),
+            additional_issuer_keys=(self.clock_policy_key_entry(), self.operation_receipt_policy_key_entry()),
         )
         import hashlib
         self.provider.snapshot = replace(
@@ -1093,7 +1200,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             self.receipt_public_key,
             root_private=None,
             not_before_utc=activation.isoformat().replace("+00:00", "Z"),
-            additional_issuer_keys=(self.clock_policy_key_entry(),),
+            additional_issuer_keys=(self.clock_policy_key_entry(), self.operation_receipt_policy_key_entry()),
         )
         self.provider.snapshot = self.with_signed_sample(
             self.snapshot,
@@ -1122,7 +1229,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.policy_bytes, self.root_public_key = signed_v3_policy(
             self.receipt_public_key,
             expires_at_utc="2026-11-23T04:00:00.500Z",
-            additional_issuer_keys=(self.clock_policy_key_entry(),),
+            additional_issuer_keys=(self.clock_policy_key_entry(), self.operation_receipt_policy_key_entry()),
         )
         self.provider.snapshot = self.with_signed_sample(
             self.snapshot,
