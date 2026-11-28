@@ -482,6 +482,9 @@ def parse_unverified_receipt(raw: bytes) -> UnverifiedTrustReceipt:
     artifact_keys = [(item.artifact_type, item.sha256) for item in artifacts]
     if len(set(artifact_keys)) != len(artifact_keys):
         raise ValueError("artifacts contain duplicate type/digest pairs")
+    artifact_types = [item.artifact_type for item in artifacts]
+    if len(set(artifact_types)) != len(artifact_types):
+        raise ValueError("artifacts contain duplicate artifact types")
     signers = tuple(
         _parse_signer(item, index)
         for index, item in enumerate(_array(root["signers"], "signers", minimum=1, maximum=64))

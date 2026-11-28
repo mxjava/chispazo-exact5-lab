@@ -1,3 +1,11 @@
+## Trust-receipt artifact identity uniqueness (2026-11-28)
+
+- Regression-first audit found that the parser rejected duplicate `(artifact_type, sha256)` pairs but accepted the same `artifact_type` with a different digest.
+- This was ambiguous for downstream physical-manifest binding, which indexes one receipt claim per artifact type; a dict conversion could silently collapse one of the claims.
+- Added an adversarial synthetic regression with two different digests/lengths under one artifact type. The red ORIGEN run failed because the parser accepted it.
+- The parser now requires artifact types to be unique in addition to rejecting duplicate type/digest pairs. No receipt claims are normalized or silently selected.
+- This is a structural schema guarantee only; it does not authenticate the source or establish physical provenance.
+
 ## Signed-policy to receipt-attestation bridge (2026-11-28)
 
 - Audited the boundary between PR #40's Ed25519 receipt verifier and PR #41's signed policy envelope. Found that `VerifiedTrustPolicy` was a normal public dataclass and could be instantiated with arbitrary policy data, so downstream code had no result-construction guard.
