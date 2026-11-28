@@ -160,6 +160,8 @@ function, and only then verifies the original receipt with the verifier-created
 policy. The deployment-facing function does not accept a prebuilt
 `VerifiedTrustPolicy` object.
 
+Before parsing or verifying the policy envelope, the deployment-facing entrypoint now rejects a non-exact-bytes receipt, an empty receipt, or a receipt exceeding `MAX_TRUST_RECEIPT_BYTES`. This avoids spending cryptographic/parser work on an invalid or oversized receipt. The same shared validator is used by the object-taking bridge and public fail-closed gate.
+
 Synthetic adversarial tests cover signed-envelope mutation, wrong root pin,
 wrong root key ID, rollback floor, exact raw-envelope input, absence of a
 caller-supplied policy-object parameter, and single sampling of a stateful
