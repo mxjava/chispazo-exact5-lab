@@ -747,3 +747,27 @@ snapshot and one stale receipt miss to a second caller; that caller reaches CAS
 and receives the original signed replay. This tests the application race path,
 not real-provider linearizability or durable storage. Production remains
 `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+
+### Concurrent duplicate CAS replay reconciliation (implemented 2026-11-28)
+
+A second caller can race the first caller after the first operation has committed:
+its initial provider snapshot or operation-receipt lookup may be stale, while the
+linearizable CAS correctly returns the already-committed operation with
+`operation_replayed=true`. That acknowledgement is not accepted by itself.
+
+The application refreshes the provider snapshot and accepts this replay only
+when the refreshed backend/root identity, state generation, accepted policy
+sequence/digest, trusted-time watermark, and external-evidence watermark match
+the replay acknowledgement. It then reads and verifies the exact signed
+operation receipt and compares the acknowledgement's operation ID, receipt
+digest, generation, outcome, policy/receipt digests, watermark, provisioning
+record, trust-configuration digest, and clock sample against the signed record
+and refreshed snapshot.
+
+If the refreshed state has advanced again, the receipt is missing, or any
+acknowledgement field differs, the result remains unknown and fail-closed. No
+second state advance or timestamp nonce consumption is attempted. A later
+fresh retry can use the ordinary pre-CAS durable-receipt lookup. The regression
+fixtures are synthetic and establish neither institutional CAS linearizability
+nor durable storage.
