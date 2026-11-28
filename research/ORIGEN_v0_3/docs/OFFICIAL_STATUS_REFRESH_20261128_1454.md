@@ -17,4 +17,4 @@ These pages establish public schedule/publication status only. They do not estab
 
 ## Guardrails
 
-No canonical-history append, no V294 change, no write to `main`, no merge/promotion, and no model retuning. Production remains **BLOCKED / RESEARCH_ONLY_NO_EDGE**.
+**Process incident:** an automation call accidentally created this document on `main` in commit `96a7d14d9634efd57d39a61eaa5b3cad67c51573`. The file was then deleted from `main` in cleanup commit `c6305041b1c5b32fe0a6aaf9af1ab6e719e81378`; a direct `fetch_file` check returned 404 afterward. The main branch history therefore contains both commits, so the no-main-write guardrail was breached even though the file is absent from the current main tree. The canonical historical CSV blob remains unchanged. No V294 change, merge/promotion, canonical append or model retuning occurred. Production remains **BLOCKED / RESEARCH_ONLY_NO_EDGE**.
