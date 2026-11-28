@@ -279,3 +279,14 @@
 - Regression-first commit `11b940b9fb1538ac991cf76fad11c20ce36596b0` supplied valid leading/trailing whitespace around an otherwise correctly signed envelope. ORIGEN isolated run `46189329584` reproduced the defect: **499 tests, one failure**, because the deployment-facing verifier accepted the alternate raw representation.
 - The verifier now requires the complete received envelope bytes, including the signature member, to equal the canonical UTF-8 JSON serialization before Ed25519 verification. This binds `envelope_sha256` to one exact signed representation.
 - The regression uses synthetic keys and receipts. Root provisioning, anti-rollback persistence, trusted time, nested signatures, RFC 3161, ledger and custody remain unprovisioned; provenance stays blocked.
+
+
+## Current-policy nested physical-signature composition (2026-11-28)
+
+- Audited the existing PR #134 nested-signature chain against the current PR #41/#167 policy and receipt bridge. The older helper expected a different VerifiedTrustPolicy schema (including a policy-signed required_artifact_types field) and called verify_independent_provenance with obsolete keyword arguments; it could not be transplanted onto the current branch safely.
+- Added a v2 composition that verifies the raw signed policy envelope, revalidates the root pin/sequence/validity while verifying the root receipt attestation, binds exact Classic receipt/manifest/artifact bytes, verifies every declared nested Ed25519 signature, and invokes the current public BLOCKED_PROVENANCE gate only after all local checks succeed.
+- The current policy schema does not sign required_artifact_types; the exact 17-artifact set is enforced by the physical-manifest schema and documented as such.
+- Added adversarial coverage for duplicate receipt artifact types, oversized receipt preflight before policy verification, exact receipt-byte object identity at the final public gate, and suppression of that gate when nested signature validation fails.
+- Synthetic fixtures only. Root provisioning, trusted time, role authorization, signature-creation time, RFC 3161, external ledger, custody and physical truth remain unverified. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
+- Follow-up preflight: bounded artifact/signature mapping entry counts before root verification, validated the physical-manifest size before policy verification, and required the artifact map to carry the exact original manifest bytes. Added synthetic preflight regressions.
