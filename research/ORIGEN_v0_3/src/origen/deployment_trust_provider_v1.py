@@ -337,9 +337,13 @@ class DeploymentTrustProvider(Protocol):
         recompute this identity from the exact bytes, persist its operation receipt
         atomically with the trust-state transition, and check the operation ledger
         before stale-snapshot rejection. A repeated ID with the same exact evidence
-        returns the prior result as IDEMPOTENT without applying policy, evidence or
-        nonce consumption twice. A repeated ID with different evidence is
-        EQUIVOCATION. The ID is not an authentication credential.
+        returns the original commit fields and original operation outcome with
+        operation_replayed=True, without applying policy/evidence state or
+        consuming a nonce twice. It must not rewrite an originally ADVANCED
+        operation as a new IDEMPOTENT state transition: the signed operation
+        receipt continues to attest the original outcome and generation pair.
+        A repeated ID with different evidence is EQUIVOCATION. The ID is not
+        an authentication credential.
 
         The API intentionally has no accepted_at_utc or clock_uncertainty_ms inputs.
         The provider derives both from its own currently authenticated signed clock
@@ -1143,12 +1147,15 @@ def _verify_committed_operation_receipt(
     earliest: datetime,
     latest: datetime,
 ) -> str:
-    """Read back and verify the exact durable receipt acknowledged by the CAS."""
-    if commit.operation_replayed:
-        raise TrustProviderUnavailable(
-            "provider reported an unexpected operation replay after the pre-CAS lookup",
-            operation_id_sha256=operation_id_sha256,
-        )
+    """Read back and verify the exact durable receipt acknowledged by the CAS.
+
+    A same-operation replay may race with the pre-CAS lookup: another worker
+    can commit after this caller observes no receipt but before its CAS reaches
+    the provider. In that case the provider returns the original commit fields
+    with operation_replayed=True. The signed read-back below must still match
+    the original state transition and outcome; the replay flag is diagnostic,
+    not a substitute for receipt verification.
+    """
     if commit.operation_receipt_sha256 is None:
         raise TrustProviderUnavailable(
             "provider commit acknowledgement omits the durable operation receipt digest",
@@ -2143,7 +2150,7 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         timestamp_nonce_challenge_id=timestamp_nonce_challenge_id,
         timestamp_nonce_challenge_sha256=timestamp_nonce_challenge_sha256,
         operation_id_sha256=operation_id_sha256,
-        operation_replayed=False,
+        operation_replayed=commit.operation_replayed,
         operation_receipt_sha256=operation_receipt_digest,
     )
 
