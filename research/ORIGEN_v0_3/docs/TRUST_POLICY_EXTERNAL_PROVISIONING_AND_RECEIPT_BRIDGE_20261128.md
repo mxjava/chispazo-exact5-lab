@@ -173,3 +173,18 @@ remain caller/deployment supplied. The original public
 inspection remains `BLOCKED_PROVENANCE`. No nested physical signatures,
 RFC 3161, external ledger, witness quorum, physical truth, or independent
 custody is authenticated by this increment.
+
+## 9. Public independent-provenance gate re-entry
+
+The policy/receipt bridge now invokes the public
+`verify_independent_provenance` boundary only after the exact receipt root
+attestation succeeds. It passes the same immutable receipt-bytes object and
+requires the exact `ProvenanceStatus.BLOCKED_PROVENANCE` enum member. An
+unexpected type/value raises a contract error; backend exceptions propagate.
+A receipt-signature failure prevents the independent gate from being called.
+
+Four additional synthetic tests cover call ordering and object identity,
+short-circuiting on invalid receipt signatures, unexpected gate status, and
+backend-error propagation. This is a fail-closed orchestration contract only:
+the current public adapter remains unprovisioned and returns BLOCKED. No
+authenticated provenance status is added.
