@@ -16,14 +16,15 @@ Source: https://www.loterianacional.gob.mx/Chispazo/Resultados
 
 ## Two distinct 28-Nov Chispazo slots
 
-The official commercializer home index displayed **Chispazo / “Ilumina tu suerte”**, 28-Nov-2026 at **15:00**, contest **12401**. The official Chispazo product page identifies 15:00 as **De las Tres**.
+A fresh search-index snapshot of the official commercializer home page displayed **Chispazo / “Ilumina tu suerte”**, 28-Nov-2026 at **15:00**, contest **12401**. However, a direct HTML open of that same page is stale and still shows 27-Nov-2026 at 15:00, contest **12399**. Therefore 12401 is recorded as a fresh official indexed listing, but its direct-page corroboration is pending. The official Chispazo product page identifies 15:00 as **De las Tres**.
 
-The official Lotería Nacional home index displayed 28-Nov-2026 at **21:00**, contest **12402**. The same official Chispazo product page identifies 21:00 as **Clásico**.
+The current official Lotería Nacional home page directly displayed 28-Nov-2026 at **21:00**, contest **12402**. The official Chispazo product page identifies 21:00 as **Clásico**.
 
 Sources:
 
-- https://comercializadores.loterianacional.gob.mx/Home/Index
-- https://www.loterianacional.gob.mx/
+- https://comercializadores.loterianacional.gob.mx/home/ (fresh search-index listing; direct HTML cache is stale)
+- https://comercializadores.loterianacional.gob.mx/Home/Index (direct HTML snapshot still shows the prior-day 12399 listing)
+- https://www.loterianacional.gob.mx/ (current direct listing of 12402 at 21:00)
 - https://www.loterianacional.gob.mx/Chispazo/Chispazo
 
 This corrects the earlier status overlay's `classic_2100_contest_id: null`: the 21:00 contest is now explicitly listed as **12402**. It does not supply a result.
@@ -48,3 +49,7 @@ No original 28-Nov Chispazo mask PDF bytes, signed Acta, CS-11, weighing strip, 
 - V294 remains frozen.
 - No write to `main`, merge, or promotion.
 - Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+### Source freshness qualification
+
+The 15:00 contest ID 12401 comes from the current search-index snapshot of the official commercializer page, not its stale direct HTML representation. The direct page still shows the previous day's 12399. Do not treat this as a fully corroborated direct-page observation until the official page refreshes. The 21:00 contest 12402 is directly visible on the official Lotería Nacional home page. The 15:00/21:00 modality mapping is independently explicit on the official Chispazo product page.
