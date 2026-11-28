@@ -148,3 +148,28 @@ fixture is not a substitute for any of these external proofs.
 - Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
 
 This design is not authorization to promote any branch or enable production.
+
+## 8. Deployment-facing raw-envelope entrypoint (research implementation)
+
+The follow-on integration exposes
+`inspect_independent_provenance_with_signed_policy`. It accepts the exact
+signed policy-envelope bytes plus the caller/deployment root pin, root key ID,
+minimum sequence and verification instant. It normalizes the original
+caller-supplied timezone once, verifies the exact raw envelope inside the
+function, and only then verifies the original receipt with the verifier-created
+policy. The deployment-facing function does not accept a prebuilt
+`VerifiedTrustPolicy` object.
+
+Synthetic adversarial tests cover signed-envelope mutation, wrong root pin,
+wrong root key ID, rollback floor, exact raw-envelope input, absence of a
+caller-supplied policy-object parameter, and single sampling of a stateful
+timezone. The lower-level object-taking function remains available as a
+diagnostic primitive.
+
+This closes object substitution at this API boundary; it is not an
+institutional trust boundary. The root pin, key ID, sequence floor and clock
+remain caller/deployment supplied. The original public
+`verify_independent_provenance` boundary remains fail-closed, and successful
+inspection remains `BLOCKED_PROVENANCE`. No nested physical signatures,
+RFC 3161, external ledger, witness quorum, physical truth, or independent
+custody is authenticated by this increment.
