@@ -9,6 +9,7 @@ import copy
 import json
 import inspect
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone, tzinfo
 
 from cryptography.hazmat.primitives import serialization
@@ -294,6 +295,96 @@ class TestVerifiedPolicyReceiptBridgeV1(unittest.TestCase):
         ).parameters
         self.assertNotIn("verified_policy", parameters)
         self.assertIn("signed_policy_envelope_bytes", parameters)
+
+
+    def test_public_independent_gate_runs_after_receipt_verification_on_same_bytes_object(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        events = []
+        original_verifier = verify_receipt_attestation_with_verified_policy
+
+        def record_receipt_verification(raw, *args, **kwargs):
+            events.append(("receipt", raw))
+            return original_verifier(raw, *args, **kwargs)
+
+        def record_independent_gate(raw):
+            events.append(("gate", raw))
+            return ProvenanceStatus.BLOCKED_PROVENANCE
+
+        with patch(
+            "origen.independent_trust_adapter.verify_receipt_attestation_with_verified_policy",
+            side_effect=record_receipt_verification,
+        ), patch(
+            "origen.independent_trust_adapter.verify_independent_provenance",
+            side_effect=record_independent_gate,
+        ):
+            result = inspect_independent_provenance_with_signed_policy(
+                receipt_bytes,
+                signed_policy_envelope_bytes=policy_bytes,
+                pinned_root_public_key_bytes=root_public,
+                expected_root_key_id="offline-root-2026",
+                minimum_policy_sequence=7,
+                verification_time=NOW,
+            )
+
+        self.assertEqual([event[0] for event in events], ["receipt", "gate"])
+        self.assertIs(events[0][1], receipt_bytes)
+        self.assertIs(events[1][1], receipt_bytes)
+        self.assertIs(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+
+    def test_public_independent_gate_is_not_called_when_receipt_signature_fails(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        document = json.loads(receipt_bytes)
+        document["commitments"]["candidate_sha256"] = "f" * 64
+        tampered_receipt = canonical(document)
+
+        with patch(
+            "origen.independent_trust_adapter.verify_independent_provenance"
+        ) as gate:
+            with self.assertRaisesRegex(ValueError, "signature verification failed"):
+                inspect_independent_provenance_with_signed_policy(
+                    tampered_receipt,
+                    signed_policy_envelope_bytes=policy_bytes,
+                    pinned_root_public_key_bytes=root_public,
+                    expected_root_key_id="offline-root-2026",
+                    minimum_policy_sequence=7,
+                    verification_time=NOW,
+                )
+            gate.assert_not_called()
+
+    def test_public_independent_gate_rejects_unexpected_status(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        with patch(
+            "origen.independent_trust_adapter.verify_independent_provenance",
+            return_value="BLOCKED_PROVENANCE",
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "independent provenance adapter violated its fail-closed contract",
+            ):
+                inspect_independent_provenance_with_signed_policy(
+                    receipt_bytes,
+                    signed_policy_envelope_bytes=policy_bytes,
+                    pinned_root_public_key_bytes=root_public,
+                    expected_root_key_id="offline-root-2026",
+                    minimum_policy_sequence=7,
+                    verification_time=NOW,
+                )
+
+    def test_public_independent_gate_backend_error_is_not_suppressed(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        with patch(
+            "origen.independent_trust_adapter.verify_independent_provenance",
+            side_effect=RuntimeError("synthetic backend unavailable"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "synthetic backend unavailable"):
+                inspect_independent_provenance_with_signed_policy(
+                    receipt_bytes,
+                    signed_policy_envelope_bytes=policy_bytes,
+                    pinned_root_public_key_bytes=root_public,
+                    expected_root_key_id="offline-root-2026",
+                    minimum_policy_sequence=7,
+                    verification_time=NOW,
+                )
 
 
 if __name__ == "__main__":
