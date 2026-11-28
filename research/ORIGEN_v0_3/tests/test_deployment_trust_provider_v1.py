@@ -1902,6 +1902,22 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, commits_before_replay)
         self.assertEqual(self.provider.snapshot.state_generation, generation_after_commit + 1)
 
+    def test_replay_across_root_generation_change_fails_closed_without_second_cas(self):
+        first = self.inspect()
+        self.assertIs(first.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+        self.assertEqual(self.provider.commit_count, 1)
+
+        self.provider.snapshot = replace(
+            self.provider.snapshot,
+            root_generation=self.provider.snapshot.root_generation + 1,
+        )
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "invalid or nonmatching signed operation receipt",
+        ):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 1)
+
     def test_retired_operation_receipt_key_must_cover_original_time_window(self):
         first = self.inspect()
         old_key_id = self.provider.snapshot.operation_receipt_key_id
