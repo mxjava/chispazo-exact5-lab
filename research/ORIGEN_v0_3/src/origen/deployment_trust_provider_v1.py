@@ -1875,6 +1875,14 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         original_receipt_bytes,
         external_evidence_advance,
     )
+    if (
+        snapshot.operation_receipt_key_id is None
+        or snapshot.operation_receipt_public_key_bytes is None
+    ):
+        raise TrustProviderUnavailable(
+            "provider operation-receipt signing key is not provisioned",
+            operation_id_sha256=operation_id_sha256,
+        )
     # A durable replay must not bypass the current provider-time monotonicity
     # and lease checks. The snapshot copy above has already verified the
     # provider's signed clock-sample bytes; enforce its interval before lookup.
