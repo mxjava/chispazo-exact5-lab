@@ -1,0 +1,150 @@
+# ORIGEN trust-policy external provisioning and receipt bridge
+
+Status: RESEARCH DESIGN ONLY — NOT PROVISIONED
+
+This document specifies the deployment boundary required before the signed
+trust-policy envelope can be treated as institutionally anchored. It records no
+real institutional key, HSM, TPM, KMS, trusted clock, external ledger or custody
+service. Synthetic keys remain test-only.
+
+## 1. Trust-anchor ceremony (out of band)
+
+1. Generate the Ed25519 policy-root private key in an institution-controlled
+   HSM or offline signing environment. The private key must never enter this
+   repository, CI, application configuration, a developer workstation, or a
+   downloaded policy envelope.
+2. Export only the 32-byte public key and assign a stable root key ID. Compute
+   its SHA-256 fingerprint in the controlled environment.
+3. Have two independently authorized reviewers compare the public-key
+   fingerprint through a second authenticated channel. Record the ceremony,
+   approvers, key ID, fingerprint, validity start and emergency contacts in a
+   signed deployment record.
+4. Provision the exact public key bytes, key ID and fingerprint into
+   access-controlled deployment configuration separate from the policy
+   distribution channel. Prefer an immutable signed deployment artifact,
+   hardware-backed configuration, or a reviewed configuration-management
+   release. The policy envelope must never be able to replace these pins.
+5. On startup, verify the provisioned key bytes against the independently
+   approved fingerprint. If the pin, its signature, approver record or
+   configuration version cannot be verified, refuse to load a trust policy.
+
+The two-person ceremony and independent channel are required design controls,
+not evidence that such a ceremony has occurred.
+
+## 2. Anti-rollback state
+
+The minimum accepted policy sequence must live outside the downloaded envelope
+and outside any cache that an attacker can roll back together with the envelope.
+
+Required behavior:
+
+- Store the floor in durable, access-controlled monotonic state (for example,
+  a TPM-backed monotonic record or a versioned KMS/configuration record with
+  append-only audit history).
+- Read the current floor at policy acceptance and again at receipt-verification
+  use time.
+- Advance the floor atomically only after the new envelope signature, root pin,
+  sequence, validity interval and policy contents have been reviewed and
+  accepted.
+- Reject a sequence below the current floor. Reject missing, corrupt,
+  unavailable, restored-from-backup or inconsistent floor state.
+- Never lower the floor during routine recovery. A rollback exception requires
+  a separate documented two-person break-glass ceremony, a new root/sequence
+  decision and an independently auditable event.
+
+The current Python API accepts the minimum sequence from its caller. It
+rechecks that value at the receipt bridge, but it cannot prove that the caller
+loaded it from authentic monotonic storage. No anti-rollback store is currently
+provisioned by this repository.
+
+## 3. Clock and policy validity
+
+The caller-supplied Python clock is not trusted time. Production integration
+must define a separately reviewed time source, health/holdover limits,
+rollback detection, maximum skew, leap-second handling and failure behavior.
+A timestamp token, if used, must be validated as an RFC 3161 token against an
+independently pinned TSA certificate chain and policy; a claimed timestamp or
+a SHA-256 digest of a token is not validation.
+
+The receipt bridge rechecks the signed policy's issue, not-before and expiry
+window at use time. This prevents a previously verified in-memory policy from
+being used after expiry, but it does not authenticate the clock.
+
+## 4. Key rotation and revocation
+
+- Publish a new policy envelope signed by the currently pinned root, with a
+  strictly increasing sequence.
+- Verify the new issuer-key set, validity intervals, revocation flags and
+  root signature before atomically advancing the external sequence floor.
+- For root rotation, require a separately approved out-of-band new root pin;
+  do not trust a root key introduced only by the old or new envelope.
+- Define an overlap window, emergency revocation procedure and audit record.
+  A revoked key must fail immediately once the signed revocation policy is
+  accepted; the deployment must not silently continue with a stale cached
+  policy.
+- On restart or loss of policy state, reacquire and verify a current envelope
+  against the pinned root and monotonic floor. Fail closed if either is
+  unavailable.
+
+## 5. Receipt-verification call path
+
+The research bridge is:
+
+1. Load root public key, root key ID, minimum sequence and clock from the
+   separately controlled deployment boundary.
+2. Call `verify_signed_trust_policy` on exact envelope bytes.
+3. Pass the returned `VerifiedTrustPolicy` and the current root pin, key ID,
+   sequence floor and verification time to
+   `verify_receipt_attestation_with_verified_policy`.
+4. The bridge rechecks root fingerprint, root key ID, sequence floor and policy
+   validity window, then calls `verify_receipt_attestation` with the verified
+   issuer policy.
+5. If used through `inspect_independent_provenance_with_policy`, retain the
+   root-attestation result for audit but keep overall status
+   `BLOCKED_PROVENANCE`.
+
+The root attestation is only one layer. A future independent-provenance
+implementation must separately verify, against original bytes and external
+trust roots:
+
+- every participant, verifier and custodian signature, including role and
+  key-identity separation;
+- RFC 3161 token signature, policy, message imprint, serial, TSA chain and
+  time validity;
+- external ledger inclusion, consistency proofs, witness quorum and
+  anti-equivocation;
+- source artifact hashes and byte lengths from the acquired originals;
+- machine, sphere-set, scale and calibration identities with continuity to the
+  exact contest;
+- signed Acta, CS-11, weighing strip, CS-02, SICAL closure/sumario and
+  official result-mask chain;
+- independent custody receipts and immutable transfer history.
+
+A caller-supplied boolean, callback, file path, declared digest or synthetic
+fixture is not a substitute for any of these external proofs.
+
+## 6. Fail-closed acceptance matrix
+
+| Condition | Required outcome |
+|---|---|
+| Root pin missing or fingerprint mismatch | Reject policy |
+| Policy signature invalid or root ID mismatch | Reject policy |
+| Policy sequence below current external floor | Reject policy |
+| Anti-rollback state unavailable or untrusted | Reject policy |
+| Policy not-before or expiry window fails | Reject policy |
+| Receipt root attestation invalid | Reject receipt |
+| Root attestation valid but nested/TSA/ledger/custody evidence absent | BLOCKED_PROVENANCE |
+| All external evidence and custody independently verified | Still requires separate prospective/statistical gates |
+
+## 7. Current repository status
+
+- The signed-policy and receipt bridge uses synthetic test keys only.
+- The root public key, key ID, minimum sequence and clock still enter through
+  caller/deployment arguments; authentic provisioning is not established.
+- `verify_independent_provenance` remains fail-closed.
+- No RFC 3161, institutional ledger, external witness quorum or authentic
+  custody adapter is connected.
+- V294 remains frozen; canonical history remains unchanged.
+- Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+This design is not authorization to promote any branch or enable production.
