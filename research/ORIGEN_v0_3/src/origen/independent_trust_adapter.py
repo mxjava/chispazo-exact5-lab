@@ -94,9 +94,22 @@ def inspect_independent_provenance_with_policy(
         minimum_policy_sequence=minimum_policy_sequence,
         verification_time=verification_time,
     )
+
+    # Re-enter the public independent-provenance boundary only after the exact
+    # receipt's root attestation has verified. The gate receives the same
+    # immutable bytes object; any unexpected status or backend error is fatal.
+    provenance_status = verify_independent_provenance(original_receipt_bytes)
+    if (
+        type(provenance_status) is not ProvenanceStatus
+        or provenance_status is not ProvenanceStatus.BLOCKED_PROVENANCE
+    ):
+        raise RuntimeError(
+            "independent provenance adapter violated its fail-closed contract"
+        )
+
     return IndependentProvenanceInspection(
         root_attestation=root_attestation,
-        provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
+        provenance_status=provenance_status,
         blocking_reason=INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
     )
 
