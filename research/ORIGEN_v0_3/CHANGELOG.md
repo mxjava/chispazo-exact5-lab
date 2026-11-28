@@ -255,3 +255,4 @@
 - No canonical append, V294 change, main write, merge, promotion, prospective score, or eligibility change.
 
 - 2026-11-28: Added a raw signed-policy deployment entrypoint for the receipt/provenance bridge; exact envelope verification is performed inside the call, caller-supplied VerifiedTrustPolicy substitution is excluded at that boundary, and provenance remains BLOCKED.
+- 2026-11-28: Re-enter the public independent-provenance gate after receipt root-attestation verification; require the exact BLOCKED enum, preserve original receipt-byte identity, and fail on unexpected gate results or errors.
