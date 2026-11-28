@@ -8,7 +8,7 @@ The result row does not itself name the modality. The official commercializer se
 
 ## 21:00 Classic remains upcoming
 
-The fresh official search-index snapshot lists contest 12402 for 28-Nov at 21:00. The official Chispazo product page maps 21:00 to Clásico. The direct HTML home/index snapshot is stale and still shows 27-Nov contest 12400; therefore contest 12402 is recorded as an indexed schedule observation with a direct-HTML freshness caveat. At 16:57 CDMX, no 12402 winning combination is published.
+The direct official commercializer home page displays Chispazo / “Ilumina tu suerte”, contest 12402, for 28-Nov-2026 at 21:00. The official Chispazo product schedule maps 21:00 to Clásico. This is direct HTML corroboration, not merely an indexed observation. The separate Lotería Nacional home/index page is stale and still shows 27-Nov contest 12400. At 16:57 CDMX, no 12402 winning combination is published.
 
 ## Physical-evidence boundary
 
