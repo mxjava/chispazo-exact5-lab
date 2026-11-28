@@ -7,8 +7,9 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import inspect
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -17,6 +18,7 @@ from origen.independent_trust_adapter import (
     INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
     ProvenanceStatus,
     inspect_independent_provenance_with_policy,
+    inspect_independent_provenance_with_signed_policy,
     verify_independent_provenance,
 )
 from origen.trust_policy_envelope_v1 import (
@@ -71,7 +73,7 @@ def signed_policy_for_issuer(issuer_public_bytes):
     return canonical(document), root_public
 
 
-def verified_context():
+def signed_policy_context():
     receipt_bytes, issuer_public, _ = signed_receipt()
     policy_bytes, root_public = signed_policy_for_issuer(issuer_public)
     verified_policy = verify_signed_trust_policy(
@@ -81,6 +83,11 @@ def verified_context():
         minimum_policy_sequence=7,
         verification_time=NOW,
     )
+    return receipt_bytes, policy_bytes, root_public, verified_policy
+
+
+def verified_context():
+    receipt_bytes, _, root_public, verified_policy = signed_policy_context()
     return receipt_bytes, root_public, verified_policy
 
 
@@ -183,6 +190,110 @@ class TestVerifiedPolicyReceiptBridgeV1(unittest.TestCase):
         tampered = canonical(document)
         with self.assertRaisesRegex(ValueError, "signature verification failed"):
             self.verify(tampered, root_public, verified_policy)
+
+
+
+    def test_raw_signed_policy_entrypoint_verifies_receipt_and_stays_blocked(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        result = inspect_independent_provenance_with_signed_policy(
+            receipt_bytes,
+            signed_policy_envelope_bytes=policy_bytes,
+            pinned_root_public_key_bytes=root_public,
+            expected_root_key_id="offline-root-2026",
+            minimum_policy_sequence=7,
+            verification_time=NOW,
+        )
+        self.assertIs(type(result.root_attestation), CryptographicallyVerifiedReceipt)
+        self.assertIs(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+        self.assertEqual(result.blocking_reason, INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED)
+
+    def test_raw_policy_envelope_tampering_is_rejected_before_receipt_inspection(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        document = json.loads(policy_bytes)
+        document["policy_version"] = "policy-tampered"
+        tampered = canonical(document)
+        with self.assertRaisesRegex(ValueError, "trust-policy root signature verification failed"):
+            inspect_independent_provenance_with_signed_policy(
+                receipt_bytes,
+                signed_policy_envelope_bytes=tampered,
+                pinned_root_public_key_bytes=root_public,
+                expected_root_key_id="offline-root-2026",
+                minimum_policy_sequence=7,
+                verification_time=NOW,
+            )
+
+    def test_raw_policy_entrypoint_rejects_wrong_root_pin(self):
+        receipt_bytes, policy_bytes, _, _ = signed_policy_context()
+        with self.assertRaisesRegex(ValueError, "trust-policy root signature verification failed"):
+            inspect_independent_provenance_with_signed_policy(
+                receipt_bytes,
+                signed_policy_envelope_bytes=policy_bytes,
+                pinned_root_public_key_bytes=b"x" * 32,
+                expected_root_key_id="offline-root-2026",
+                minimum_policy_sequence=7,
+                verification_time=NOW,
+            )
+
+    def test_raw_policy_entrypoint_rejects_wrong_root_key_id(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        with self.assertRaisesRegex(ValueError, "does not match pinned deployment key"):
+            inspect_independent_provenance_with_signed_policy(
+                receipt_bytes,
+                signed_policy_envelope_bytes=policy_bytes,
+                pinned_root_public_key_bytes=root_public,
+                expected_root_key_id="attacker-selected-root",
+                minimum_policy_sequence=7,
+                verification_time=NOW,
+            )
+
+    def test_raw_policy_entrypoint_rejects_rollback_floor(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+        with self.assertRaisesRegex(ValueError, "below the externally pinned minimum"):
+            inspect_independent_provenance_with_signed_policy(
+                receipt_bytes,
+                signed_policy_envelope_bytes=policy_bytes,
+                pinned_root_public_key_bytes=root_public,
+                expected_root_key_id="offline-root-2026",
+                minimum_policy_sequence=8,
+                verification_time=NOW,
+            )
+
+    def test_raw_policy_entrypoint_samples_original_timezone_exactly_once(self):
+        receipt_bytes, policy_bytes, root_public, _ = signed_policy_context()
+
+        class CountingUTC(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                self.calls += 1
+                return timedelta(0)
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "UTC"
+
+        clock = CountingUTC()
+        instant = datetime(2026, 11, 24, 12, 0, tzinfo=clock)
+        result = inspect_independent_provenance_with_signed_policy(
+            receipt_bytes,
+            signed_policy_envelope_bytes=policy_bytes,
+            pinned_root_public_key_bytes=root_public,
+            expected_root_key_id="offline-root-2026",
+            minimum_policy_sequence=7,
+            verification_time=instant,
+        )
+        self.assertIs(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+        self.assertEqual(clock.calls, 1)
+
+    def test_raw_policy_entrypoint_has_no_verified_policy_object_parameter(self):
+        parameters = inspect.signature(
+            inspect_independent_provenance_with_signed_policy
+        ).parameters
+        self.assertNotIn("verified_policy", parameters)
+        self.assertIn("signed_policy_envelope_bytes", parameters)
 
 
 if __name__ == "__main__":
