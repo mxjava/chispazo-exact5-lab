@@ -716,3 +716,58 @@ synthetic. No external provider, operation ledger, signing key, or durable
 retention service is deployed. The lookup interface is not evidence that a
 provider is authentic or independent. Production remains
 BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
+
+### Concurrent same-operation CAS replay after a stale read
+
+A caller can read the provider snapshot and the durable operation-receipt index
+before another worker commits the same exact stable operation ID. If this
+caller receives a stale snapshot and a transient `None` from the receipt
+lookup, its later linearizable CAS can still reach the provider after the
+winning worker has committed. The provider's idempotency lookup inside CAS
+must return the original commit fields and set `operation_replayed=true`;
+it must not apply the state transition or consume a timestamp nonce again.
+
+The replay response preserves the original signed operation outcome and
+original before/after generation pair. It is not rewritten as a new
+`IDEMPOTENT` transition: that would contradict the durable operation receipt
+for an original `ADVANCED`, `TIME_ADVANCED`, or evidence-advance operation.
+The application accepts this post-CAS replay only after checking all ordinary
+acknowledgement bindings and reading back the exact provider-signed operation
+receipt. The signed record must match the exact stable operation ID, original
+policy/receipt bytes, original outcome, original generation transition,
+trusted-time interval, provider configuration, and evidence watermark.
+The returned inspection preserves `operation_replayed=true`.
+
+A missing or mismatched read-back, changed operation fields, altered receipt
+digest, invalid signature, or provider exception remains an unknown outcome;
+the application does not retry CAS, consume a second nonce, or report success.
+The synthetic regression first commits an operation, then supplies one stale
+snapshot and one stale receipt miss to a second caller; that caller reaches CAS
+and receives the original signed replay. This tests the application race path,
+not real-provider linearizability or durable storage. Production remains
+`BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+
+### Concurrent duplicate CAS replay reconciliation (implemented 2026-11-28)
+
+A second caller can race the first caller after the first operation has committed:
+its initial provider snapshot or operation-receipt lookup may be stale, while the
+linearizable CAS correctly returns the already-committed operation with
+`operation_replayed=true`. That acknowledgement is not accepted by itself.
+
+The application refreshes the provider snapshot and accepts this replay only
+when the refreshed backend/root identity, state generation, accepted policy
+sequence/digest, trusted-time watermark, and external-evidence watermark match
+the replay acknowledgement. It then reads and verifies the exact signed
+operation receipt and compares the acknowledgement's operation ID, receipt
+digest, generation, outcome, policy/receipt digests, watermark, provisioning
+record, trust-configuration digest, and clock sample against the signed record
+and refreshed snapshot.
+
+If the refreshed state has advanced again, the receipt is missing, or any
+acknowledgement field differs, the result remains unknown and fail-closed. No
+second state advance or timestamp nonce consumption is attempted. A later
+fresh retry can use the ordinary pre-CAS durable-receipt lookup. The regression
+fixtures are synthetic and establish neither institutional CAS linearizability
+nor durable storage.
