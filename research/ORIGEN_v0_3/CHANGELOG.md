@@ -325,3 +325,11 @@
 - Home index shows a 23-Nov 15:00 card numbered 12391, but the rendered card does not explicitly name the product; it is not bound to the Chispazo target register. No 23-Nov 21:00 Classic contest ID or result was visible.
 - No new draw-specific primary physical evidence was obtained. The official 22-Nov PDF could be browser-rendered but not downloaded as original bytes; SHA-256 remains NOT_CAPTURED. SGVO-PRO-05 revision 39 remains procedural reference only.
 - No canonical append, V294 change, main write, merge, promotion, prospective score, or eligibility change.
+
+
+## Concurrent same-operation CAS replay reconciliation (2026-11-28)
+
+- Reproduced a stale-read race: a second caller observes a stale snapshot and a transient missing operation-receipt lookup after the same operation has already committed.
+- The provider's CAS idempotency path returns the original commit with `operation_replayed=true`; the prior application helper rejected every replay flag before checking the exact signed read-back.
+- The application now verifies the original outcome/generation transition and exact durable receipt, then preserves `operation_replayed=true` in the inspection. The provider contract preserves the original signed outcome and does not consume state or nonce twice.
+- Synthetic concurrency fixture only; no institutional provider, linearizability or durable-storage claim. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
