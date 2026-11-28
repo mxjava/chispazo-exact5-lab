@@ -298,6 +298,18 @@ class TestTrustReceiptV1(unittest.TestCase):
         ):
             parse_unverified_receipt(encode(document))
 
+    def test_artifact_types_must_be_unique_even_when_digests_differ(self):
+        document = valid_document()
+        duplicate = copy.deepcopy(document["artifacts"][0])
+        duplicate["sha256"] = digest("b")
+        duplicate["byte_length"] = 2048
+        document["artifacts"].append(duplicate)
+        with self.assertRaisesRegex(
+            ValueError,
+            "artifacts contain duplicate artifact types",
+        ):
+            parse_unverified_receipt(encode(document))
+
     def test_signer_signature_digests_must_be_unique(self):
         document = valid_document()
         document["signers"][1]["signature_sha256"] = document["signers"][0]["signature_sha256"]
