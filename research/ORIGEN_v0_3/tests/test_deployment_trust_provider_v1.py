@@ -2112,10 +2112,6 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertGreater(current_time, retired.valid_until_utc)
         self.assertEqual(self.provider.commit_count, commits_before_replay)
 
-
-
-
-
     def test_missing_operation_receipt_signer_fails_before_cas(self):
         self.provider.snapshot = replace(
             self.provider.snapshot,
