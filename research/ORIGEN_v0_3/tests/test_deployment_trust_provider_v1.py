@@ -849,6 +849,24 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             self.inspect()
         self.assertEqual(self.provider.commit_count, 0)
 
+    def test_operation_receipt_signer_must_be_root_authorized_for_exact_artifact(self):
+        # The policy authorizes the receipt issuer and trusted clock, but omits
+        # the separate provider operation-receipt signer. A valid provider
+        # signature alone must not substitute for root-signed role delegation.
+        policy_bytes, root_public = signed_v3_policy(
+            self.receipt_public_key,
+            additional_issuer_keys=(self.clock_policy_key_entry(),),
+        )
+        self.provider.snapshot = replace(
+            self.snapshot,
+            root_public_key_bytes=root_public,
+        )
+        self.policy_bytes = policy_bytes
+
+        with self.assertRaisesRegex(ValueError, "operation receipt signer"):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
     def test_valid_policy_and_receipt_atomically_advance_but_remain_blocked(self):
         result = self.inspect()
         self.assertIs(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
