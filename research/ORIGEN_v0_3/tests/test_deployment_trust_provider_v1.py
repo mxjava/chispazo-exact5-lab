@@ -897,7 +897,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         # signature alone must not substitute for root-signed role delegation.
         policy_bytes, root_public = signed_v3_policy(
             self.receipt_public_key,
-            additional_issuer_keys=(self.clock_policy_key_entry(), self.operation_receipt_policy_key_entry()),
+            additional_issuer_keys=(self.clock_policy_key_entry(),),
         )
         self.provider.snapshot = replace(
             self.snapshot,

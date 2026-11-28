@@ -63,8 +63,18 @@ from origen.timestamp_nonce_challenge_v1 import (
 
 
 class SyntheticPhysicalTrustProvider(SyntheticTrustProvider):
-    def __init__(self, snapshot, context, nonce_challenge):
-        super().__init__(snapshot)
+    def __init__(
+        self,
+        snapshot,
+        context,
+        nonce_challenge,
+        *,
+        operation_receipt_private_key,
+    ):
+        super().__init__(
+            snapshot,
+            operation_receipt_private_key=operation_receipt_private_key,
+        )
         self.physical_context = context
         self.nonce_challenge = nonce_challenge
         self.pending_timestamp_nonce_challenge = nonce_challenge
@@ -207,7 +217,12 @@ def _provider_for(data, ledger, *, uncertainty_ms=0, trusted_time_utc=NOW):
         issued_at_utc=trusted_time_utc - timedelta(seconds=1),
         expires_at_utc=trusted_time_utc + timedelta(seconds=30),
     )
-    return SyntheticPhysicalTrustProvider(snapshot, context, nonce_challenge)
+    return SyntheticPhysicalTrustProvider(
+        snapshot,
+        context,
+        nonce_challenge,
+        operation_receipt_private_key=data["operation_receipt_private_key"],
+    )
 
 
 def _arguments(data, ledger, batches):
