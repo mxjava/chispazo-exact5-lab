@@ -1,0 +1,44 @@
+{
+  "schema": "origen.chispazo.official-status-only.v1",
+  "observed_at_local": "2026-11-28T13:54:32-06:00",
+  "timezone": "America/Mexico_City",
+  "sources": {
+    "official_home_index": "https://www.loterianacional.gob.mx/",
+    "official_commercializer_home_index": "https://comercializadores.loterianacional.gob.mx/Home/Index",
+    "official_chispazo_results": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+    "official_chispazo_product_schedule": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+    "official_mask_index": "https://www.loterianacional.gob.mx/Mascarillas/ListasPremios"
+  },
+  "results_page": {
+    "latest_contest": 12400,
+    "latest_date": "2026-11-27",
+    "latest_combination": ["03", "12", "15", "17", "18"],
+    "next_draw_date_displayed": "2026-11-28",
+    "no_2026_11_28_winning_combination_displayed": true
+  },
+  "scheduled_2026_11_28": {
+    "de_las_tres": {
+      "contest_id": 12401,
+      "time_local": "15:00",
+      "source_observation": "Official commercializer home index lists Chispazo tagline Ilumina tu suerte, 28-Nov-2026 15:00, contest 12401.",
+      "modality_basis": "Official Chispazo product page maps De las Tres to 15:00.",
+      "classification": "OFFICIAL_SCHEDULE_AND_MODALITY_CONFIRMED_RESULT_NOT_YET_PUBLISHED"
+    },
+    "clasico": {
+      "contest_id": 12402,
+      "time_local": "21:00",
+      "source_observation": "Official Lotería Nacional home index lists 28-Nov-2026 21:00, contest 12402.",
+      "modality_basis": "Official Chispazo product page maps Clásico to 21:00.",
+      "classification": "OFFICIAL_SCHEDULE_AND_MODALITY_CONFIRMED_RESULT_NOT_YET_PUBLISHED"
+    }
+  },
+  "mask_index": {
+    "chispazo_mask_for_2026_11_28_visible": false,
+    "observation": "The visible first-page entries list traditional products dated through 27-Nov-2026; no 28-Nov Chispazo mask is exposed in the visible entries."
+  },
+  "physical_evidence_acquired_for_2026_11_28": false,
+  "source_original_bytes_captured": false,
+  "source_byte_sha256": "NOT_CAPTURED",
+  "canonical_history_append": false,
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+}
