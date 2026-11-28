@@ -47,3 +47,7 @@ The 17 required artifact types are enforced by the physical-manifest schema, not
 - All tests use ephemeral synthetic keys, receipts, manifest bytes, artifacts and signatures. No synthetic fixture is institutional evidence.
 
 Every successful local inspection still returns BLOCKED_PROVENANCE; production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
+## Input preflight refinement
+
+The current implementation also rejects an oversized physical manifest and over-count artifact/signature maps before verifying the signed policy envelope. The artifact and signature maps are snapshotted with explicit entry ceilings before root receipt verification. The manifest bytes supplied in the artifact map must equal the exact original manifest bytes passed to the verifier.
