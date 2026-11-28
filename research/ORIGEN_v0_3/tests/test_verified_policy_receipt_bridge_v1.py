@@ -1,0 +1,189 @@
+"""Adversarial tests for the signed-policy to receipt-verification bridge.
+
+All signing keys and receipts in this module are synthetic test fixtures.
+"""
+from __future__ import annotations
+
+import base64
+import copy
+import json
+import unittest
+from datetime import datetime, timezone
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from origen.independent_trust_adapter import (
+    INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
+    ProvenanceStatus,
+    inspect_independent_provenance_with_policy,
+    verify_independent_provenance,
+)
+from origen.trust_policy_envelope_v1 import (
+    SCHEMA_VERSION,
+    VerifiedTrustPolicy,
+    verify_receipt_attestation_with_verified_policy,
+    verify_signed_trust_policy,
+)
+from origen.trust_verifier_v1 import CryptographicallyVerifiedReceipt
+from test_trust_verifier_v1 import signed_receipt
+
+
+NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
+
+
+def canonical(value):
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("ascii")
+
+
+def signed_policy_for_issuer(issuer_public_bytes):
+    root = Ed25519PrivateKey.generate()
+    document = {
+        "schema_version": SCHEMA_VERSION,
+        "policy_version": "policy-2026-11",
+        "policy_sequence": 7,
+        "issuer_id": "policy-authority",
+        "root_key_id": "offline-root-2026",
+        "issued_at_utc": "2026-11-24T10:00:00Z",
+        "not_before_utc": "2026-11-24T11:00:00Z",
+        "expires_at_utc": "2026-12-01T00:00:00Z",
+        "issuer_keys": [{
+            "issuer_id": "independent-verifier",
+            "key_id": "verifier-key-1",
+            "public_key_b64": base64.b64encode(issuer_public_bytes).decode("ascii"),
+            "valid_from_utc": "2026-01-01T00:00:00Z",
+            "valid_until_utc": "2027-01-01T00:00:00Z",
+            "revoked": False,
+        }],
+        "signature": {"algorithm": "ed25519", "signature_b64": ""},
+    }
+    unsigned = dict(document)
+    unsigned.pop("signature")
+    document["signature"]["signature_b64"] = base64.b64encode(
+        root.sign(canonical(unsigned))
+    ).decode("ascii")
+    root_public = root.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    return canonical(document), root_public
+
+
+def verified_context():
+    receipt_bytes, issuer_public, _ = signed_receipt()
+    policy_bytes, root_public = signed_policy_for_issuer(issuer_public)
+    verified_policy = verify_signed_trust_policy(
+        policy_bytes,
+        pinned_root_public_key_bytes=root_public,
+        expected_root_key_id="offline-root-2026",
+        minimum_policy_sequence=7,
+        verification_time=NOW,
+    )
+    return receipt_bytes, root_public, verified_policy
+
+
+class TestVerifiedPolicyReceiptBridgeV1(unittest.TestCase):
+    def verify(self, receipt_bytes, root_public, verified_policy, **overrides):
+        kwargs = {
+            "pinned_root_public_key_bytes": root_public,
+            "expected_root_key_id": "offline-root-2026",
+            "minimum_policy_sequence": 7,
+            "verification_time": NOW,
+        }
+        kwargs.update(overrides)
+        return verify_receipt_attestation_with_verified_policy(
+            receipt_bytes, verified_policy, **kwargs
+        )
+
+    def test_signed_policy_bridges_to_root_receipt_attestation(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        result = self.verify(receipt_bytes, root_public, verified_policy)
+        self.assertIs(type(result), CryptographicallyVerifiedReceipt)
+        self.assertEqual(result.verified_issuer_id, "independent-verifier")
+        self.assertEqual(result.verified_key_id, "verifier-key-1")
+        self.assertEqual(result.receipt.target.contest_id, "12389")
+
+    def test_integrated_provenance_inspection_stays_blocked_after_root_signature_passes(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        result = inspect_independent_provenance_with_policy(
+            receipt_bytes,
+            verified_policy,
+            pinned_root_public_key_bytes=root_public,
+            expected_root_key_id="offline-root-2026",
+            minimum_policy_sequence=7,
+            verification_time=NOW,
+        )
+        self.assertIs(type(result.root_attestation), CryptographicallyVerifiedReceipt)
+        self.assertIs(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+        self.assertEqual(
+            result.blocking_reason,
+            INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
+        )
+        # The original public boundary still cannot issue an authenticated status.
+        self.assertIs(
+            verify_independent_provenance(receipt_bytes),
+            ProvenanceStatus.BLOCKED_PROVENANCE,
+        )
+
+    def test_verified_policy_cannot_be_constructed_with_public_initializer(self):
+        with self.assertRaisesRegex(TypeError, "created only by verify_signed_trust_policy"):
+            VerifiedTrustPolicy()
+
+    def test_object_without_verifier_marker_is_rejected(self):
+        receipt_bytes, root_public, _ = verified_context()
+        forged = object.__new__(VerifiedTrustPolicy)
+        with self.assertRaisesRegex(ValueError, "not created by verify_signed_trust_policy"):
+            self.verify(receipt_bytes, root_public, forged)
+
+    def test_current_root_public_key_pin_is_rechecked(self):
+        receipt_bytes, _, verified_policy = verified_context()
+        with self.assertRaisesRegex(ValueError, "does not match current deployment pin"):
+            self.verify(receipt_bytes, b"x" * 32, verified_policy)
+
+    def test_current_root_key_identifier_is_rechecked(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        with self.assertRaisesRegex(ValueError, "does not match current deployment pin"):
+            self.verify(
+                receipt_bytes, root_public, verified_policy,
+                expected_root_key_id="attacker-selected-root",
+            )
+
+    def test_current_anti_rollback_floor_is_rechecked(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        with self.assertRaisesRegex(ValueError, "below the current external anti-rollback floor"):
+            self.verify(
+                receipt_bytes, root_public, verified_policy,
+                minimum_policy_sequence=8,
+            )
+
+    def test_policy_expiry_is_rechecked_at_receipt_verification_time(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        after_expiry = datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "not currently valid"):
+            self.verify(
+                receipt_bytes, root_public, verified_policy,
+                verification_time=after_expiry,
+            )
+
+    def test_policy_not_before_is_rechecked_at_receipt_verification_time(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        before_validity = datetime(2026, 11, 24, 10, 30, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "not currently valid"):
+            self.verify(
+                receipt_bytes, root_public, verified_policy,
+                verification_time=before_validity,
+            )
+
+    def test_receipt_claim_tampering_is_rejected_by_root_signature(self):
+        receipt_bytes, root_public, verified_policy = verified_context()
+        document = json.loads(receipt_bytes)
+        document["artifacts"][0]["sha256"] = "a" * 64
+        tampered = canonical(document)
+        with self.assertRaisesRegex(ValueError, "signature verification failed"):
+            self.verify(tampered, root_public, verified_policy)
+
+
+if __name__ == "__main__":
+    unittest.main()

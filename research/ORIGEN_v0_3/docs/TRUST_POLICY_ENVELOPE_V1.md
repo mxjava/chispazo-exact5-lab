@@ -64,8 +64,51 @@ It does NOT prove:
 - physical draw-machine identity, calibration, sphere provenance, or bias;
 - prospective predictive performance or eligibility for production.
 
-The current code is an isolated trust-policy verification primitive. It is not
-wired into `verify_independent_provenance`; that path must remain fail-closed
-until a real independently provisioned root, anti-rollback state, trusted time,
-and authentic external evidence services are operationally supplied and
-audited. Synthetic keys in tests are never production trust anchors.
+## Receipt-attestation integration (research-only)
+
+`verify_signed_trust_policy` returns a `VerifiedTrustPolicy` result with the
+root-key fingerprint, sequence, issue/not-before/expiry window and verified
+issuer policy. Its normal public initializer is disabled to prevent accidental
+fabrication; the in-process marker is not a security boundary against arbitrary
+Python execution.
+
+`verify_receipt_attestation_with_verified_policy` is the narrow bridge to
+`verify_receipt_attestation`. At use time it requires the current deployment
+root public key, root key ID, minimum anti-rollback sequence and verification
+time again. It checks that the supplied root pin matches the fingerprint bound
+into the verified policy, that the policy sequence still meets the current
+external floor, and that the policy remains within its not-before/expiry window.
+It then verifies the receipt's root Ed25519 attestation against the policy.
+
+`inspect_independent_provenance_with_policy` uses that bridge and returns the
+verified root-attestation object together with
+`ProvenanceStatus.BLOCKED_PROVENANCE`. It does not upgrade the overall
+provenance decision. The existing `verify_independent_provenance` public
+boundary remains unchanged and always returns `BLOCKED_PROVENANCE` while the
+independent backend is unprovisioned.
+
+## External provisioning procedure
+
+See
+`docs/TRUST_POLICY_EXTERNAL_PROVISIONING_AND_RECEIPT_BRIDGE_20261128.md`
+for the proposed out-of-band root-key ceremony, durable anti-rollback state,
+rotation and fail-closed deployment sequence. These are requirements and
+recommendations only; no institutional root, HSM, TPM, KMS, trusted clock,
+ledger or custody service is claimed to be provisioned in this repository.
+
+## Security boundary / non-claims
+
+A successful bridge result authenticates only the receipt's root attestation
+relative to the verified signed policy and the deployment inputs supplied again
+at use time. It does NOT prove:
+- who provisioned or controls the root key or whether the deployment pin is authentic;
+- that the local clock is trusted or protected from rollback;
+- that a key was revoked before the local verifier learned of the revocation;
+- nested participant or custodian signatures;
+- RFC 3161 timestamp-token validity;
+- external ledger inclusion or independent custody;
+- physical draw-machine identity, calibration, sphere provenance, or bias;
+- prospective predictive performance or eligibility for production.
+
+Synthetic keys in tests are never production trust anchors. Production remains
+`BLOCKED / RESEARCH_ONLY_NO_EDGE`.

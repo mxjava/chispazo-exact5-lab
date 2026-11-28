@@ -1,3 +1,14 @@
+## Signed-policy to receipt-attestation bridge (2026-11-28)
+
+- Audited the boundary between PR #40's Ed25519 receipt verifier and PR #41's signed policy envelope. Found that `VerifiedTrustPolicy` was a normal public dataclass and could be instantiated with arbitrary policy data, so downstream code had no result-construction guard.
+- Disabled its ordinary initializer and restricted normal result construction to the signed-envelope verifier. The result now retains the root public-key fingerprint and the full issue/not-before/expiry window.
+- Added `verify_receipt_attestation_with_verified_policy`: it rechecks the current externally supplied root fingerprint, key ID, minimum sequence and policy validity at use time, normalizes the verification clock once, and delegates to `verify_receipt_attestation`.
+- Added `inspect_independent_provenance_with_policy` as an explicit orchestration seam. It can expose a verified root attestation for inspection but always returns `BLOCKED_PROVENANCE`; the existing `verify_independent_provenance` boundary remains unchanged and fail-closed.
+- Added 10 adversarial tests using synthetic keys only: successful root-attestation bridge, blocked overall provenance, public construction rejection, missing internal marker, root fingerprint mismatch, root-key-ID mismatch, current sequence-floor rollback, not-before failure, expiry failure and receipt-claim tampering.
+- Added an out-of-band provisioning design covering root-key ceremony, monotonic sequence storage, trusted-time requirements, rotation/revocation and the future nested-signature/RFC3161/ledger/custody acceptance path. No such institutional infrastructure is claimed to be provisioned.
+- Implementation commits: `7064da2a88547a081328e9390fc39ede6004f60b`, `cb15fb1b644e995a9449cabfeff159847b51b848`; test commit: `ec994d97d0ba005ed39783c7c24b4f2fe04ee166`; documentation commits: `1c453aa2e94e1d5ddc7a44a7ca6a89658b5eb7c8`, `bbc01764e97f13a24d32e56d441c6b5771af1673`.
+- This is a root-attestation integration only. It does not authenticate institutional provisioning, trusted time, nested signatures, RFC 3161 tokens, ledger inclusion, original physical artifacts or custody. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
 ## Acta role separation and official 13:10 status refresh (2026-11-24)
 - Physical manifest regression: all four required DRAW-ACTA roles could reuse one subject_id; parser now requires distinct declared subjects for the General Directorate, Sales Operations, IT and SEGOB roles.
 - Test commit: `3e1384b76db02319c44f9de88baf28ed04197726`; implementation commit: `d8c7b0e8e5ed433f25549aecddb374424d64d41a`.

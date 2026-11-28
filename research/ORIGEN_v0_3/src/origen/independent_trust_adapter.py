@@ -11,9 +11,16 @@ original artifact bytes to independently controlled trust roots.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 
+from .trust_policy_envelope_v1 import (
+    VerifiedTrustPolicy,
+    verify_receipt_attestation_with_verified_policy,
+)
 from .trust_receipt_v1 import MAX_TRUST_RECEIPT_BYTES
+from .trust_verifier_v1 import CryptographicallyVerifiedReceipt
 
 
 class ProvenanceStatus(str, Enum):
@@ -25,6 +32,55 @@ class ProvenanceStatus(str, Enum):
 INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED = (
     "INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class IndependentProvenanceInspection:
+    """Root-attestation inspection whose overall provenance verdict stays blocked."""
+
+    root_attestation: CryptographicallyVerifiedReceipt
+    provenance_status: ProvenanceStatus
+    blocking_reason: str
+
+
+def inspect_independent_provenance_with_policy(
+    original_receipt_bytes: bytes,
+    verified_policy: VerifiedTrustPolicy,
+    *,
+    pinned_root_public_key_bytes: bytes,
+    expected_root_key_id: str,
+    minimum_policy_sequence: int,
+    verification_time: datetime,
+) -> IndependentProvenanceInspection:
+    """Verify the receipt's root attestation but keep full provenance fail-closed.
+
+    This is a narrow integration seam for the signed-policy and receipt verifier.
+    A successful root signature is only one layer: until nested signatures,
+    RFC 3161 tokens, external ledger inclusion, original physical artifacts and
+    independent custody are verified by provisioned services, the returned
+    provenance status is always BLOCKED_PROVENANCE.
+    """
+    if type(original_receipt_bytes) is not bytes:
+        raise TypeError("original_receipt_bytes must be exact bytes")
+    if not original_receipt_bytes:
+        raise ValueError("original_receipt_bytes must not be empty")
+    if len(original_receipt_bytes) > MAX_TRUST_RECEIPT_BYTES:
+        raise ValueError(
+            f"original_receipt_bytes must not exceed {MAX_TRUST_RECEIPT_BYTES} bytes"
+        )
+    root_attestation = verify_receipt_attestation_with_verified_policy(
+        original_receipt_bytes,
+        verified_policy,
+        pinned_root_public_key_bytes=pinned_root_public_key_bytes,
+        expected_root_key_id=expected_root_key_id,
+        minimum_policy_sequence=minimum_policy_sequence,
+        verification_time=verification_time,
+    )
+    return IndependentProvenanceInspection(
+        root_attestation=root_attestation,
+        provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
+        blocking_reason=INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
+    )
 
 
 def verify_independent_provenance(original_receipt_bytes: bytes) -> ProvenanceStatus:
