@@ -168,6 +168,37 @@ No `EDGE_SUPPORTED` claim is possible without the full prospective Classic sampl
 The signed V3 trust-policy envelope must contain exactly one issuer-key entry matching the clock source ID and clock key ID. Its public key bytes must equal the snapshot key, the key must not be revoked, its validity interval must contain the complete trusted-time uncertainty interval, and its root-signed authorization matrix must grant role `TRUSTED_TIME_AUTHORITY` for artifact type `CLOCK_SAMPLE`. Missing, duplicate, revoked, expired, or differently pinned clock keys fail before receipt verification or CAS. This is authorization relative to the deployment root pin supplied by the provider; it does not establish that the root pin itself was provisioned institutionally. Test clock keys are synthetic.
 
 
+### Root-signed authorization of provider operation-receipt keys
+
+The operation-receipt signer is a delegated identity in the canonical V3
+root-signed policy that authorizes receipt and clock signers. Its V3 issuer
+entry must use issuer_id equal to state_backend_id and the exact provider key
+ID, and must authorize role DEPLOYMENT_STATE_PROVIDER for artifact
+OPERATION_RECEIPT. The active key must match the snapshot's exact 32-byte
+public key, be non-revoked, and cover the complete current trusted-time
+uncertainty interval. Every retained key must also appear exactly once in the
+signed policy with matching public-key bytes, validity endpoints, revocation
+state and role/artifact authorization. A retired key need not be valid at the
+current time, but it is usable for replay only when it was authorized and valid
+through the complete original signed operation-time interval and is not
+revoked.
+
+Durable replay verifies the provider-signed operation receipt first, then
+re-verifies the exact original V3 policy bytes at the receipt's original
+time_window_end_utc with sequence floor 1 (replay must occur before the
+current policy floor is applied). The original policy sequence, root key ID,
+and full time-window coverage must match the signed operation receipt. The
+historical provider key must match that policy's exact key bytes and role.
+Until an independently verifiable historical root-key chain is implemented,
+replay across a root-generation change is rejected rather than guessed.
+
+This closes an application-side delegation gap; it does not authenticate the
+caller/deployment root pin, provider implementation, provider snapshot,
+operation-key archive, revocation authority or durable CAS. Those remain
+independent provisioning and deployment obligations. All test keys remain
+synthetic, and successful operations still return BLOCKED_PROVENANCE.
+
+
 ## 9. Composition with nested physical evidence — research-only boundary
 
 The custody/RFC 3161/Merkle-ledger/witness composition now invokes

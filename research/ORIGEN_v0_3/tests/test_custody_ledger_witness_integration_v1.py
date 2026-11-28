@@ -192,6 +192,19 @@ def _build_physical_signature_bundle(data: dict) -> dict:
             {"role": "TRUSTED_TIME_AUTHORITY", "artifact_types": ["CLOCK_SAMPLE"]}
         ],
     })
+    operation_receipt_private = Ed25519PrivateKey.generate()
+    operation_receipt_key_id = "synthetic-operation-receipt-key-1"
+    issuer_keys.append({
+        "issuer_id": "synthetic-cas-store",
+        "key_id": operation_receipt_key_id,
+        "public_key_b64": base64.b64encode(raw_public_key(operation_receipt_private)).decode("ascii"),
+        "valid_from_utc": "2026-01-01T00:00:00Z",
+        "valid_until_utc": "2027-01-01T00:00:00Z",
+        "revoked": False,
+        "authorizations": [
+            {"role": "DEPLOYMENT_STATE_PROVIDER", "artifact_types": ["OPERATION_RECEIPT"]}
+        ],
+    })
     issuer_keys.sort(key=lambda item: (item["issuer_id"], item["key_id"]))
 
     root_private = Ed25519PrivateKey.generate()
@@ -257,6 +270,7 @@ def _build_physical_signature_bundle(data: dict) -> dict:
         "clock_private": clock_private,
         "clock_public_key_bytes": clock_public_key_bytes,
         "clock_key_id": clock_key_id,
+        "operation_receipt_private_key": operation_receipt_private,
     })
     return document
 
