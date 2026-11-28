@@ -333,3 +333,12 @@
 - The provider's CAS idempotency path returns the original commit with `operation_replayed=true`; the prior application helper rejected every replay flag before checking the exact signed read-back.
 - The application now verifies the original outcome/generation transition and exact durable receipt, then preserves `operation_replayed=true` in the inspection. The provider contract preserves the original signed outcome and does not consume state or nonce twice.
 - Synthetic concurrency fixture only; no institutional provider, linearizability or durable-storage claim. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+
+## 2026-11-28 — concurrent duplicate CAS replay reconciliation
+
+- Added regression-first coverage for a second caller receiving one stale provider snapshot and one stale operation-receipt miss after the same operation has committed.
+- The CAS replay path now refreshes provider state, requires the replay acknowledgement to match the exact current generation/policy/time/evidence watermark, and verifies the exact signed durable operation receipt before returning the original inspection.
+- The inspection exposes the signed accepted external-evidence watermark digest so the replay acknowledgement can be compared without trusting caller state.
+- Added fail-closed tests for a later state advance and a mismatched replay receipt digest. No second CAS state advance or nonce consumption is accepted.
+- Fixtures remain synthetic. No institutional linearizability or durable-storage claim; production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
