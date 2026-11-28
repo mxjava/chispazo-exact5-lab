@@ -264,3 +264,10 @@
 - Regression-first test commit `61dc73ad5a622cd4ee64dfbca4e9d032bf88b1c9` reproduced that the deployment-facing signed-policy entrypoint verified/parses the policy before rejecting a non-bytes, empty, or oversized original receipt. ORIGEN isolated run `46188993597` failed in all three subcases (498 tests run); the general CI run `46188993493` was still running at the time of the fix.
 - Added one shared exact-bytes/nonempty/maximum-size receipt validator and invoke it before signed-policy verification, as well as from the object-taking bridge and public blocked gate.
 - Regression tests use only synthetic policy/receipt fixtures. This is an input-order/resource-bound fix; it does not authenticate provisioning, time, physical evidence, external ledger or custody. Provenance remains `BLOCKED_PROVENANCE`.
+
+
+## Canonical raw signed-policy envelope bytes (2026-11-28)
+
+- Regression-first commit `11b940b9fb1538ac991cf76fad11c20ce36596b0` supplied valid leading/trailing whitespace around an otherwise correctly signed envelope. ORIGEN isolated run `46189329584` reproduced the defect: **499 tests, one failure**, because the deployment-facing verifier accepted the alternate raw representation.
+- The verifier now requires the complete received envelope bytes, including the signature member, to equal the canonical UTF-8 JSON serialization before Ed25519 verification. This binds `envelope_sha256` to one exact signed representation.
+- The regression uses synthetic keys and receipts. Root provisioning, anti-rollback persistence, trusted time, nested signatures, RFC 3161, ledger and custody remain unprovisioned; provenance stays blocked.
