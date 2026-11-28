@@ -257,3 +257,10 @@
 - 2026-11-28: Added a raw signed-policy deployment entrypoint for the receipt/provenance bridge; exact envelope verification is performed inside the call, caller-supplied VerifiedTrustPolicy substitution is excluded at that boundary, and provenance remains BLOCKED.
 - 2026-11-28: Re-enter the public independent-provenance gate after receipt root-attestation verification; require the exact BLOCKED enum, preserve original receipt-byte identity, and fail on unexpected gate results or errors.
 - 2026-11-28: Audited official SGVO-PRO-05 revision 39 for the public electronic-signature process; it documents CD II/OIC custody and a generic integrity algorithm but publishes no SHA-256, RFC 3161, certificate or public-key anchor. No institutional root is provisioned from this source.
+
+
+## Raw receipt preflight before signed-policy verification (2026-11-28)
+
+- Regression-first test commit `61dc73ad5a622cd4ee64dfbca4e9d032bf88b1c9` reproduced that the deployment-facing signed-policy entrypoint verified/parses the policy before rejecting a non-bytes, empty, or oversized original receipt. ORIGEN isolated run `46188993597` failed in all three subcases (498 tests run); the general CI run `46188993493` was still running at the time of the fix.
+- Added one shared exact-bytes/nonempty/maximum-size receipt validator and invoke it before signed-policy verification, as well as from the object-taking bridge and public blocked gate.
+- Regression tests use only synthetic policy/receipt fixtures. This is an input-order/resource-bound fix; it does not authenticate provisioning, time, physical evidence, external ledger or custody. Provenance remains `BLOCKED_PROVENANCE`.
