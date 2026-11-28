@@ -1,3 +1,10 @@
+## 2026-11-28 — bind CAS success to durable operation receipt (PR #163)
+
+- Reproduced that the provider commit model carried `operation_receipt_sha256` and `operation_replayed`, but acknowledgement copying discarded both fields and the successful path never read back the signed durable record.
+- Require a non-replay CAS acknowledgement with an operation-receipt digest; read back the exact record and verify its digest, Ed25519 signature, root-authorized active signer, operation ID, original policy/receipt bytes, state-generation transition, outcome, clock sample, configuration digest and resulting evidence watermark.
+- Missing or mismatched durable records now produce an indeterminate `TrustProviderUnavailable`; no second CAS or nonce consumption is attempted. Synthetic tests cover mismatched digest, disappearing record and successful read-back.
+- Provider-side atomic durability/linearizability and institutional provisioning remain unimplemented. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
 ## 2026-11-28 — root-authorized provider operation-receipt keys (PR #161)
 
 - Reproduced that the provider operation-receipt signing key was verified from the provider snapshot/configuration digest but was not required to have a V3 root-signed role/artifact delegation.
