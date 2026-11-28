@@ -13,13 +13,18 @@ import binascii
 import hashlib
 import json
 import re
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from origen.trust_verifier_v1 import TrustPolicy, TrustedIssuerKey
+from origen.trust_verifier_v1 import (
+    CryptographicallyVerifiedReceipt,
+    TrustPolicy,
+    TrustedIssuerKey,
+    verify_receipt_attestation,
+)
 
 SCHEMA_VERSION = "origen.trust-policy-envelope.v1"
 MAX_POLICY_BYTES = 131_072
@@ -33,15 +38,55 @@ _UTC = re.compile(
 )
 
 
-@dataclass(frozen=True, slots=True)
+_VERIFIED_TRUST_POLICY_MARKER = object()
+
+
+@dataclass(frozen=True, slots=True, init=False)
 class VerifiedTrustPolicy:
-    """Policy authenticated against an externally provisioned root anchor."""
+    """Policy envelope verified against an external root; not a provenance verdict.
+
+    The ordinary initializer is disabled to prevent accidental fabrication of a
+    verification result. This is an in-process API guard, not a security boundary
+    against arbitrary Python execution or mutation through object.__setattr__.
+    """
     policy: TrustPolicy
     policy_sequence: int
     root_key_id: str
+    root_public_key_sha256: str
     envelope_sha256: str
     issued_at_utc: datetime
+    not_before_utc: datetime
     expires_at_utc: datetime
+    _verification_marker: object = field(repr=False, compare=False)
+
+    def __init__(self, *args, **kwargs) -> None:
+        raise TypeError(
+            "VerifiedTrustPolicy values are created only by verify_signed_trust_policy"
+        )
+
+
+def _build_verified_trust_policy(
+    *,
+    policy: TrustPolicy,
+    policy_sequence: int,
+    root_key_id: str,
+    root_public_key_sha256: str,
+    envelope_sha256: str,
+    issued_at_utc: datetime,
+    not_before_utc: datetime,
+    expires_at_utc: datetime,
+) -> VerifiedTrustPolicy:
+    result = object.__new__(VerifiedTrustPolicy)
+    object.__setattr__(result, "policy", policy)
+    object.__setattr__(result, "policy_sequence", policy_sequence)
+    object.__setattr__(result, "root_key_id", root_key_id)
+    object.__setattr__(result, "root_public_key_sha256", root_public_key_sha256)
+    object.__setattr__(result, "envelope_sha256", envelope_sha256)
+    object.__setattr__(result, "issued_at_utc", issued_at_utc)
+    object.__setattr__(result, "not_before_utc", not_before_utc)
+    object.__setattr__(result, "expires_at_utc", expires_at_utc)
+    object.__setattr__(result, "_verification_marker", _VERIFIED_TRUST_POLICY_MARKER)
+    return result
 
 
 
@@ -247,11 +292,79 @@ def verify_signed_trust_policy(
     except (InvalidSignature, ValueError) as exc:
         raise ValueError("trust-policy root signature verification failed") from exc
 
-    return VerifiedTrustPolicy(
+    return _build_verified_trust_policy(
         policy=TrustPolicy(policy_version=policy_version, issuer_keys=tuple(trusted_keys)),
         policy_sequence=sequence,
         root_key_id=root_key_id,
+        root_public_key_sha256=hashlib.sha256(pinned_root_public_key_bytes).hexdigest(),
         envelope_sha256=hashlib.sha256(raw).hexdigest(),
         issued_at_utc=issued,
+        not_before_utc=not_before,
         expires_at_utc=expires,
+    )
+
+
+
+def _normalize_bridge_verification_time(value: object) -> datetime:
+    if type(value) is not datetime or value.tzinfo is None:
+        raise ValueError("verification_time must be a timezone-aware exact datetime")
+    try:
+        offset = value.utcoffset()
+    except Exception as exc:
+        raise ValueError("verification_time timezone offset is invalid") from exc
+    if type(offset) is not timedelta:
+        raise ValueError("verification_time timezone offset is invalid")
+    try:
+        return (value.replace(tzinfo=None) - offset).replace(tzinfo=timezone.utc)
+    except Exception as exc:
+        raise ValueError("verification_time cannot be normalized to UTC") from exc
+
+
+def verify_receipt_attestation_with_verified_policy(
+    raw: bytes,
+    verified_policy: VerifiedTrustPolicy,
+    *,
+    pinned_root_public_key_bytes: bytes,
+    expected_root_key_id: str,
+    minimum_policy_sequence: int,
+    verification_time: datetime,
+) -> CryptographicallyVerifiedReceipt:
+    """Verify a receipt attestation using a previously verified signed policy.
+
+    The deployment anchor and anti-rollback floor are deliberately required
+    again at use time. The caller MUST source them from independently protected
+    deployment state, not from the policy envelope or receipt. This function
+    authenticates only the receipt's root Ed25519 attestation; it does not
+    authenticate nested signers, TSA tokens, ledgers, physical artifacts, or
+    custody, and it does not make independent provenance eligible.
+    """
+    if type(raw) is not bytes:
+        raise TypeError("trust receipt input must be exact bytes")
+    if type(verified_policy) is not VerifiedTrustPolicy:
+        raise ValueError("verified_policy must be an exact VerifiedTrustPolicy result")
+    if getattr(verified_policy, "_verification_marker", None) is not _VERIFIED_TRUST_POLICY_MARKER:
+        raise ValueError("verified_policy was not created by verify_signed_trust_policy")
+    if type(pinned_root_public_key_bytes) is not bytes or len(pinned_root_public_key_bytes) != 32:
+        raise ValueError("pinned root public key must be exactly 32 immutable bytes")
+    expected_root_key_id = _identifier(expected_root_key_id, "expected_root_key_id")
+    if expected_root_key_id != verified_policy.root_key_id:
+        raise ValueError("verified policy root key ID does not match current deployment pin")
+    if hashlib.sha256(pinned_root_public_key_bytes).hexdigest() != verified_policy.root_public_key_sha256:
+        raise ValueError("verified policy root public key does not match current deployment pin")
+    if type(minimum_policy_sequence) is not int or minimum_policy_sequence < 1:
+        raise ValueError("minimum_policy_sequence must be an exact positive integer")
+    if type(verified_policy.policy_sequence) is not int or verified_policy.policy_sequence < minimum_policy_sequence:
+        raise ValueError("verified policy sequence is below the current external anti-rollback floor")
+
+    now = _normalize_bridge_verification_time(verification_time)
+    if not (
+        verified_policy.issued_at_utc <= now
+        and verified_policy.not_before_utc <= now < verified_policy.expires_at_utc
+    ):
+        raise ValueError("verified policy is not currently valid at receipt verification time")
+
+    return verify_receipt_attestation(
+        raw,
+        verified_policy.policy,
+        verification_time=now,
     )
