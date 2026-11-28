@@ -183,7 +183,9 @@ class SyntheticTrustProvider:
         document["signature_b64"] = base64.b64encode(
             self.operation_receipt_private_key.sign(message)
         ).decode("ascii")
-        self.operation_receipt_records[operation_id_sha256] = _canonical(document)
+        raw_record = _canonical(document)
+        self.operation_receipt_records[operation_id_sha256] = raw_record
+        return raw_record
 
     def _consume_timestamp_nonce_challenge(self, challenge_id):
         challenge = self.pending_timestamp_nonce_challenge
@@ -245,17 +247,16 @@ class SyntheticTrustProvider:
                 self.snapshot.trusted_time_latest_utc,
             )
         if operation_id_sha256 in self.operation_commits:
-            return DeploymentTrustCommit(
-                TrustStateOutcome.IDEMPOTENT,
-                self.snapshot.state_generation,
-                policy_sequence,
-                policy_envelope_sha256,
-                self.snapshot.trusted_time_latest_utc,
-                _accepted_external_evidence_watermark_sha256(
-                    self.snapshot.accepted_external_evidence_watermark
+            existing = self.operation_commits[operation_id_sha256]
+            existing_receipt = self.operation_receipt_records.get(operation_id_sha256)
+            return replace(
+                existing,
+                operation_replayed=True,
+                operation_receipt_sha256=(
+                    None
+                    if existing_receipt is None
+                    else hashlib.sha256(existing_receipt).hexdigest()
                 ),
-                hashlib.sha256(raw_receipt_bytes).hexdigest(),
-                operation_id_sha256,
             )
         if self.fail_commit:
             raise OSError("synthetic durable commit failure")
@@ -502,8 +503,7 @@ class SyntheticTrustProvider:
                 hashlib.sha256(raw_receipt_bytes).hexdigest(),
                 operation_id_sha256,
             )
-            self.operation_commits[operation_id_sha256] = commit
-            self._persist_operation_receipt(
+            raw_operation_receipt = self._persist_operation_receipt(
                 expected_state_generation=expected_state_generation,
                 expected_trust_configuration_sha256=expected_trust_configuration_sha256,
                 expected_clock_sample_sha256=expected_clock_sample_sha256,
@@ -516,6 +516,11 @@ class SyntheticTrustProvider:
                 operation_id_sha256=operation_id_sha256,
                 commit=commit,
             )
+            commit = replace(
+                commit,
+                operation_receipt_sha256=hashlib.sha256(raw_operation_receipt).hexdigest(),
+            )
+            self.operation_commits[operation_id_sha256] = commit
             return commit
 
         if policy_advanced:
@@ -546,8 +551,7 @@ class SyntheticTrustProvider:
             hashlib.sha256(raw_receipt_bytes).hexdigest(),
             operation_id_sha256,
         )
-        self.operation_commits[operation_id_sha256] = commit
-        self._persist_operation_receipt(
+        raw_operation_receipt = self._persist_operation_receipt(
             expected_state_generation=expected_state_generation,
             expected_trust_configuration_sha256=expected_trust_configuration_sha256,
             expected_clock_sample_sha256=expected_clock_sample_sha256,
@@ -560,6 +564,11 @@ class SyntheticTrustProvider:
             operation_id_sha256=operation_id_sha256,
             commit=commit,
         )
+        commit = replace(
+            commit,
+            operation_receipt_sha256=hashlib.sha256(raw_operation_receipt).hexdigest(),
+        )
+        self.operation_commits[operation_id_sha256] = commit
         return commit
 
 
@@ -2102,6 +2111,63 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         self.assertGreater(current_time, retired.valid_until_utc)
         self.assertEqual(self.provider.commit_count, commits_before_replay)
+
+    def test_missing_operation_receipt_signer_fails_before_cas(self):
+        self.provider.snapshot = replace(
+            self.provider.snapshot,
+            operation_receipt_key_id=None,
+            operation_receipt_public_key_bytes=None,
+        )
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "operation-receipt signing key is not provisioned",
+        ):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 0)
+
+    def test_successful_commit_returns_verified_durable_operation_receipt_digest(self):
+        result = self.inspect()
+        raw_record = self.provider.operation_receipt_records[result.operation_id_sha256]
+        self.assertFalse(result.operation_replayed)
+        self.assertEqual(
+            result.operation_receipt_sha256,
+            hashlib.sha256(raw_record).hexdigest(),
+        )
+
+    def test_commit_acknowledgement_must_bind_persisted_operation_receipt_digest(self):
+        original_compare = self.provider.compare_and_advance
+
+        def mismatched_receipt_digest(**kwargs):
+            commit = original_compare(**kwargs)
+            return replace(commit, operation_receipt_sha256="0" * 64)
+
+        self.provider.compare_and_advance = mismatched_receipt_digest
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "operation receipt",
+        ):
+            self.inspect()
+        self.assertEqual(self.provider.commit_count, 1)
+
+    def test_successful_commit_must_be_reconciled_to_exact_persisted_operation_receipt(self):
+        original_reader = self.provider.read_operation_receipt
+        reads = 0
+
+        def receipt_disappears_after_commit(**kwargs):
+            nonlocal reads
+            reads += 1
+            if reads >= 2:
+                return None
+            return original_reader(**kwargs)
+
+        self.provider.read_operation_receipt = receipt_disappears_after_commit
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "operation receipt",
+        ):
+            self.inspect()
+        self.assertEqual(reads, 2)
+        self.assertEqual(self.provider.commit_count, 1)
 
 
 
