@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from origen.independent_trust_adapter import ProvenanceStatus
-from origen.physical_evidence_manifest_v1 import REQUIRED_ARTIFACT_TYPES
+from origen.physical_evidence_manifest_v1 import MAX_PHYSICAL_MANIFEST_BYTES, REQUIRED_ARTIFACT_TYPES
 from origen.physical_manifest_nested_signature_chain_v2 import (
     ROLE_AUTHORIZATION_UNVERIFIED,
     SIGNATURE_CHAIN_STATUS,
@@ -656,6 +656,46 @@ class PhysicalManifestNestedSignatureChainTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "nested signature SHA-256"):
                 inspect(data, signature_bytes_by_sha256=changed)
         gate.assert_not_called()
+
+    def test_oversized_manifest_is_rejected_before_signed_policy_verification(self):
+        data = make_case()
+        with patch(
+            "origen.physical_manifest_nested_signature_chain_v2.verify_signed_trust_policy"
+        ) as policy_verifier:
+            with self.assertRaisesRegex(ValueError, "original_manifest_bytes"):
+                verify_independent_provenance_with_signed_policy_and_nested_signatures(
+                    data["receipt_bytes"],
+                    original_manifest_bytes=b"x" * (MAX_PHYSICAL_MANIFEST_BYTES + 1),
+                    signed_policy_envelope_bytes=data["policy_envelope_bytes"],
+                    pinned_root_public_key_bytes=data["policy_root_public_key_bytes"],
+                    expected_root_key_id=data["policy_root_key_id"],
+                    minimum_policy_sequence=data["minimum_policy_sequence"],
+                    verification_time=NOW,
+                    artifact_bytes_by_sha256=data["artifact_bytes_by_sha256"],
+                    signature_bytes_by_sha256=data["signature_bytes_by_sha256"],
+                )
+        policy_verifier.assert_not_called()
+
+    def test_oversized_artifact_map_is_rejected_before_signed_policy_verification(self):
+        data = make_case()
+        oversized = dict(data["artifact_bytes_by_sha256"])
+        oversized["f" * 64] = b"extra"
+        with patch(
+            "origen.physical_manifest_nested_signature_chain_v2.verify_signed_trust_policy"
+        ) as policy_verifier:
+            with self.assertRaisesRegex(ValueError, "physical-evidence artifact count"):
+                verify_independent_provenance_with_signed_policy_and_nested_signatures(
+                    data["receipt_bytes"],
+                    original_manifest_bytes=data["manifest_bytes"],
+                    signed_policy_envelope_bytes=data["policy_envelope_bytes"],
+                    pinned_root_public_key_bytes=data["policy_root_public_key_bytes"],
+                    expected_root_key_id=data["policy_root_key_id"],
+                    minimum_policy_sequence=data["minimum_policy_sequence"],
+                    verification_time=NOW,
+                    artifact_bytes_by_sha256=oversized,
+                    signature_bytes_by_sha256=data["signature_bytes_by_sha256"],
+                )
+        policy_verifier.assert_not_called()
 
     def test_oversized_receipt_is_rejected_before_signed_policy_verification(self):
         data = make_case()
