@@ -2114,6 +2114,16 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+
+    def test_successful_commit_returns_verified_durable_operation_receipt_digest(self):
+        result = self.inspect()
+        raw_record = self.provider.operation_receipt_records[result.operation_id_sha256]
+        self.assertFalse(result.operation_replayed)
+        self.assertEqual(
+            result.operation_receipt_sha256,
+            hashlib.sha256(raw_record).hexdigest(),
+        )
+
     def test_commit_acknowledgement_must_bind_persisted_operation_receipt_digest(self):
         original_compare = self.provider.compare_and_advance
 
