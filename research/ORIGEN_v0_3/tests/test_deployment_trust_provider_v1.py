@@ -2221,5 +2221,99 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+    def test_concurrent_replay_fails_closed_if_provider_state_advanced_again(self):
+        stale_snapshot = self.snapshot
+        self.inspect()
+        self.provider.snapshot = replace(
+            self.provider.snapshot,
+            state_generation=self.provider.snapshot.state_generation + 1,
+        )
+        generation_after_later_advance = self.provider.snapshot.state_generation
+
+        original_read_snapshot = self.provider.read_snapshot
+        snapshot_reads = 0
+
+        def stale_snapshot_once(*, policy_domain):
+            nonlocal snapshot_reads
+            snapshot_reads += 1
+            if snapshot_reads == 1:
+                return stale_snapshot
+            return original_read_snapshot(policy_domain=policy_domain)
+
+        self.provider.read_snapshot = stale_snapshot_once
+        original_reader = self.provider.read_operation_receipt
+        receipt_reads = 0
+
+        def stale_receipt_once(**kwargs):
+            nonlocal receipt_reads
+            receipt_reads += 1
+            if receipt_reads == 1:
+                return None
+            return original_reader(**kwargs)
+
+        self.provider.read_operation_receipt = stale_receipt_once
+        commits_before = self.provider.commit_count
+
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "does not reconcile to the current provider snapshot",
+        ):
+            self.inspect()
+
+        self.assertEqual(self.provider.commit_count, commits_before + 1)
+        self.assertEqual(self.provider.snapshot.state_generation, generation_after_later_advance)
+        self.assertEqual(snapshot_reads, 2)
+        self.assertEqual(receipt_reads, 1)
+
+    def test_concurrent_replay_rejects_acknowledgement_digest_mismatch(self):
+        stale_snapshot = self.snapshot
+        first = self.inspect()
+        original_read_snapshot = self.provider.read_snapshot
+        snapshot_reads = 0
+
+        def stale_snapshot_once(*, policy_domain):
+            nonlocal snapshot_reads
+            snapshot_reads += 1
+            if snapshot_reads == 1:
+                return stale_snapshot
+            return original_read_snapshot(policy_domain=policy_domain)
+
+        self.provider.read_snapshot = stale_snapshot_once
+        original_reader = self.provider.read_operation_receipt
+        receipt_reads = 0
+
+        def stale_receipt_once(**kwargs):
+            nonlocal receipt_reads
+            receipt_reads += 1
+            if receipt_reads == 1:
+                return None
+            return original_reader(**kwargs)
+
+        self.provider.read_operation_receipt = stale_receipt_once
+        original_compare = self.provider.compare_and_advance
+
+        def mismatched_replay_digest(**kwargs):
+            commit = original_compare(**kwargs)
+            return replace(commit, operation_receipt_sha256="0" * 64)
+
+        self.provider.compare_and_advance = mismatched_replay_digest
+        commits_before = self.provider.commit_count
+
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "does not match the signed durable operation receipt",
+        ):
+            self.inspect()
+
+        self.assertEqual(self.provider.commit_count, commits_before + 1)
+        self.assertEqual(
+            self.provider.snapshot.state_generation,
+            first.state_generation_after,
+        )
+        self.assertEqual(snapshot_reads, 2)
+        self.assertEqual(receipt_reads, 2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
