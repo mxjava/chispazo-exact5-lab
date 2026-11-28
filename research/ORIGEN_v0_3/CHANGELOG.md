@@ -288,3 +288,5 @@
 - The current policy schema does not sign required_artifact_types; the exact 17-artifact set is enforced by the physical-manifest schema and documented as such.
 - Added adversarial coverage for duplicate receipt artifact types, oversized receipt preflight before policy verification, exact receipt-byte object identity at the final public gate, and suppression of that gate when nested signature validation fails.
 - Synthetic fixtures only. Root provisioning, trusted time, role authorization, signature-creation time, RFC 3161, external ledger, custody and physical truth remain unverified. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
+- Follow-up preflight: bounded artifact/signature mapping entry counts before root verification, validated the physical-manifest size before policy verification, and required the artifact map to carry the exact original manifest bytes. Added synthetic preflight regressions.
