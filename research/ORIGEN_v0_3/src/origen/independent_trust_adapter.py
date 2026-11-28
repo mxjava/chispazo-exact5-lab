@@ -12,12 +12,14 @@ original artifact bytes to independently controlled trust roots.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 from .trust_policy_envelope_v1 import (
+    MAX_POLICY_BYTES,
     VerifiedTrustPolicy,
     verify_receipt_attestation_with_verified_policy,
+    verify_signed_trust_policy,
 )
 from .trust_receipt_v1 import MAX_TRUST_RECEIPT_BYTES
 from .trust_verifier_v1 import CryptographicallyVerifiedReceipt
@@ -32,6 +34,22 @@ class ProvenanceStatus(str, Enum):
 INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED = (
     "INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED"
 )
+
+def _normalize_signed_policy_verification_time(value: object) -> datetime:
+    """Sample an untrusted caller tzinfo once and freeze the instant as UTC."""
+    if type(value) is not datetime or value.tzinfo is None:
+        raise ValueError("verification_time must be an exact timezone-aware datetime")
+    try:
+        offset = value.utcoffset()
+    except Exception as exc:
+        raise ValueError("verification_time timezone offset is invalid") from exc
+    if type(offset) is not timedelta:
+        raise ValueError("verification_time timezone offset must be an exact timedelta")
+    try:
+        return (value.replace(tzinfo=None) - offset).replace(tzinfo=timezone.utc)
+    except Exception as exc:
+        raise ValueError("verification_time cannot be normalized to UTC") from exc
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +98,57 @@ def inspect_independent_provenance_with_policy(
         root_attestation=root_attestation,
         provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
         blocking_reason=INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
+    )
+
+
+
+def inspect_independent_provenance_with_signed_policy(
+    original_receipt_bytes: bytes,
+    *,
+    signed_policy_envelope_bytes: bytes,
+    pinned_root_public_key_bytes: bytes,
+    expected_root_key_id: str,
+    minimum_policy_sequence: int,
+    verification_time: datetime,
+) -> IndependentProvenanceInspection:
+    """Deployment-facing composition over exact signed policy-envelope bytes.
+
+    Unlike the lower-level object-taking bridge, this entry point does not
+    accept a caller-supplied VerifiedTrustPolicy. It verifies the exact policy
+    envelope inside the call, then verifies the receipt under that result and
+    keeps full provenance BLOCKED_PROVENANCE.
+
+    Root pin, key ID, sequence floor and clock remain deployment/caller inputs;
+    this function does not authenticate their provisioning or provide trusted
+    time. It verifies only the root receipt attestation, not nested signatures,
+    RFC 3161, ledger inclusion, physical truth or independent custody.
+    """
+    if type(signed_policy_envelope_bytes) is not bytes:
+        raise TypeError("signed_policy_envelope_bytes must be exact bytes")
+    if not signed_policy_envelope_bytes:
+        raise ValueError("signed_policy_envelope_bytes must not be empty")
+    if len(signed_policy_envelope_bytes) > MAX_POLICY_BYTES:
+        raise ValueError(
+            f"signed_policy_envelope_bytes must not exceed {MAX_POLICY_BYTES} bytes"
+        )
+
+    verification_time_utc = _normalize_signed_policy_verification_time(
+        verification_time
+    )
+    verified_policy = verify_signed_trust_policy(
+        signed_policy_envelope_bytes,
+        pinned_root_public_key_bytes=pinned_root_public_key_bytes,
+        expected_root_key_id=expected_root_key_id,
+        minimum_policy_sequence=minimum_policy_sequence,
+        verification_time=verification_time_utc,
+    )
+    return inspect_independent_provenance_with_policy(
+        original_receipt_bytes,
+        verified_policy,
+        pinned_root_public_key_bytes=pinned_root_public_key_bytes,
+        expected_root_key_id=expected_root_key_id,
+        minimum_policy_sequence=minimum_policy_sequence,
+        verification_time=verification_time_utc,
     )
 
 
