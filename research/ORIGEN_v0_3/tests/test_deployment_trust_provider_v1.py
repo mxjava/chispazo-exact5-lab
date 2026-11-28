@@ -2171,5 +2171,55 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+    def test_concurrent_duplicate_cas_replay_reconciles_after_stale_snapshot_and_receipt_read(self):
+        stale_snapshot = self.snapshot
+        first = self.inspect()
+        committed_snapshot = self.provider.snapshot
+        self.assertFalse(first.operation_replayed)
+        self.assertEqual(
+            committed_snapshot.state_generation,
+            stale_snapshot.state_generation + 1,
+        )
+
+        original_read_snapshot = self.provider.read_snapshot
+        snapshot_reads = 0
+
+        def stale_snapshot_once(*, policy_domain):
+            nonlocal snapshot_reads
+            snapshot_reads += 1
+            if snapshot_reads == 1:
+                return stale_snapshot
+            return original_read_snapshot(policy_domain=policy_domain)
+
+        self.provider.read_snapshot = stale_snapshot_once
+
+        original_reader = self.provider.read_operation_receipt
+        receipt_reads = 0
+
+        def stale_receipt_once(**kwargs):
+            nonlocal receipt_reads
+            receipt_reads += 1
+            if receipt_reads == 1:
+                return None
+            return original_reader(**kwargs)
+
+        self.provider.read_operation_receipt = stale_receipt_once
+        commits_before_retry = self.provider.commit_count
+        generation_before_retry = self.provider.snapshot.state_generation
+
+        result = self.inspect()
+
+        self.assertTrue(result.operation_replayed)
+        self.assertEqual(result.operation_id_sha256, first.operation_id_sha256)
+        self.assertEqual(result.operation_receipt_sha256, first.operation_receipt_sha256)
+        self.assertEqual(result.state_generation_after, first.state_generation_after)
+        self.assertIs(result.state_outcome, first.state_outcome)
+        self.assertEqual(self.provider.commit_count, commits_before_retry + 1)
+        self.assertEqual(self.provider.snapshot.state_generation, generation_before_retry)
+        self.assertEqual(snapshot_reads, 2)
+        self.assertEqual(receipt_reads, 2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
