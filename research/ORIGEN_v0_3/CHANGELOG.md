@@ -253,3 +253,5 @@
 - Home index shows a 23-Nov 15:00 card numbered 12391, but the rendered card does not explicitly name the product; it is not bound to the Chispazo target register. No 23-Nov 21:00 Classic contest ID or result was visible.
 - No new draw-specific primary physical evidence was obtained. The official 22-Nov PDF could be browser-rendered but not downloaded as original bytes; SHA-256 remains NOT_CAPTURED. SGVO-PRO-05 revision 39 remains procedural reference only.
 - No canonical append, V294 change, main write, merge, promotion, prospective score, or eligibility change.
+
+- 2026-11-28: Added a raw signed-policy deployment entrypoint for the receipt/provenance bridge; exact envelope verification is performed inside the call, caller-supplied VerifiedTrustPolicy substitution is excluded at that boundary, and provenance remains BLOCKED.
