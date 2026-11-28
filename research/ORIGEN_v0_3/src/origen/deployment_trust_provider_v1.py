@@ -1242,6 +1242,7 @@ def _verify_committed_operation_receipt(
         ) from exc
     return actual_digest
 
+
 def _trust_configuration_sha256(snapshot: DeploymentTrustSnapshot) -> str:
     """Fingerprint immutable deployment trust configuration, not its authenticity."""
     payload = {
@@ -2145,6 +2146,7 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         operation_replayed=False,
         operation_receipt_sha256=operation_receipt_digest,
     )
+
 
 def _inspect_receipt_with_deployment_trust_provider_using_provider(
     original_receipt_bytes: bytes,
