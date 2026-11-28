@@ -1,0 +1,90 @@
+{
+  "schema": "origen.official-chispazo-status-only.v1",
+  "observed_at_local": "2026-11-28T10:52:01-06:00",
+  "timezone": "America/Mexico_City",
+  "classification": "STATUS_ONLY_NOT_AUTHENTICATED_DRAW_EVIDENCE",
+  "sources": {
+    "results_page": {
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+      "observed_latest_contest": 12400,
+      "observed_latest_date": "2026-11-27",
+      "observed_latest_combination": [
+        "03",
+        "12",
+        "15",
+        "17",
+        "18"
+      ],
+      "prior_contest": 12399,
+      "prior_date": "2026-11-27",
+      "prior_combination": [
+        "10",
+        "14",
+        "15",
+        "17",
+        "24"
+      ],
+      "next_draw_date": "2026-11-28",
+      "observation": "No result for 2026-11-28 was displayed at capture."
+    },
+    "home_index": {
+      "url": "https://www.loterianacional.gob.mx/home/index",
+      "chispazo_card_label": "Ilumina tu suerte",
+      "scheduled_date": "2026-11-28",
+      "scheduled_time_local": "15:00",
+      "scheduled_contest_id": 12401,
+      "modality": "DE_LAS_TRES",
+      "modality_basis": "Schedule-inferred from the official Chispazo product page; not result- or mask-confirmed.",
+      "classic_2100_contest_id": null,
+      "classic_2100_result": null,
+      "observation": "No Chispazo-specific 21:00 Classic contest ID or result was visible in this home-index capture. Other 21:00 cards belong to separate products and are not attributed to Chispazo."
+    },
+    "product_page": {
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+      "schedule": {
+        "de_las_tres": "15:00",
+        "clasico": "21:00"
+      },
+      "observation": "The official product page states that Chispazo is held twice daily and assigns the two modalities to these times."
+    },
+    "mask_index": {
+      "url": "https://www.loterianacional.gob.mx/Mascarillas/Mascarillas",
+      "latest_visible_publication": "RESULTADOS 2026-11-27",
+      "publication_for_2026_11_28_visible": false
+    },
+    "mask_pdf_2026_11_27": {
+      "url": "https://www.loterianacional.gob.mx/Documentos/juegos/Concursosysorteos/Mascarillas/resultados%202026-11-27.pdf?v=27112026220824",
+      "fetch_status": "TIMEOUT",
+      "original_bytes_captured": false,
+      "sha256": "NOT_CAPTURED",
+      "visual_modality_confirmation": false
+    }
+  },
+  "physical_primary_evidence": {
+    "signed_acta": false,
+    "cs11": false,
+    "weighing_strip": false,
+    "sphere_measurements": false,
+    "cs02": false,
+    "calibration_certificate": false,
+    "signed_participation_or_cancellation_file": false,
+    "original_video": false,
+    "rfc3161_token": false,
+    "external_ledger_proof": false,
+    "independent_custody": false,
+    "two_preclose_seals": false
+  },
+  "canonical_history": {
+    "append_performed": false,
+    "path": "data/history/Chispazo_through_12249.csv",
+    "sha256": "NOT_COMPUTED",
+    "git_blob_sha1_expected_unchanged": "2f5ff5bfbd779fe505736398e417b7211955958e"
+  },
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE",
+  "notes": [
+    "Contest 12401 is scheduled for 15:00 and is schedule-inferred De las Tres only; no outcome is asserted.",
+    "Do not infer a 28-Nov Classic contest ID by incrementing the contest sequence.",
+    "The public results page and mask index are publication/status sources, not signed Article 15 Acta evidence.",
+    "No physical provenance or canonical append is authorized by this overlay."
+  ]
+}
