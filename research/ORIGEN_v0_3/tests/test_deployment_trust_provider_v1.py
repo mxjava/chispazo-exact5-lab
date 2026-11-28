@@ -2170,6 +2170,35 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, 1)
 
 
+    def test_concurrent_same_operation_cas_replay_is_reconciled_without_double_advance(self):
+        original_compare = self.provider.compare_and_advance
+        generation_before = self.provider.snapshot.state_generation
+
+        def concurrent_same_operation(**kwargs):
+            # Another worker wins after this caller's pre-CAS receipt lookup.
+            first = original_compare(**kwargs)
+            self.assertFalse(first.operation_replayed)
+            # The current worker's CAS reaches the provider after the winner.
+            # The provider returns the original committed operation receipt.
+            return original_compare(**kwargs)
+
+        self.provider.compare_and_advance = concurrent_same_operation
+        result = self.inspect()
+
+        self.assertTrue(result.operation_replayed)
+        self.assertIs(result.state_outcome, TrustStateOutcome.ADVANCED)
+        self.assertEqual(result.state_generation_before, generation_before)
+        self.assertEqual(result.state_generation_after, generation_before + 1)
+        self.assertEqual(self.provider.snapshot.state_generation, generation_before + 1)
+        self.assertEqual(self.provider.commit_count, 1)
+        self.assertEqual(
+            result.operation_receipt_sha256,
+            hashlib.sha256(
+                self.provider.operation_receipt_records[result.operation_id_sha256]
+            ).hexdigest(),
+        )
+
+
 
 if __name__ == "__main__":
     unittest.main()
