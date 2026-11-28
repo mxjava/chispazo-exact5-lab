@@ -170,7 +170,7 @@ class ClassicReceiptTimestampCompositionTests(unittest.TestCase):
         )
 
     def test_receipt_signature_failure_prevents_timestamp_and_public_gate(self):
-        receipt, manifest, policy, _, timestamp = make_case()
+        receipt, manifest, policy, _, _ = make_case()
         with (
             patch("origen.classic_receipt_nested_timestamp_composition_v1.parse_unverified_receipt", return_value=receipt),
             patch("origen.classic_receipt_nested_timestamp_composition_v1.parse_unverified_physical_manifest", return_value=manifest),
@@ -180,18 +180,27 @@ class ClassicReceiptTimestampCompositionTests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_independent_provenance") as gate,
         ):
             with self.assertRaisesRegex(ValueError, "bad receipt signature"):
-                self.invoke()
+                verify_classic_receipt_with_nested_timestamp_v1(
+                    RECEIPT_BYTES, MANIFEST_BYTES, POLICY_BYTES, {ARTIFACT_DIGEST: ARTIFACT}, {},
+                    TOKEN_BYTES, pinned_root_public_key_bytes=b"r" * 32,
+                    expected_root_key_id="synthetic-root", minimum_policy_sequence=7,
+                    pinned_tsa_root_certificate_der=b"synthetic-tsa-root",
+                    expected_tsa_root_sha256="b" * 64, expected_tsa_policy_oid="1.2.3.4",
+                    expected_nonce=9, verification_time=NOW,
+                )
         timestamp_verifier.assert_not_called()
         gate.assert_not_called()
 
     def test_manifest_or_receipt_target_substitution_is_rejected_before_timestamp(self):
-        receipt, manifest, _, _, _ = make_case()
-        manifest.target.contest_id = "12403"
+        receipt, manifest, policy, verified_receipt, _ = make_case()
+        manifest.target = SimpleNamespace(
+            modality="CLASSIC", contest_id="12403", draw_close_at_utc=CLOSE
+        )
         with (
             patch("origen.classic_receipt_nested_timestamp_composition_v1.parse_unverified_receipt", return_value=receipt),
             patch("origen.classic_receipt_nested_timestamp_composition_v1.parse_unverified_physical_manifest", return_value=manifest),
-            patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_signed_trust_policy_v3", return_value=make_case()[2]),
-            patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_receipt_attestation", return_value=make_case()[3]),
+            patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_signed_trust_policy_v3", return_value=policy),
+            patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_receipt_attestation", return_value=verified_receipt),
             patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_nested_signature_bundle_timestamp_v1") as timestamp_verifier,
             patch("origen.classic_receipt_nested_timestamp_composition_v1.verify_independent_provenance") as gate,
         ):
