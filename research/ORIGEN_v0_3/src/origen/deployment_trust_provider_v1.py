@@ -862,7 +862,7 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
             raise ValueError(f"operation identity {field} must be sorted and unique")
 
     digest = hashlib.sha256()
-    digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V2\\x00")
+    digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V2\x00")
     _hash_operation_component(digest, CLASSIC_POLICY_DOMAIN)
     _hash_operation_component(digest, raw_policy_envelope_bytes)
     _hash_operation_component(digest, raw_receipt_bytes)
@@ -909,7 +909,7 @@ def _deployment_trust_operation_id_sha256(
         raise ValueError("operation identity requires exact non-empty receipt bytes")
     if external_evidence_advance is None:
         digest = hashlib.sha256()
-        digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V1\\x00")
+        digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V1\x00")
         _hash_operation_component(digest, CLASSIC_POLICY_DOMAIN)
         _hash_operation_component(digest, raw_policy_envelope_bytes)
         _hash_operation_component(digest, raw_receipt_bytes)
