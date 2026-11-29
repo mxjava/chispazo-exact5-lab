@@ -467,7 +467,7 @@ class CheckpointConsistencyV1Tests(unittest.TestCase):
         _, old_bytes = signed_checkpoint(
             data["log_private"],
             leaves[:3],
-            issued_at="2026-11-24T19:00:00Z",
+            issued_at="2026-11-24T17:00:00Z",
         )
         proof = {
             "schema_version": CONSISTENCY_PROOF_SCHEMA,
