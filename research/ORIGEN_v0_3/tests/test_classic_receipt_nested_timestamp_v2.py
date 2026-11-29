@@ -285,6 +285,19 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             NESTED_TOKEN,
         )
 
+    def test_v2_composition_requires_signed_receipt_role_authorization(self):
+        # Regression: V2 must not stop at Ed25519 signature validity. It must
+        # invoke the V3 signed issuer/key/role/artifact authorization bridge.
+        with patch(
+            "origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3",
+            create=True,
+        ) as authorize:
+            _, mocks = self.invoke()
+            authorize.assert_called_once_with(
+                mocks[2].return_value,
+                mocks[3].return_value,
+            )
+
     def test_receipt_signature_failure_prevents_both_timestamp_steps_and_public_gate(self):
         receipt, manifest, policy, _, _ = make_case()
         with (
