@@ -366,3 +366,11 @@
 - On a nonce/challenge failure, the composition refreshes the provider snapshot, reads the exact durable operation receipt, and accepts only a signature-verified replay that reconciles to the current generation, policy, time/evidence watermarks, provisioning, trust configuration, clock sample, and physical trust-context generation/digest.
 - A reconciled retry is explicitly replay-only (evidence=None); it does not claim that the nested evidence was re-executed or consume a second nonce/CAS transition. Missing, stale, or mismatched state remains fail-closed.
 - Synthetic regression/provider only; no institutional CAS linearizability, durable storage, external provisioning, independent custody, or predictive edge is claimed. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
+
+## 2026-11-29 — reconcile nonce challenges issued for a concurrent winner generation (PR #181)
+
+- Added a test-first concurrency regression for a provider that successfully returns a fresh nonce challenge bound to the winner's newer state generation after this caller's pre-nonce receipt lookup returned a delayed miss.
+- The full-evidence composition now attempts durable replay reconciliation only when the returned challenge matches the same policy domain, backend, root generation, and physical trust-context pins but is bound to a strictly newer state generation.
+- Replay still requires a refreshed provider snapshot and exact signed durable receipt reconciliation; unrelated identity mismatches and missing/mismatched receipts remain fail-closed. A replay result remains explicitly diagnostic-only with no nested evidence re-execution claim.
+- Synthetic provider/keys only. No institutional CAS, provisioning, independent custody, or predictive edge is established. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
