@@ -686,9 +686,10 @@ def verify_rfc3161_timestamp_token(
         raise ValueError("RFC3161 ordering must be an exact boolean")
     policy_oid = tst_info["policy"].dotted
 
-    # Keep stable, non-secret TSA-name hints for pairwise serial-number checks.
-    # The signer subject survives ordinary key rollover; a present TSTInfo tsa
-    # GeneralName additionally binds the exact advertised TSA name.
+    # Keep non-secret TSA identity hints for pairwise serial-number checks.
+    # A present TSTInfo tsa name is stable across signer-key rollover; if it is
+    # absent, use the signer subject. The certificate fingerprint always
+    # catches reuse of the exact same signer certificate.
     tsa_identity_digests = {
         signer_cert.fingerprint(hashes.SHA256()).hex()
     }
