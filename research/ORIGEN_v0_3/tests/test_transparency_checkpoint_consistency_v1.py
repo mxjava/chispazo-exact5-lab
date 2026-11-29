@@ -5,7 +5,7 @@ import copy
 import hashlib
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -438,6 +438,70 @@ class CheckpointConsistencyV1Tests(unittest.TestCase):
                 minimum_new_tree_size=7,
                 verification_time=NOW,
             )
+
+
+    def test_composed_verifier_samples_stateful_timezone_once(self):
+        class StatefulTimezone(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                offsets = (timedelta(0), timedelta(hours=2))
+                offset = offsets[min(self.calls, len(offsets) - 1)]
+                self.calls += 1
+                return offset
+
+            def dst(self, dt):
+                return timedelta(0)
+
+        data = build_fixture()
+        leaves = [
+            b"unrelated-ledger-record-0",
+            data["entry_bytes"],
+            b"unrelated-ledger-record-2",
+            b"unrelated-ledger-record-3",
+            b"unrelated-ledger-record-4",
+            b"unrelated-ledger-record-5",
+            b"unrelated-ledger-record-6",
+        ]
+        _, old_bytes = signed_checkpoint(
+            data["log_private"],
+            leaves[:3],
+            issued_at="2026-11-24T19:00:00Z",
+        )
+        proof = {
+            "schema_version": CONSISTENCY_PROOF_SCHEMA,
+            "log_id": LOG_ID,
+            "old_checkpoint_sha256": sha(old_bytes),
+            "new_checkpoint_sha256": sha(data["checkpoint_bytes"]),
+            "old_tree_size": 3,
+            "new_tree_size": 7,
+            "consistency_path_b64": [
+                base64.b64encode(node).decode("ascii")
+                for node in consistency_path(3, leaves, True)
+            ],
+        }
+        zone = StatefulTimezone()
+        verification_time = datetime(2026, 11, 24, 20, 0, tzinfo=zone)
+
+        result = verify_ledger_inclusion_with_checkpoint_continuity(
+            data["manifest_bytes"],
+            data["entry_bytes"],
+            data["proof_bytes"],
+            old_bytes,
+            data["checkpoint_bytes"],
+            canonical(proof),
+            pinned_log_public_key_bytes=data["log_public"],
+            expected_log_id=LOG_ID,
+            expected_key_id=KEY_ID,
+            minimum_new_tree_size=7,
+            verification_time=verification_time,
+        )
+
+        self.assertEqual(zone.calls, 1)
+        self.assertTrue(result.inclusion.inclusion_verified)
+        self.assertTrue(result.checkpoint_consistency.consistency_verified)
+        self.assertIs(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
 
 
 if __name__ == "__main__":
