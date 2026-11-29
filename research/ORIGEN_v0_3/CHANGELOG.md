@@ -358,3 +358,11 @@
 - The inspection exposes the signed accepted external-evidence watermark digest so the replay acknowledgement can be compared without trusting caller state.
 - Added fail-closed tests for a later state advance and a mismatched replay receipt digest. No second CAS state advance or nonce consumption is accepted.
 - Fixtures remain synthetic. No institutional linearizability or durable-storage claim; production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+
+## 2026-11-29 — full-evidence replay after a concurrent pre-nonce lookup miss
+
+- Reproduced a legal overlap: a receipt lookup can linearize before a competing full-evidence commit and return None after that winner has committed. The retry then receives a distinct one-use RFC 3161 challenge, while its exact timestamp tokens contain the winner's already-consumed nonce.
+- On a nonce/challenge failure, the composition refreshes the provider snapshot, reads the exact durable operation receipt, and accepts only a signature-verified replay that reconciles to the current generation, policy, time/evidence watermarks, provisioning, trust configuration, clock sample, and physical trust-context generation/digest.
+- A reconciled retry is explicitly replay-only (evidence=None); it does not claim that the nested evidence was re-executed or consume a second nonce/CAS transition. Missing, stale, or mismatched state remains fail-closed.
+- Synthetic regression/provider only; no institutional CAS linearizability, durable storage, external provisioning, independent custody, or predictive edge is claimed. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
