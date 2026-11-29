@@ -253,6 +253,21 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
     snapshot and signed durable receipt must reconcile exactly; otherwise the
     original failure remains fail-closed.
     """
+    # First query the durable receipt using the original snapshot's already
+    # pinned verification keys. Most challenge mismatches are ordinary invalid
+    # inputs with no committed operation; avoid a second snapshot read in that
+    # case. Only a present, signature-verified receipt justifies refreshing
+    # provider state for concurrent-winner reconciliation.
+    replay = _read_verified_operation_receipt(
+        provider,
+        original_snapshot,
+        operation_id_sha256=operation_id_sha256,
+        raw_policy_envelope_bytes=raw_policy_envelope_bytes,
+        raw_receipt_bytes=raw_receipt_bytes,
+    )
+    if replay is None:
+        return None
+
     read_snapshot = getattr(provider, "read_snapshot", None)
     if not callable(read_snapshot):
         raise TrustProviderUnavailable(
@@ -297,21 +312,6 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
             "physical trust context changed during a full-evidence nonce race",
             operation_id_sha256=operation_id_sha256,
         )
-
-    replay = _read_verified_operation_receipt(
-        provider,
-        current_snapshot,
-        operation_id_sha256=operation_id_sha256,
-        raw_policy_envelope_bytes=raw_policy_envelope_bytes,
-        raw_receipt_bytes=raw_receipt_bytes,
-    )
-    if replay is None:
-        if current_snapshot.state_generation != original_snapshot.state_generation:
-            raise TrustProviderUnavailable(
-                "provider state advanced during a full-evidence request without a matching durable operation receipt",
-                operation_id_sha256=operation_id_sha256,
-            )
-        return None
 
     current_watermark_sha256 = _accepted_external_evidence_watermark_sha256(
         current_snapshot.accepted_external_evidence_watermark
