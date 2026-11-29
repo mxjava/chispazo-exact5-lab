@@ -607,7 +607,7 @@ The provider contract is:
   returns the exact canonical bytes of a previously committed operation receipt,
   or None if no durable record exists.
 - The returned envelope uses the schema
-  origen.deployment-trust-operation-receipt.v1 and is signed with a
+  origen.deployment-trust-operation-receipt.v3 and is signed with a
   provider operation-receipt Ed25519 key whose key ID and 32-byte public key
   are included in the provider snapshot and bound into the trust-configuration
   digest.
@@ -615,13 +615,16 @@ The provider contract is:
   operation ID, exact policy-envelope SHA-256, exact receipt SHA-256, accepted
   policy sequence, original state-generation transition, outcome, accepted
   external-evidence watermark digest, root generation, provisioning-record
-  digest, trust-configuration digest, clock-sample digest, and original
+  digest, trust-configuration digest, exact clock-sample envelope bytes and digest,
+  the original maximum clock uncertainty and maximum sample age, and the original
   time-window metadata.
 - The application recomputes the operation ID from the caller's exact original
   policy/receipt/evidence bytes, verifies the provider signature and all exact
-  byte digests, then checks that the record is not ahead of current provider
-  generation, accepted policy sequence, root generation, or trusted-time
-  watermark.
+  byte digests, re-verifies the embedded historical clock-sample signature, and
+  recomputes its exact uncertainty interval. Replay rejects samples exceeding
+  the signed original uncertainty or lease-age limits. It then checks that the
+  record is not ahead of current provider generation, accepted policy sequence,
+  root generation, or trusted-time watermark.
 - A verified replay returns the original operation inspection with
   operation_replayed=true. It does not call CAS again, advance state, or
   consume a newly issued timestamp nonce. A malformed, mismatched, or
@@ -645,7 +648,12 @@ the provider Ed25519 signature, and compares every signed field to the snapshot,
 policy, receipt, clock sample, state-generation transition, outcome and
 resulting external-evidence watermark used by that CAS. The signer must be the
 active key authorized by the same root-signed V3 policy for
-`DEPLOYMENT_STATE_PROVIDER / OPERATION_RECEIPT`.
+`DEPLOYMENT_STATE_PROVIDER / OPERATION_RECEIPT`. The V3 operation-receipt
+signature domain is `ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\x00`; its
+signed fields carry the original provisioned maximum clock uncertainty and
+maximum clock-sample age. This preserves the historical clock acceptance
+limits across later provider configuration/key rotation rather than silently
+reinterpreting an old sample under a new limit.
 
 A missing record, mismatched digest, unexpected replay flag, malformed
 acknowledgement, or signed-field mismatch raises
