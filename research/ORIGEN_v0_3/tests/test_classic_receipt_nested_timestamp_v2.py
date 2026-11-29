@@ -503,7 +503,10 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1", return_value=NESTED_BUNDLE),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_rfc3161_timestamp_token", side_effect=receipt_timestamp_after_claim),
-            patch("origen.classic_receipt_nested_timestamp_v2.verify_independent_provenance") as gate,
+            patch(
+                "origen.classic_receipt_nested_timestamp_v2.verify_independent_provenance",
+                return_value=ProvenanceStatus.BLOCKED_PROVENANCE,
+            ) as gate,
         ):
             with self.assertRaisesRegex(ValueError, "signed_at_utc claim is later than receipt timestamp upper bound"):
                 verify_classic_receipt_nested_timestamp_v2(
