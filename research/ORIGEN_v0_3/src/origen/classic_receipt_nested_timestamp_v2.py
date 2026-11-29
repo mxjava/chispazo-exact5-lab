@@ -66,6 +66,7 @@ class ClassicReceiptNestedTimestampInspectionV2:
     policy_sequence: int
     nested_timestamp: NestedSignatureBundleTimestampInspectionV1
     receipt_timestamp: RFC3161Inspection
+    receipt_claimed_signed_at_utc: datetime
     receipt_timestamp_accuracy_lower_bound_utc: datetime
     receipt_timestamp_accuracy_upper_bound_utc: datetime
     receipt_existence_preclose_verified: bool
@@ -288,6 +289,8 @@ def verify_classic_receipt_nested_timestamp_v2(
         raise ValueError("receipt RFC 3161 accuracy is required for a bounded time interval")
     if receipt_timestamp.token_sha256 != hashlib.sha256(receipt_timestamp_token_der).hexdigest():
         raise RuntimeError("receipt RFC 3161 verifier did not bind the exact second token bytes")
+    if receipt_timestamp.message_imprint_algorithm != "sha256":
+        raise ValueError("receipt RFC 3161 message imprint must use SHA-256")
     if receipt_timestamp.message_imprint_hex != receipt_bundle_sha256:
         raise RuntimeError("receipt RFC 3161 token does not imprint the exact receipt-inclusive bundle")
 
@@ -307,6 +310,22 @@ def verify_classic_receipt_nested_timestamp_v2(
     if receipt_upper >= policy.expires_at_utc:
         raise ValueError("receipt-inclusive timestamp interval crosses signed policy expiry")
 
+    signed_at_text = verified_receipt.receipt.attestation.signed_at_utc
+    if type(signed_at_text) is not str or not signed_at_text.endswith("Z"):
+        raise ValueError("receipt attestation signed_at_utc must be canonical UTC")
+    try:
+        signed_at_value = datetime.fromisoformat(signed_at_text[:-1] + "+00:00")
+    except ValueError as exc:
+        raise ValueError("receipt attestation signed_at_utc is invalid") from exc
+    claimed_signed_at = _utc_instant(
+        signed_at_value,
+        "receipt attestation signed_at_utc",
+    )
+    if claimed_signed_at > receipt_upper:
+        raise ValueError(
+            "signed_at_utc claim is later than receipt timestamp upper bound"
+        )
+
     # The public gate is deliberately last. It cannot authenticate; its exact
     # BLOCKED result is a required safety invariant, not a positive claim.
     provenance = verify_independent_provenance(original_receipt_bytes)
@@ -317,6 +336,7 @@ def verify_classic_receipt_nested_timestamp_v2(
         *nested_timestamp.remaining_blockers,
         "RECEIPT_INCLUSIVE_TIMESTAMP_BUNDLE_NOT_YET_COMMITTED_IN_LEDGER_V3",
         "RECEIPT_TIMESTAMP_TSA_ROOT_AND_CLOCK_REMAIN_CALLER_SUPPLIED",
+        "RECEIPT_SIGNED_AT_UTC_REMAINS_A_SIGNED_CLAIM_NOT_AN_EXACT_SIGNING_TIME",
         "NO_PROVIDER_CAS_OR_AUTHENTIC_PROVISIONING_IS_COMPOSED_HERE",
         "INDEPENDENT_CUSTODY_IDENTITY_AND_RETENTION_NOT_VERIFIED",
     )))
@@ -331,6 +351,7 @@ def verify_classic_receipt_nested_timestamp_v2(
         policy_sequence=policy.policy_sequence,
         nested_timestamp=nested_timestamp,
         receipt_timestamp=receipt_timestamp,
+        receipt_claimed_signed_at_utc=claimed_signed_at,
         receipt_timestamp_accuracy_lower_bound_utc=receipt_lower,
         receipt_timestamp_accuracy_upper_bound_utc=receipt_upper,
         receipt_existence_preclose_verified=True,
