@@ -791,3 +791,12 @@ A full-evidence operation ID must bind the complete ordered `WitnessObservationB
 `ExternalEvidenceAdvanceV1` carries this same exact batch-byte tuple across the provider CAS boundary. The application rejects a mismatch between the per-batch registry bytes and the committed registry projection, and rejects a mismatch between the ordered flattened batch statements and `raw_witness_statement_bytes`. The provider must independently re-verify every exact batch inside its linearizable transaction. The pre-nonce replay lookup computes the same identity from the request before consulting the durable operation receipt, so a changed batch cannot be mistaken for an exact replay.
 
 All tests remain synthetic. This interface change does not authenticate provider provisioning, CAS linearizability, witness collector identity, independent custody, or predictive edge. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+
+## Full-evidence replay racing a pre-nonce receipt lookup
+
+A durable operation-receipt lookup is linearizable at its read point, but its None response can be delayed while another worker commits the same operation. A retry that already captured the pre-commit snapshot can then receive a different one-use timestamp challenge. The original RFC 3161 tokens still bind the winner's consumed nonce, so the retry can fail nonce verification before reaching the provider CAS replay path.
+
+When full-evidence timestamp verification reports an RFC 3161 nonce mismatch, the application may reconcile a concurrent winner by refreshing the provider snapshot and reading the exact operation receipt again. Acceptance requires the provider signature, exact operation ID and policy/receipt bytes, current state generation, accepted policy and evidence watermarks, trusted-time watermark, provisioning digest, trust-configuration digest, clock source/sample/lease, and unchanged physical trust-context digest/generation to match. The result is explicitly replay-only with evidence=None; no second nonce is consumed and no new CAS transition is claimed.
+
+If the refreshed state has advanced without the matching operation receipt, or any trust/configuration binding differs, the request fails closed. The regression uses a synthetic provider and keys; it does not prove institutional linearizability or durable storage. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
