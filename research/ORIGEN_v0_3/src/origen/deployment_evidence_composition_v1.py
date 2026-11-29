@@ -246,26 +246,42 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
     raw_receipt_bytes: bytes,
     expected_physical_trust_context_sha256: str,
     expected_physical_trust_context_generation: int,
+    expected_state_generation: int | None = None,
 ) -> DeploymentEvidenceInspectionV1 | None:
     """Recover a winner that committed after the pre-nonce receipt lookup.
 
-    The caller invokes this only after a nonce/challenge failure. The fresh
-    snapshot and signed durable receipt must reconcile exactly; otherwise the
-    original failure remains fail-closed.
+    The caller invokes this only after a nonce/challenge failure. A present
+    durable receipt is read once, then verified against the refreshed provider
+    snapshot; absent receipts do not trigger an unnecessary snapshot read.
     """
-    # First query the durable receipt using the original snapshot's already
-    # pinned verification keys. Most challenge mismatches are ordinary invalid
-    # inputs with no committed operation; avoid a second snapshot read in that
-    # case. Only a present, signature-verified receipt justifies refreshing
-    # provider state for concurrent-winner reconciliation.
-    replay = _read_verified_operation_receipt(
-        provider,
-        original_snapshot,
-        operation_id_sha256=operation_id_sha256,
-        raw_policy_envelope_bytes=raw_policy_envelope_bytes,
-        raw_receipt_bytes=raw_receipt_bytes,
-    )
-    if replay is None:
+    receipt_reader = getattr(provider, "read_operation_receipt", None)
+    if not callable(receipt_reader):
+        if original_snapshot.operation_receipt_key_id is not None:
+            raise TrustProviderUnavailable(
+                "provider snapshot advertises an operation-receipt key but the read API is missing",
+                operation_id_sha256=operation_id_sha256,
+            )
+        return None
+    if (
+        original_snapshot.operation_receipt_key_id is None
+        or original_snapshot.operation_receipt_public_key_bytes is None
+    ):
+        raise TrustProviderUnavailable(
+            "provider operation-receipt verification key is not provisioned",
+            operation_id_sha256=operation_id_sha256,
+        )
+    try:
+        raw_operation_receipt_bytes = receipt_reader(
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            expected_state_backend_id=original_snapshot.state_backend_id,
+            operation_id_sha256=operation_id_sha256,
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "provider operation-receipt query failed during full-evidence nonce reconciliation",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+    if raw_operation_receipt_bytes is None:
         return None
 
     read_snapshot = getattr(provider, "read_snapshot", None)
@@ -293,6 +309,14 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
             "provider trust identity changed during a full-evidence nonce race",
             operation_id_sha256=operation_id_sha256,
         )
+    if (
+        expected_state_generation is not None
+        and current_snapshot.state_generation != expected_state_generation
+    ):
+        raise TrustProviderUnavailable(
+            "provider state generation does not match the returned nonce challenge",
+            operation_id_sha256=operation_id_sha256,
+        )
 
     try:
         current_context, current_context_digest = _read_physical_trust_context(
@@ -310,6 +334,20 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
     ):
         raise TrustProviderUnavailable(
             "physical trust context changed during a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        )
+
+    replay = _read_verified_operation_receipt(
+        provider,
+        current_snapshot,
+        operation_id_sha256=operation_id_sha256,
+        raw_policy_envelope_bytes=raw_policy_envelope_bytes,
+        raw_receipt_bytes=raw_receipt_bytes,
+        raw_operation_receipt_bytes=raw_operation_receipt_bytes,
+    )
+    if replay is None:
+        raise TrustProviderUnavailable(
+            "durable operation receipt disappeared during full-evidence nonce reconciliation",
             operation_id_sha256=operation_id_sha256,
         )
 
