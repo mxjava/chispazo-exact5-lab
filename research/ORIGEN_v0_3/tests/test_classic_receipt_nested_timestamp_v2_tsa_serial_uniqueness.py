@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -36,6 +37,49 @@ RECEIPT_NONCE = 71002
 DUPLICATE_TSA_SERIAL = 777
 NESTED_GEN_TIME = datetime(2026, 11, 23, 2, 55, tzinfo=timezone.utc)
 RECEIPT_GEN_TIME = datetime(2026, 11, 23, 2, 56, tzinfo=timezone.utc)
+
+
+def _policy_with_receipt_and_physical_signers(physical, receipt_public_key_bytes):
+    artifact_types = {
+        item["sha256"]: item["artifact_type"]
+        for item in physical["document"]["artifacts"]
+    }
+    roles_by_identity = {}
+    for claim in physical["document"]["signatures"]:
+        identity = (claim["subject_id"], claim["key_id"])
+        roles_by_identity.setdefault(identity, {}).setdefault(
+            claim["role"], set()
+        ).add(artifact_types[claim["artifact_sha256"]])
+
+    additional_keys = []
+    for identity, private_key in sorted(
+        physical["private_by_identity"].items()
+    ):
+        subject_id, key_id = identity
+        public_key_bytes = private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        authorizations = [
+            {
+                "role": role,
+                "artifact_types": sorted(types),
+            }
+            for role, types in sorted(roles_by_identity[identity].items())
+        ]
+        additional_keys.append({
+            "issuer_id": subject_id,
+            "key_id": key_id,
+            "public_key_b64": base64.b64encode(public_key_bytes).decode("ascii"),
+            "valid_from_utc": "2026-01-01T00:00:00Z",
+            "valid_until_utc": "2027-01-01T00:00:00Z",
+            "revoked": False,
+            "authorizations": authorizations,
+        })
+    return signed_v3_policy(
+        receipt_public_key_bytes,
+        additional_issuer_keys=additional_keys,
+    )
 
 
 def _signed_token_with_shared_tsa(
@@ -122,8 +166,11 @@ def _signed_token_with_shared_tsa(
 class ClassicReceiptNestedTimestampV2SerialUniquenessTests(unittest.TestCase):
     def test_two_real_tokens_from_same_tsa_must_not_reuse_serial_number(self):
         physical, raw_receipt, receipt_public_key_bytes = real_signed_case()
-        policy_bytes, root_public_key_bytes = signed_v3_policy(
-            receipt_public_key_bytes
+        policy_bytes, root_public_key_bytes = (
+            _policy_with_receipt_and_physical_signers(
+                physical,
+                receipt_public_key_bytes,
+            )
         )
         nested_bundle = canonical_nested_signature_bundle_timestamp_payload_v1(
             physical["raw_manifest_bytes"],
