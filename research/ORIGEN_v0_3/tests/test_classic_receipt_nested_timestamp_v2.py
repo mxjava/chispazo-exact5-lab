@@ -137,6 +137,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             return SimpleNamespace(
                 token_sha256=hashlib.sha256(token).hexdigest(),
                 message_imprint_hex=hashlib.sha256(message).hexdigest(),
+                message_imprint_algorithm="sha256",
                 gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
                 accuracy_microseconds=100_000,
                 policy_oid=OID,
@@ -351,6 +352,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             return SimpleNamespace(
                 token_sha256=hashlib.sha256(token).hexdigest(),
                 message_imprint_hex=hashlib.sha256(message).hexdigest(),
+                message_imprint_algorithm="sha256",
                 gen_time_utc=datetime(2026, 11, 29, 2, 59, 55, tzinfo=timezone.utc),
                 accuracy_microseconds=100_000,
                 policy_oid=OID,
@@ -388,6 +390,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             return SimpleNamespace(
                 token_sha256=hashlib.sha256(token).hexdigest(),
                 message_imprint_hex=hashlib.sha256(message).hexdigest(),
+                message_imprint_algorithm="sha256",
                 gen_time_utc=datetime(2026, 11, 29, 3, 0, tzinfo=timezone.utc),
                 accuracy_microseconds=0,
                 policy_oid=OID,
@@ -459,6 +462,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
                 side_effect=lambda token, message, **kwargs: SimpleNamespace(
                     token_sha256=hashlib.sha256(token).hexdigest(),
                     message_imprint_hex=hashlib.sha256(message).hexdigest(),
+                message_imprint_algorithm="sha256",
                     gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
                     accuracy_microseconds=100_000,
                     policy_oid=OID,
@@ -488,6 +492,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             return SimpleNamespace(
                 token_sha256=hashlib.sha256(token).hexdigest(),
                 message_imprint_hex=hashlib.sha256(message).hexdigest(),
+                message_imprint_algorithm="sha256",
                 gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
                 accuracy_microseconds=100_000,
                 policy_oid=OID,
