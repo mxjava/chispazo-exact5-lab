@@ -45,9 +45,11 @@
       "publication_or_update": "Normateca last update 2026-03-20",
       "revision": 39,
       "source_class": "PRIMARY_NORMATIVE_DOCUMENT",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
-      "sha256": null
+      "sha256": null,
+      "public_url_available": true,
+      "direct_download_url_available": true,
+      "source_format": "pdf"
     },
     {
       "organism": "Lotería Nacional",
@@ -56,9 +58,11 @@
       "publication_date": "2026-11-28",
       "revision": null,
       "source_class": "OFFICIAL_PUBLISHED_RESULT_MASK_NOT_SIGNED_ACTA",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
-      "sha256": null
+      "sha256": null,
+      "public_url_available": true,
+      "direct_download_url_available": true,
+      "source_format": "pdf"
     },
     {
       "organism": "Lotería Nacional",
@@ -67,9 +71,11 @@
       "publication_or_update": null,
       "revision": null,
       "source_class": "OFFICIAL_PRODUCT_AND_SCHEDULE_PAGE",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
-      "sha256": null
+      "sha256": null,
+      "public_url_available": true,
+      "direct_download_url_available": false,
+      "source_format": "html"
     },
     {
       "organism": "Lotería Nacional",
@@ -78,9 +84,11 @@
       "publication_or_update": "page showed contest 12402 dated 2026-11-28",
       "revision": null,
       "source_class": "OFFICIAL_RESULT_INDEX_WITHOUT_MODALITY_FIELD",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
-      "sha256": null
+      "sha256": null,
+      "public_url_available": true,
+      "direct_download_url_available": false,
+      "source_format": "html"
     },
     {
       "organism": "Lotería Nacional",
@@ -91,10 +99,12 @@
       "last_reform": "2012-03-07",
       "revision": null,
       "source_class": "PRIMARY_NORMATIVE_DOCUMENT",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
       "sha256": null,
-      "relevant_rule": "Article 8 treats Acta results as official and web/mask results as informational; Article 15 requires signed Acta."
+      "relevant_rule": "Article 8 treats Acta results as official and web/mask results as informational; Article 15 requires signed Acta.",
+      "public_url_available": true,
+      "direct_download_url_available": true,
+      "source_format": "pdf"
     },
     {
       "organism": "Lotería Nacional",
@@ -103,9 +113,11 @@
       "publication_date": "2026-11-17",
       "revision": null,
       "source_class": "OFFICIAL_COMMUNICATION_IMAGE_NOT_DRAW_RECORDING",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
-      "sha256": null
+      "sha256": null,
+      "public_url_available": true,
+      "direct_download_url_available": true,
+      "source_format": "jpg"
     },
     {
       "organism": "SEGOB / SIDOF",
@@ -114,9 +126,11 @@
       "publication_date": "2026-01-02",
       "revision": null,
       "source_class": "PRIMARY_NORMATIVE_DOCUMENT_FOR_TRADITIONAL_DRAWS_EXCLUDED_FROM_CHISPAZO",
-      "public_download_link": true,
       "raw_bytes_obtained": false,
-      "sha256": null
+      "sha256": null,
+      "public_url_available": true,
+      "direct_download_url_available": false,
+      "source_format": "html"
     }
   ],
   "chain_of_custody": {
