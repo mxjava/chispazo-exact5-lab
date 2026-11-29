@@ -181,7 +181,7 @@ def _signed_token(data, *, tsa, tsa_key, gen_time, nonce, include_tsa_name):
 
 
 class RFC3161TsaIdentityNormalizationTests(unittest.TestCase):
-    def test_same_tsa_serial_collision_survives_optional_tsa_name_encoding_change(self):
+    def test_same_tsa_serial_collision_rejected_across_optional_tsa_name_encoding_change(self):
         physical, raw_receipt, _ = real_signed_case()
         _resign_physical_manifest_v3(physical)
         raw_receipt, receipt_public_key_bytes = _receipt_for_updated_manifest(
@@ -245,7 +245,7 @@ class RFC3161TsaIdentityNormalizationTests(unittest.TestCase):
         self.assertEqual(first.serial_number, second.serial_number)
         self.assertNotEqual(first.tsa_certificate_sha256, second.tsa_certificate_sha256)
         self.assertEqual(tsa_v1.subject, tsa_v2.subject)
-        self.assertFalse(set(first.tsa_identity_sha256s).intersection(second.tsa_identity_sha256s))
+        self.assertTrue(set(first.tsa_identity_sha256s).intersection(second.tsa_identity_sha256s))
 
         with self.assertRaisesRegex(
             ValueError,
