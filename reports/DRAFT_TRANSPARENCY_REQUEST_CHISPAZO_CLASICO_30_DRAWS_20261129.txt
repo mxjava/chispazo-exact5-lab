@@ -1,0 +1,92 @@
+# BORRADOR — Solicitud de acceso a información: expedientes de Chispazo Clásico (21:00)
+**Estado:** NO PRESENTADA. Este archivo es únicamente un borrador técnico para revisión y autorización del usuario.  
+**Sujeto obligado:** Lotería Nacional.  
+**Unidad:** Unidad de Transparencia.  
+**Canal institucional:** https://www.loterianacional.gob.mx/Transparencia/SolicitudesAccesoInformacion  
+**Contacto institucional publicado:** unidad.transparencia@loterianacional.gob.mx  
+**Norma de referencia:** SGVO-PRO-05, Procedimiento Sorteos Electrónicos, revisión 39, publicación 20-03-2026.
+
+## Texto propuesto
+
+A la Unidad de Transparencia de Lotería Nacional:
+
+Solicito acceso, en versión pública y en formato electrónico, a los registros documentales y archivos que integran los expedientes de los **30 concursos más recientes de Chispazo Clásico, modalidad electrónica con cierre programado a las 21:00 horas**, celebrados antes de la fecha de presentación de esta solicitud.
+
+**Exclusión expresa:** esta solicitud no comprende Chispazo De las Tres (15:00), Tris, Melate, Melate Retro, Gana Gato ni sorteos tradicionales. Solicito que cada registro se identifique por fecha, número de concurso y modalidad explícita; no se infiera la modalidad sólo por el número consecutivo.
+
+### A. Inventario y existencia documental por concurso
+
+Primero, solicito una relación en CSV/XLSX con una fila por concurso y, al menos, estos campos:
+- fecha y número de concurso;
+- nombre/modalidad exacta del producto;
+- hora programada de cierre;
+- timestamp efectivo del cierre SICAL, zona horaria y estado;
+- hora de inicio y fin del pesaje;
+- hora de inicio y fin de extracción/transmisión;
+- hora de captura de CS-11 y de su validación;
+- hora de impresión y firma del Acta;
+- identificación del área que genera y del área/custodio que conserva cada registro;
+- existencia/no existencia de cada pieza solicitada, formato y periodo de retención;
+- número de expediente o identificador institucional de la pieza.
+
+### B. Expediente operativo por concurso
+
+Para cada concurso del alcance, solicito copia íntegra, legible y en su formato nativo cuando exista, de:
+1. Acta de Sorteo firmada, incluyendo todas sus hojas y anexos.
+2. Sumario de Sorteo (Cierre de Venta) SICAL, con fecha, hora, número de concurso, estado, ventas brutas, cancelaciones y ventas netas.
+3. Sumario de Sorteo posterior a la captura de números ganadores.
+4. Formato CS-11, con todas las hojas y ejemplares, firmas, correcciones y constancias de distribución.
+5. Tira(s) de Pesaje completas, incluyendo todos los intentos, pesos individuales de cada esfera, unidades, orden de pesaje, tipo de esfera, ID de estuche, identificación de báscula, firmas y cualquier sustitución.
+6. Formato CS-02 de inspección del funcionamiento de equipos, con identificadores de máquina, consola, báscula y demás elementos inspeccionados; resultado de aceptación/rechazo; sustituciones; hora y responsables.
+7. Registro de confirmación inicial del estuche y registro del estuche efectivamente cargado, con motivo y hora de cualquier sustitución.
+8. Registros RFID disponibles: identificador/tag de máquina, estuche y esfera; tabla de correspondencia tag-activo-número; logs de lectura con timestamp, zona horaria, lector, ubicación y resultado.
+9. Registros de carga de esferas en alimentadores, orden de carga y orden de extracción, con timestamps individuales si existen.
+10. Bitácora CS-09, CS-12, CS-18 y cualquier reporte de incidencia, suceso, comunicación de riesgo, mantenimiento durante el evento, discrepancia SICAL o corrección de captura.
+11. Video original continuo desde el inicio del pesaje hasta el final del sorteo electrónico, no sólo la versión editada incorporada al Acta; metadatos, duración, fecha/hora, formato, responsable de grabación, política de retención y bitácora de acceso, copia o exportación.
+12. Calendario, orden de trabajo, bitácora, reporte técnico y aceptación de mantenimiento preventivo/correctivo por activo utilizado; certificados de calibración vigentes de las básculas utilizadas y trazabilidad metrológica.
+
+### C. Archivos de participaciones/cancelaciones y firmas electrónicas
+
+Con fundamento en el Anexo 1 de SGVO-PRO-05, solicito:
+1. Archivo original de participaciones y cancelaciones generado por SICAL para cada concurso y su firma electrónica inicial, generada después del cierre.
+2. Todas las versiones o reemisiones posteriores de esos archivos y firmas, si las hubo, conservando la relación entre versión anterior y posterior.
+3. Fecha/hora de generación, envío, recepción, verificación, carga, reemisión y sustitución de cada versión; zona horaria y sistema de origen.
+4. Formatos I y II de “Firmas Electrónicas”, incluidos los dígitos iniciales/finales, anotaciones y notas dirigidas al Órgano Interno de Control.
+5. Registros de diferencias entre firmas inicialmente depositadas y firmas recibidas después, motivo, notificaciones y respuesta del PSICAL/SICAL.
+6. Constancias de grabación y depósito de CD/CD II/DVD en caja de seguridad, recibos de entrega, identificación de custodios, accesos, extracción y transferencia al OIC.
+7. Archivo Maestro de Transacciones (MJF) correspondiente al cierre diario posterior a las 21:00, su firma electrónica y formato impreso de verificación.
+8. Relación de Ganadores (CLSBR140) y su firma electrónica, junto con el oficio de entrega del DVD semanal y constancia de incorporación al expediente del Acta.
+
+No solicito claves de acceso, contraseñas, secretos criptográficos ni datos personales no necesarios. Pueden testarse datos personales o elementos de seguridad, siempre que se conserve la información técnica y temporal necesaria para comprender la integridad del registro.
+
+### D. Integridad y procedencia de los archivos
+
+Para cada archivo digital, solicito, en la medida en que obre en los sistemas:
+- nombre original y extensión;
+- tamaño en bytes;
+- hash SHA-256 calculado sobre los bytes exactos entregados;
+- formato/versión;
+- sistema emisor y custodio;
+- firma electrónica, algoritmo, certificado y resultado de validación;
+- sello de tiempo, zona horaria y fuente de tiempo;
+- historial de versiones;
+- constancias de transferencia, depósito, acceso y custodia.
+
+Si el sujeto obligado no cuenta con hash, solicito los bytes originales para poder calcularlo al recibirlos. No se solicita generar documentos nuevos ni reconstruir datos inexistentes.
+
+### E. Inexistencia, clasificación y búsqueda
+
+Para cualquier documento o campo que no exista, no se conserve o no se localice, solicito que se indique expresamente:
+- inexistencia/no generación/no conservación/no localización;
+- área responsable de generar y área responsable de custodiar;
+- sistema, archivo, expediente y periodo de retención consultados;
+- búsqueda efectuada y resultado;
+- fundamento legal específico de cualquier reserva o confidencialidad;
+- versión pública cuando sólo una parte de la pieza esté protegida.
+
+Solicito que, si el volumen excede la capacidad de entrega, se proporcione primero el inventario del apartado A y se indique el procedimiento para obtener los expedientes por bloques, sin sustituir los documentos originales por resúmenes narrativos.
+
+La finalidad es conocer y auditar la documentación de los sorteos electrónicos conforme a SGVO-PRO-05. No se solicita información de participantes individuales ni datos personales de apostadores.
+
+Atentamente,
+[Nombre de la persona solicitante]
