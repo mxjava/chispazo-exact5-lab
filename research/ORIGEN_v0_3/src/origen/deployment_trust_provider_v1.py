@@ -1145,6 +1145,13 @@ def _read_verified_operation_receipt(
             raw_policy_envelope_bytes=raw_policy_envelope_bytes,
             raw_receipt_bytes=raw_receipt_bytes,
         )
+        # The pre-CAS replay path must enforce the same immutable provisioning
+        # identity binding as post-CAS read-back and idempotent-CAS reconciliation.
+        # A valid provider signature alone does not make a receipt current here.
+        if document["provisioning_record_sha256"] != snapshot.provisioning_record_sha256:
+            raise ValueError(
+                "operation receipt provisioning record does not match current provider snapshot"
+            )
         # A provider signature is not a substitute for the root-signed role
         # delegation that authorized its key when the operation was committed.
         # Replay is checked against the original policy at the signed operation
