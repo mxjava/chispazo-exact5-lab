@@ -319,11 +319,11 @@ class TransparencyLedgerReceiptTimestampAppendV3Tests(unittest.TestCase):
             case["kwargs"]["raw_manifest_bytes"],
         )
         self.assertIs(
-            timestamp_verifier.call_args.args[6],
+            timestamp_verifier.call_args.args[5],
             case["kwargs"]["nested_timestamp_token_der"],
         )
         self.assertIs(
-            timestamp_verifier.call_args.args[7],
+            timestamp_verifier.call_args.args[6],
             case["kwargs"]["receipt_timestamp_token_der"],
         )
         self.assertTrue(result.parent_inclusion.inclusion_verified)
