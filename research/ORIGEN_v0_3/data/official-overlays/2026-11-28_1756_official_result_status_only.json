@@ -1,0 +1,57 @@
+{
+  "schema": "origen.chispazo.official-status-only.v1",
+  "observed_at_local": "2026-11-28T17:56:50-06:00",
+  "timezone": "America/Mexico_City",
+  "sources": {
+    "official_chispazo_results": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+    "official_chispazo_product_schedule": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+    "official_home_index": "https://www.loterianacional.gob.mx/home/index",
+    "official_commercializer_results": "https://comercializadores.loterianacional.gob.mx/Chispazo/Resultados",
+    "official_mask_index": "https://www.loterianacional.gob.mx/Mascarillas/ListasPremios",
+    "official_sgvo_pro_05_revision_39": "https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf"
+  },
+  "draw_2026_11_28_15_00": {
+    "contest_id": 12401,
+    "date": "2026-11-28",
+    "winning_combination": ["07", "09", "11", "15", "25"],
+    "result_page_directly_confirmed": true,
+    "result_page_modality_explicit": false,
+    "scheduled_time_local": "15:00",
+    "modality": "DE_LAS_TRES",
+    "modality_classification": "SCHEDULE_INFERRED_NOT_MASK_CONFIRMED",
+    "basis": "The dedicated Chispazo results page directly publishes contest 12401 for 28-Nov with the combination. The official Chispazo product page maps the 15:00 slot to De las Tres. The result page itself does not print the modality or time."
+  },
+  "draw_2026_11_28_21_00": {
+    "contest_id": 12402,
+    "date": "2026-11-28",
+    "scheduled_time_local": "21:00",
+    "modality": "CLASSIC",
+    "schedule_classification": "OFFICIAL_HOME_INDEX_AND_PRODUCT_SCHEDULE_CONFIRMED",
+    "result_published_as_of_observation": false,
+    "winning_combination": null
+  },
+  "mask_index": {
+    "28_nov_chispazo_mask_visible": false,
+    "observation": "The visible first-page mask-index listing currently shows traditional-product entries through 27-Nov; no 28-Nov Chispazo mask is exposed in the captured page view."
+  },
+  "institutional_procedure": {
+    "document": "SGVO-PRO-05",
+    "title": "Procedimiento Sorteos Electrónicos",
+    "revision": 39,
+    "publication_date": "2026-03-20",
+    "new_revision_detected": false,
+    "note": "Existing public process reference only; not a trust-anchor provisioning record."
+  },
+  "physical_evidence_acquired_for_2026_11_28": false,
+  "source_original_pdf_bytes_captured": false,
+  "source_byte_sha256": "NOT_CAPTURED",
+  "signed_acta_cs11_weighing_strip_cs02_calibration_participation_file_video_rfc3161_ledger_and_independent_custody_acquired": false,
+  "canonical_history_append": false,
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE",
+  "source_caveats": {
+    "result_modality": "Contest 12401 is classified as schedule-inferred De las Tres because the dedicated results page omits modality/time; the official schedule maps 15:00 to De las Tres.",
+    "classic": "Contest 12402 is listed for 21:00 and maps to Classic; its result was not yet published at observation time.",
+    "mask": "No 28-Nov Chispazo mask was visible in the captured first-page index. No claim is made that a mask does not exist elsewhere or was never published.",
+    "physical_provenance": "Public result/schedule pages do not substitute for signed primary records or independent custody."
+  }
+}
