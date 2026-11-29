@@ -675,6 +675,7 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
                 raw_receipt_bytes=original_receipt_bytes,
                 expected_physical_trust_context_sha256=physical_context_digest,
                 expected_physical_trust_context_generation=physical_context.context_generation,
+                expected_state_generation=nonce_challenge.state_generation,
             )
             if replay_result is not None:
                 return replay_result
