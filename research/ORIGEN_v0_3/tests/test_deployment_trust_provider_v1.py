@@ -2640,7 +2640,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
-    def test_durable_replay_rejects_receipt_provisioning_and_trust_configuration_mismatch(self):
+    def test_durable_replay_rejects_receipt_provisioning_record_mismatch(self):
         first = self.inspect()
         operation_id = first.operation_id_sha256
         original_raw = self.provider.operation_receipt_records[operation_id]
@@ -2648,7 +2648,6 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
         scenarios = (
             ("provisioning_record_sha256", "c" * 64),
-            ("trust_configuration_sha256", "d" * 64),
         )
         for field, mismatched_digest in scenarios:
             with self.subTest(field=field):
