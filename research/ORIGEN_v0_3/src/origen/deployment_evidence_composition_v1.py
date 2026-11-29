@@ -32,6 +32,8 @@ from .deployment_trust_provider_v1 import (
     TrustStateRejected,
     _accepted_external_evidence_watermark_sha256,
     _clock_sample_sha256,
+    _deployment_trust_operation_id_sha256_for_full_evidence_request,
+    _read_verified_operation_receipt,
     _require_clock_sample_key_authorized,
     _require_policy_and_receipt_inside_time_window,
     _snapshot_copy,
@@ -98,7 +100,7 @@ class DeploymentEvidenceInspectionV1:
     """Combined diagnostic only; never an authenticated capability or eligibility token."""
 
     deployment_trust: DeploymentTrustInspection
-    evidence: CustodyLedgerWitnessInspectionV1
+    evidence: CustodyLedgerWitnessInspectionV1 | None
     receipt_sha256: str
     policy_envelope_sha256: str
     policy_sequence: int
@@ -115,6 +117,7 @@ class DeploymentEvidenceInspectionV1:
     trusted_time_latest_utc: datetime
     provenance_status: ProvenanceStatus
     remaining_blockers: tuple[str, ...]
+    evidence_replayed_from_operation_receipt: bool = False
 
 
 def _require_used_policy_keys_cover_time_window(
@@ -325,6 +328,120 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
     earliest, latest = _time_window(snapshot)
     if latest > snapshot.clock_sample_valid_until_utc:
         raise ValueError("trusted-time uncertainty interval exceeds the provider clock sample lease")
+
+    # Resolve an exact full-evidence replay before requesting a new one-use TSA
+    # nonce challenge. A conforming provider cannot reissue the nonce values
+    # embedded in the already-committed RFC 3161 tokens.
+    replay_operation_id = None
+    try:
+        if type(witness_observation_batches) is tuple and witness_observation_batches:
+            registry_bytes = tuple(
+                batch.raw_registry_bytes for batch in witness_observation_batches
+            )
+            if (
+                registry_bytes
+                and all(type(raw) is bytes for raw in registry_bytes)
+                and all(raw == registry_bytes[0] for raw in registry_bytes)
+            ):
+                raw_witness_statements = tuple(
+                    statement
+                    for batch in witness_observation_batches
+                    for statement in batch.raw_witness_statement_bytes
+                )
+                replay_operation_id = _deployment_trust_operation_id_sha256_for_full_evidence_request(
+                    signed_policy_envelope_bytes,
+                    original_receipt_bytes,
+                    state_backend_id=snapshot.state_backend_id,
+                    log_id=physical_context.log_id,
+                    log_key_id=physical_context.log_key_id,
+                    log_public_key_sha256=hashlib.sha256(
+                        physical_context.log_public_key_bytes
+                    ).hexdigest(),
+                    registry_id=physical_context.registry_id,
+                    registry_root_key_id=physical_context.registry_root_key_id,
+                    registry_root_public_key_sha256=hashlib.sha256(
+                        physical_context.registry_root_public_key_bytes
+                    ).hexdigest(),
+                    raw_manifest_bytes=raw_manifest_bytes,
+                    raw_ledger_entry_bytes=raw_ledger_entry_bytes,
+                    raw_inclusion_proof_bytes=raw_inclusion_proof_bytes,
+                    raw_old_checkpoint_bytes=raw_old_checkpoint_bytes,
+                    raw_new_checkpoint_bytes=raw_new_checkpoint_bytes,
+                    raw_consistency_proof_bytes=raw_consistency_proof_bytes,
+                    raw_registry_bytes=registry_bytes[0],
+                    raw_witness_statement_bytes=raw_witness_statements,
+                    raw_custody_record_bytes=custody_record_bytes,
+                    raw_portfolio_bytes=portfolio_bytes,
+                    raw_custody_signature_bytes=custody_signature_bytes,
+                    custodian_key_id=custodian_key_id,
+                    raw_timestamp_token_der=timestamp_token_der,
+                    raw_policy_timestamp_token_der=policy_timestamp_token_der,
+                    raw_artifact_bytes_by_sha256=tuple(
+                        sorted(artifact_bytes_by_sha256.items())
+                    ),
+                    raw_signature_bytes_by_sha256=tuple(
+                        sorted(signature_bytes_by_sha256.items())
+                    ),
+                )
+    except (AttributeError, TypeError, ValueError):
+        # Malformed request inputs are left to the ordinary strict evidence
+        # verifier below; they must not be used as a replay lookup identity.
+        replay_operation_id = None
+
+    if replay_operation_id is not None:
+        replay = _read_verified_operation_receipt(
+            provider,
+            snapshot,
+            operation_id_sha256=replay_operation_id,
+            raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+            raw_receipt_bytes=original_receipt_bytes,
+        )
+        if replay is not None:
+            current_watermark_sha256 = _accepted_external_evidence_watermark_sha256(
+                snapshot.accepted_external_evidence_watermark
+            )
+            if (
+                replay.state_generation_after != snapshot.state_generation
+                or replay.policy_sequence != snapshot.accepted_policy_sequence
+                or replay.policy_envelope_sha256 != snapshot.accepted_policy_envelope_sha256
+                or replay.time_window_end_utc != snapshot.trusted_time_latest_utc
+                or replay.accepted_external_evidence_watermark_sha256
+                != current_watermark_sha256
+                or replay.provisioning_record_sha256 != snapshot.provisioning_record_sha256
+                or replay.trust_configuration_sha256 != trust_configuration_digest
+                or replay.clock_source_id != snapshot.clock_source_id
+                or replay.clock_sample_sha256 != clock_sample_digest
+                or replay.clock_sample_valid_until_utc
+                != snapshot.clock_sample_valid_until_utc
+            ):
+                raise TrustProviderUnavailable(
+                    "full-evidence replay does not reconcile to the exact current provider snapshot",
+                    operation_id_sha256=replay_operation_id,
+                )
+            return DeploymentEvidenceInspectionV1(
+                deployment_trust=replay,
+                evidence=None,
+                receipt_sha256=replay.receipt_sha256,
+                policy_envelope_sha256=replay.policy_envelope_sha256,
+                policy_sequence=replay.policy_sequence,
+                root_key_id=replay.root_key_id,
+                root_generation=replay.root_generation,
+                trust_configuration_sha256=replay.trust_configuration_sha256,
+                clock_sample_sha256=replay.clock_sample_sha256,
+                physical_trust_context_sha256=physical_context_digest,
+                physical_trust_context_generation=physical_context.context_generation,
+                timestamp_nonce_challenge_id=None,
+                timestamp_nonce_challenge_sha256=None,
+                timestamp_nonce_challenge_generation=None,
+                trusted_time_earliest_utc=replay.time_window_start_utc,
+                trusted_time_latest_utc=replay.time_window_end_utc,
+                provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
+                remaining_blockers=tuple(dict.fromkeys(
+                    PROVIDER_COMPOSITION_BLOCKERS
+                    + ("FULL_EVIDENCE_NOT_REEXECUTED_ON_DURABLE_REPLAY",)
+                )),
+                evidence_replayed_from_operation_receipt=True,
+            )
 
     read_nonce_challenge = getattr(provider, "read_timestamp_nonce_challenge", None)
     if not callable(read_nonce_challenge):
