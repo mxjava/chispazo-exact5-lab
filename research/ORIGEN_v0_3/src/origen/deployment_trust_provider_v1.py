@@ -1152,10 +1152,6 @@ def _read_verified_operation_receipt(
             raise ValueError(
                 "operation receipt provisioning record does not match current provider snapshot"
             )
-        if document["trust_configuration_sha256"] != _trust_configuration_sha256(snapshot):
-            raise ValueError(
-                "operation receipt trust configuration does not match current provider snapshot"
-            )
         # A provider signature is not a substitute for the root-signed role
         # delegation that authorized its key when the operation was committed.
         # Replay is checked against the original policy at the signed operation
