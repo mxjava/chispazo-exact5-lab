@@ -22,7 +22,7 @@ Token 2 is deliberately not included in the V2 payload it timestamps. The two no
 
 ## Why the ordering matters
 
-The second token's lower accuracy bound must be later than the first token's upper accuracy bound. This prevents an ambiguous or overlapping ordering between the nested-evidence timestamp and the receipt-inclusive timestamp. The second token therefore proves that the exact signed receipt and the already-timestamped nested-evidence package co-existed by a bounded time before Classic close.
+The second token's lower accuracy bound must be later than the first token's upper accuracy bound. This prevents an ambiguous or overlapping ordering between the nested-evidence timestamp and the receipt-inclusive timestamp. The second token therefore proves that the exact signed receipt and the already-timestamped nested-evidence package co-existed by a bounded time before Classic close. Its imprint algorithm is required to be SHA-256. The receipt's signed_at_utc claim must not postdate the second token's accuracy upper bound; this rejects a contradiction but does not authenticate the claimed signing instant.
 
 The existing manifest/ledger cycle is not changed: the V1 nested bundle continues to omit only ledger_anchor.inclusion_proof_sha256. The receipt-inclusive V2 sidecar is still not committed to a ledger leaf in this increment. A follow-up ledger V3 contract must commit to the V2 sidecar digest and token-2 digest while preserving the same acyclic dependency.
 
