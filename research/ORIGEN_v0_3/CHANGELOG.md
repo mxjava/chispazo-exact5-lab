@@ -1,3 +1,10 @@
+## 2026-11-29 — preserve current clock limits on durable replay (PR #182)
+
+- Reproduced a replay-only gap: the durable-receipt replay path verified the historical signed clock sample against the maximum uncertainty and sample-age values in the provider-signed receipt, but did not intersect those ceilings with the current provider snapshot. A validly signed V3 receipt could therefore widen both ceilings and replay a historical sample that exceeds current provider limits.
+- Added a test-first regression that re-signs the altered V3 operation receipt with the synthetic provider key and embeds a separately signed historical clock sample. Both uncertainty and lease subcases fail on the test-only head because replay returns the receipt instead of rejecting it.
+- Durable replay now applies the stricter of the historical receipt ceiling and the current provider snapshot for both maximum uncertainty and maximum sample age. This preserves historical stricter limits while preventing a stale receipt from relaxing current configuration.
+- This remains code-level validation against synthetic keys/provider state. It does not authenticate provider provisioning, institutional clock authority, or custody. Production remains BLOCKED / RESEARCH_ONLY_NO_EDGE.
+
 ## 2026-11-28 — bind CAS success to durable operation receipt (PR #163)
 
 - Reproduced that the provider commit model carried `operation_receipt_sha256` and `operation_replayed`, but acknowledgement copying discarded both fields and the successful path never read back the signed durable record.
