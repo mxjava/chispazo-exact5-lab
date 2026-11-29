@@ -1,3 +1,12 @@
+## 2026-11-29 — full-evidence replay before fresh nonce issuance (PR #178)
+
+- Reproduced a composition-order defect: the full-evidence facade requested a new one-use timestamp nonce challenge and re-verified the original RFC 3161 tokens against it before consulting the durable operation receipt. A conforming provider cannot reissue the already-consumed nonce values, so an exact retry failed with `RFC3161 nonce does not match request nonce`.
+- The prior replay regression reused the original consumed nonce values under a new challenge ID, masking the one-use nonce constraint.
+- Added a V2 full-evidence operation identity computed before timestamp verification from the exact policy/receipt bytes, every exact nested evidence byte, and the provider-owned log/registry pins. Derived checkpoint and registry metadata are omitted because they are deterministic parses of those bytes. Receipt-only operation IDs retain their V1 domain.
+- The full-evidence facade now looks up and verifies the signed durable operation receipt before requesting a new nonce challenge. It returns a replay-only diagnostic with `evidence=None`, an explicit `evidence_replayed_from_operation_receipt` flag, and `BLOCKED_PROVENANCE`; it does not claim that nested evidence was re-executed on the retry or consume a fresh challenge.
+- The replay is accepted only when the signed record reconciles to the exact current provider generation, policy, time watermark, evidence watermark, provisioning record, clock sample and trust-configuration digest. A mismatch remains fail-closed.
+- Synthetic regression uses distinct fresh 64-bit nonce values and asserts that the second call does not read or consume them. No institutional provider, linearizability, durable storage or predictive edge is claimed. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
 ## 2026-11-28 — bind CAS success to durable operation receipt (PR #163)
 
 - Reproduced that the provider commit model carried `operation_receipt_sha256` and `operation_replayed`, but acknowledgement copying discarded both fields and the successful path never read back the signed durable record.
