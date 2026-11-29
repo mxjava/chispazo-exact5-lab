@@ -2409,5 +2409,62 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+    def test_replay_rejects_historical_clock_uncertainty_above_provisioned_limit(self):
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        document = json.loads(
+            self.provider.operation_receipt_records[operation_id].decode("ascii")
+        )
+
+        current = self.provider.snapshot
+        historical_time = current.trusted_time_utc - timedelta(seconds=10)
+        historical_valid_until = historical_time + timedelta(seconds=60)
+        historical = self.with_signed_sample(
+            current,
+            clock_sample_id="synthetic-clock-sample-high-uncertainty",
+            trusted_time_utc=historical_time,
+            clock_uncertainty_ms=current.maximum_clock_uncertainty_ms + 1,
+            clock_sample_valid_until_utc=historical_valid_until,
+        )
+        earliest, latest = _time_window(historical)
+        stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+        document["clock_sample_envelope_b64"] = base64.b64encode(
+            historical.clock_sample_envelope_bytes
+        ).decode("ascii")
+        document["clock_sample_sha256"] = hashlib.sha256(
+            historical.clock_sample_envelope_bytes
+        ).hexdigest()
+        document["clock_sample_valid_until_utc"] = stamp(historical_valid_until)
+        document["time_window_start_utc"] = stamp(earliest)
+        document["time_window_end_utc"] = stamp(latest)
+        document["trusted_time_latest_utc"] = stamp(latest)
+
+        unsigned = dict(document)
+        unsigned.pop("signature_b64")
+        message = (
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\\x00"
+            + _canonical(unsigned)
+        )
+        document["signature_b64"] = base64.b64encode(
+            self.provider.operation_receipt_private_key.sign(message)
+        ).decode("ascii")
+        self.provider.operation_receipt_records[operation_id] = _canonical(document)
+
+        commits_before_replay = self.provider.commit_count
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "invalid or nonmatching signed operation receipt",
+        ):
+            _read_verified_operation_receipt(
+                self.provider,
+                self.provider.snapshot,
+                operation_id_sha256=operation_id,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
+            )
+        self.assertEqual(self.provider.commit_count, commits_before_replay)
+
+
+
 if __name__ == "__main__":
     unittest.main()
