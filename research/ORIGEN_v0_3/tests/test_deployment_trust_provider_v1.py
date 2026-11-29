@@ -2531,6 +2531,40 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, commits_before_replay)
 
 
+    def test_durable_replay_fails_closed_if_provider_snapshot_changes_during_receipt_read(self):
+        first = self.inspect()
+        self.assertFalse(first.operation_replayed)
+        original_reader = self.provider.read_operation_receipt
+        reads = 0
+
+        def tighten_snapshot_during_receipt_read(**kwargs):
+            nonlocal reads
+            reads += 1
+            raw = original_reader(**kwargs)
+            if reads == 1:
+                current = self.provider.snapshot
+                next_time = current.trusted_time_utc + timedelta(milliseconds=1)
+                self.provider.snapshot = self.with_signed_sample(
+                    current,
+                    state_generation=current.state_generation + 1,
+                    trusted_time_utc=next_time,
+                    clock_sample_id="synthetic-clock-sample-tightened-during-replay",
+                    clock_sample_valid_until_utc=next_time + timedelta(milliseconds=500),
+                    maximum_clock_sample_age_ms=1_000,
+                )
+            return raw
+
+        self.provider.read_operation_receipt = tighten_snapshot_during_receipt_read
+        commits_before_replay = self.provider.commit_count
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "snapshot changed during durable operation receipt replay",
+        ):
+            self.inspect()
+
+        self.assertEqual(reads, 1)
+        self.assertEqual(self.provider.commit_count, commits_before_replay)
+
     def test_replay_rejects_historical_clock_limits_weaker_than_current_snapshot(self):
         first = self.inspect()
         operation_id = first.operation_id_sha256
