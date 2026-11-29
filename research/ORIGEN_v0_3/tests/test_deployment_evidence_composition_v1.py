@@ -1189,3 +1189,60 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
                     **_arguments(data, ledger, batches)
                 )
 
+
+    def test_full_evidence_replay_reconciles_winner_committed_after_pre_nonce_lookup_miss(self):
+        data, ledger, batches, _ = _build_case()
+        provider = _provider_for(data, ledger)
+
+        original_receipt_reader = provider.read_operation_receipt
+        winner_started = False
+        winner_results = []
+
+        def delayed_linearizable_receipt_read(**kwargs):
+            nonlocal winner_started
+            if not winner_started:
+                # This lookup linearizes before the concurrent winner commits,
+                # but its None response is delayed until after that commit.
+                winner_started = True
+                winner_results.append(_inspect(data, ledger, batches, provider))
+                return None
+            return original_receipt_reader(**kwargs)
+
+        provider.read_operation_receipt = delayed_linearizable_receipt_read
+
+        original_challenge_reader = provider.read_timestamp_nonce_challenge
+        challenge_reads = 0
+        fresh_challenge = replace(
+            provider.nonce_challenge,
+            challenge_id="synthetic-timestamp-challenge-0002",
+            policy_timestamp_nonce=0x1111111111111111,
+            custody_timestamp_nonce=0x2222222222222222,
+        )
+
+        def issue_two_concurrent_challenges(**kwargs):
+            nonlocal challenge_reads
+            challenge_reads += 1
+            if challenge_reads == 1:
+                # The winner receives the original challenge whose nonces are
+                # embedded in the already-created RFC 3161 tokens.
+                return original_challenge_reader(**kwargs)
+            # This second challenge was issued before the winner committed.
+            # Its generation is still the caller's original snapshot, but its
+            # fresh one-use nonces cannot validate the winner's timestamp tokens.
+            provider.timestamp_nonce_challenge_read_count += 1
+            return fresh_challenge
+
+        provider.read_timestamp_nonce_challenge = issue_two_concurrent_challenges
+
+        result = _inspect(data, ledger, batches, provider)
+
+        self.assertEqual(len(winner_results), 1)
+        self.assertFalse(winner_results[0].deployment_trust.operation_replayed)
+        self.assertTrue(result.deployment_trust.operation_replayed)
+        self.assertTrue(result.evidence_replayed_from_operation_receipt)
+        self.assertIsNone(result.evidence)
+        self.assertIn("FULL_EVIDENCE_NOT_REEXECUTED_ON_DURABLE_REPLAY", result.remaining_blockers)
+        self.assertEqual(provider.commit_count, 1)
+        self.assertEqual(provider.timestamp_nonce_challenge_read_count, 2)
+        self.assertEqual(len(provider.consumed_timestamp_nonce_values), 2)
+        self.assertEqual(len(provider.consumed_timestamp_nonce_challenge_ids), 1)

@@ -236,6 +236,130 @@ def _read_physical_trust_context(
     return context, context_digest
 
 
+
+def _reconcile_full_evidence_replay_after_concurrent_advance(
+    provider: DeploymentTrustProvider,
+    original_snapshot: DeploymentTrustSnapshot,
+    *,
+    operation_id_sha256: str,
+    raw_policy_envelope_bytes: bytes,
+    raw_receipt_bytes: bytes,
+    expected_physical_trust_context_sha256: str,
+    expected_physical_trust_context_generation: int,
+) -> DeploymentEvidenceInspectionV1 | None:
+    """Recover a winner that committed after the pre-nonce receipt lookup.
+
+    The caller invokes this only after a nonce/challenge failure. The fresh
+    snapshot and signed durable receipt must reconcile exactly; otherwise the
+    original failure remains fail-closed.
+    """
+    read_snapshot = getattr(provider, "read_snapshot", None)
+    if not callable(read_snapshot):
+        raise TrustProviderUnavailable(
+            "provider cannot refresh its snapshot after a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        )
+    try:
+        current_snapshot = _snapshot_copy(
+            read_snapshot(policy_domain=CLASSIC_POLICY_DOMAIN)
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "provider snapshot refresh failed after a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+
+    if (
+        current_snapshot.state_backend_id != original_snapshot.state_backend_id
+        or current_snapshot.root_key_id != original_snapshot.root_key_id
+        or current_snapshot.root_generation != original_snapshot.root_generation
+    ):
+        raise TrustProviderUnavailable(
+            "provider trust identity changed during a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        )
+
+    try:
+        current_context, current_context_digest = _read_physical_trust_context(
+            provider,
+            current_snapshot,
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "provider physical trust context could not be reconciled after a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+    if (
+        current_context_digest != expected_physical_trust_context_sha256
+        or current_context.context_generation != expected_physical_trust_context_generation
+    ):
+        raise TrustProviderUnavailable(
+            "physical trust context changed during a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        )
+
+    replay = _read_verified_operation_receipt(
+        provider,
+        current_snapshot,
+        operation_id_sha256=operation_id_sha256,
+        raw_policy_envelope_bytes=raw_policy_envelope_bytes,
+        raw_receipt_bytes=raw_receipt_bytes,
+    )
+    if replay is None:
+        if current_snapshot.state_generation != original_snapshot.state_generation:
+            raise TrustProviderUnavailable(
+                "provider state advanced during a full-evidence request without a matching durable operation receipt",
+                operation_id_sha256=operation_id_sha256,
+            )
+        return None
+
+    current_watermark_sha256 = _accepted_external_evidence_watermark_sha256(
+        current_snapshot.accepted_external_evidence_watermark
+    )
+    current_trust_configuration_sha256 = _trust_configuration_sha256(current_snapshot)
+    current_clock_sample_sha256 = _clock_sample_sha256(current_snapshot)
+    if (
+        replay.state_generation_after != current_snapshot.state_generation
+        or replay.policy_sequence != current_snapshot.accepted_policy_sequence
+        or replay.policy_envelope_sha256 != current_snapshot.accepted_policy_envelope_sha256
+        or replay.time_window_end_utc != current_snapshot.trusted_time_latest_utc
+        or replay.accepted_external_evidence_watermark_sha256 != current_watermark_sha256
+        or replay.provisioning_record_sha256 != current_snapshot.provisioning_record_sha256
+        or replay.trust_configuration_sha256 != current_trust_configuration_sha256
+        or replay.clock_source_id != current_snapshot.clock_source_id
+        or replay.clock_sample_sha256 != current_clock_sample_sha256
+        or replay.clock_sample_valid_until_utc != current_snapshot.clock_sample_valid_until_utc
+    ):
+        raise TrustProviderUnavailable(
+            "full-evidence concurrent replay does not reconcile to the exact current provider snapshot",
+            operation_id_sha256=operation_id_sha256,
+        )
+
+    return DeploymentEvidenceInspectionV1(
+        deployment_trust=replay,
+        evidence=None,
+        receipt_sha256=replay.receipt_sha256,
+        policy_envelope_sha256=replay.policy_envelope_sha256,
+        policy_sequence=replay.policy_sequence,
+        root_key_id=replay.root_key_id,
+        root_generation=replay.root_generation,
+        trust_configuration_sha256=replay.trust_configuration_sha256,
+        clock_sample_sha256=replay.clock_sample_sha256,
+        physical_trust_context_sha256=current_context_digest,
+        physical_trust_context_generation=current_context.context_generation,
+        timestamp_nonce_challenge_id=None,
+        timestamp_nonce_challenge_sha256=None,
+        timestamp_nonce_challenge_generation=None,
+        trusted_time_earliest_utc=replay.time_window_start_utc,
+        trusted_time_latest_utc=replay.time_window_end_utc,
+        provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
+        remaining_blockers=tuple(dict.fromkeys(
+            PROVIDER_COMPOSITION_BLOCKERS
+            + ("FULL_EVIDENCE_NOT_REEXECUTED_ON_DURABLE_REPLAY",)
+        )),
+        evidence_replayed_from_operation_receipt=True,
+    )
+
 def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
     original_receipt_bytes: bytes,
     signed_policy_envelope_bytes: bytes,
@@ -468,8 +592,22 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
             expected_physical_trust_context_sha256=physical_context_digest,
         )
     except Exception as exc:
+        if replay_operation_id is not None:
+            replay_result = _reconcile_full_evidence_replay_after_concurrent_advance(
+                provider,
+                snapshot,
+                operation_id_sha256=replay_operation_id,
+                raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+                raw_receipt_bytes=original_receipt_bytes,
+                expected_physical_trust_context_sha256=physical_context_digest,
+                expected_physical_trust_context_generation=physical_context.context_generation,
+            )
+            if replay_result is not None:
+                return replay_result
         raise TrustProviderUnavailable("provider timestamp nonce challenge could not be read") from exc
+
     nonce_challenge = copy_timestamp_nonce_challenge(supplied_nonce_challenge)
+
     if (
         nonce_challenge.policy_domain != CLASSIC_POLICY_DOMAIN
         or nonce_challenge.state_backend_id != snapshot.state_backend_id
@@ -547,47 +685,66 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
         latest=latest,
     )
 
-    evidence = verify_custody_timestamp_ledger_witness_v1(
-        original_receipt_bytes,
-        signed_policy_envelope_bytes,
-        custody_record_bytes,
-        portfolio_bytes,
-        custody_signature_bytes,
-        custodian_key_id,
-        timestamp_token_der,
-        policy_timestamp_token_der,
-        physical_context.policy_tsa_root_certificate_der,
-        physical_context.policy_tsa_root_sha256,
-        physical_context.policy_tsa_policy_oid,
-        nonce_challenge.policy_timestamp_nonce,
-        snapshot.root_public_key_bytes,
-        snapshot.root_key_id,
-        effective_floor,
-        physical_context.custody_tsa_root_certificate_der,
-        physical_context.custody_tsa_root_sha256,
-        nonce_challenge.custody_timestamp_nonce,
-        raw_manifest_bytes,
-        artifact_bytes_by_sha256,
-        signature_bytes_by_sha256,
-        raw_ledger_entry_bytes,
-        raw_inclusion_proof_bytes,
-        raw_old_checkpoint_bytes,
-        raw_new_checkpoint_bytes,
-        raw_consistency_proof_bytes,
-        witness_observation_batches,
-        pinned_log_public_key_bytes=physical_context.log_public_key_bytes,
-        expected_log_id=physical_context.log_id,
-        expected_log_key_id=physical_context.log_key_id,
-        minimum_new_tree_size=physical_context.minimum_log_tree_size,
-        pinned_registry_root_public_key_bytes=physical_context.registry_root_public_key_bytes,
-        expected_registry_root_key_id=physical_context.registry_root_key_id,
-        expected_registry_id=physical_context.registry_id,
-        minimum_registry_sequence=physical_context.minimum_registry_sequence,
-        # Use the earliest possible provider time for timestamp-token checks.
-        # The midpoint alone could accept an accuracy interval extending into
-        # the provider's own clock uncertainty window.
-        verification_time=earliest,
-    )
+    try:
+        evidence = verify_custody_timestamp_ledger_witness_v1(
+            original_receipt_bytes,
+            signed_policy_envelope_bytes,
+            custody_record_bytes,
+            portfolio_bytes,
+            custody_signature_bytes,
+            custodian_key_id,
+            timestamp_token_der,
+            policy_timestamp_token_der,
+            physical_context.policy_tsa_root_certificate_der,
+            physical_context.policy_tsa_root_sha256,
+            physical_context.policy_tsa_policy_oid,
+            nonce_challenge.policy_timestamp_nonce,
+            snapshot.root_public_key_bytes,
+            snapshot.root_key_id,
+            effective_floor,
+            physical_context.custody_tsa_root_certificate_der,
+            physical_context.custody_tsa_root_sha256,
+            nonce_challenge.custody_timestamp_nonce,
+            raw_manifest_bytes,
+            artifact_bytes_by_sha256,
+            signature_bytes_by_sha256,
+            raw_ledger_entry_bytes,
+            raw_inclusion_proof_bytes,
+            raw_old_checkpoint_bytes,
+            raw_new_checkpoint_bytes,
+            raw_consistency_proof_bytes,
+            witness_observation_batches,
+            pinned_log_public_key_bytes=physical_context.log_public_key_bytes,
+            expected_log_id=physical_context.log_id,
+            expected_log_key_id=physical_context.log_key_id,
+            minimum_new_tree_size=physical_context.minimum_log_tree_size,
+            pinned_registry_root_public_key_bytes=physical_context.registry_root_public_key_bytes,
+            expected_registry_root_key_id=physical_context.registry_root_key_id,
+            expected_registry_id=physical_context.registry_id,
+            minimum_registry_sequence=physical_context.minimum_registry_sequence,
+            # Use the earliest possible provider time for timestamp-token checks.
+            # The midpoint alone could accept an accuracy interval extending into
+            # the provider's own clock uncertainty window.
+            verification_time=earliest,
+        )
+    except ValueError as exc:
+        if (
+            replay_operation_id is not None
+            and "RFC3161 nonce does not match request nonce" in str(exc)
+        ):
+            replay_result = _reconcile_full_evidence_replay_after_concurrent_advance(
+                provider,
+                snapshot,
+                operation_id_sha256=replay_operation_id,
+                raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+                raw_receipt_bytes=original_receipt_bytes,
+                expected_physical_trust_context_sha256=physical_context_digest,
+                expected_physical_trust_context_generation=physical_context.context_generation,
+            )
+            if replay_result is not None:
+                return replay_result
+        raise
+
     if type(evidence) is not CustodyLedgerWitnessInspectionV1:
         raise TypeError("evidence composition returned an unexpected result type")
     if (
