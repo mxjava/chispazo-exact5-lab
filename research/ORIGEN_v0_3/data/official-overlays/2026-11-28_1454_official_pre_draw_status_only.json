@@ -1,0 +1,82 @@
+{
+  "schema": "origen.official-chispazo-status-overlay.v1",
+  "observation_local": "2026-11-28T14:54:26-06:00",
+  "purpose": "status_only_pre_draw_publication_check",
+  "sources": {
+    "chispazo_results": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+    "chispazo_product": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+    "official_home": "https://www.loterianacional.gob.mx/home/index",
+    "commercializer_home": "https://comercializadores.loterianacional.gob.mx/home/index",
+    "mask_index": "https://www.loterianacional.gob.mx/Mascarillas/ListasPremios"
+  },
+  "observations": {
+    "latest_direct_chispazo_result": {
+      "contest_id": "12400",
+      "date": "2026-11-27",
+      "numbers": [
+        "03",
+        "12",
+        "15",
+        "17",
+        "18"
+      ],
+      "next_draw_date_displayed": "2026-11-28",
+      "status": "directly_visible_on_dedicated_results_page"
+    },
+    "classic_2100": {
+      "contest_id": "12402",
+      "date": "2026-11-28",
+      "local_time": "21:00",
+      "modality": "CLASSIC",
+      "status": "directly_visible_on_official_home_and_commercializer_home; modality cross-checked against official Chispazo product schedule"
+    },
+    "de_las_tres_1500": {
+      "local_time": "15:00",
+      "modality": "DE_LAS_TRES",
+      "contest_id": null,
+      "status": "schedule_confirmed; no directly corroborated Chispazo contest ID or same-day result visible in opened official pages at observation time"
+    },
+    "commercializer_1500_card": {
+      "displayed_contest": "37009",
+      "displayed_time": "15:00",
+      "displayed_label": "Siempre hay un ganador",
+      "status": "not attributed to Chispazo; do not confuse with De las Tres"
+    },
+    "mask_index": {
+      "latest_visible_date": "2026-11-27",
+      "same_day_2026_11_28_chispazo_mask_visible": false
+    },
+    "search_index_only_claim": {
+      "alleged_contest_id": "12401",
+      "date": "2026-11-28",
+      "local_time": "15:00",
+      "status": "unconfirmed; prior search-index snippet was not corroborated by direct opened HTML; excluded from target register"
+    }
+  },
+  "evidence_boundary": {
+    "result_data_is_not_physical_provenance": true,
+    "original_2026_11_28_mask_bytes_captured": false,
+    "original_pdf_sha256": "NOT_CAPTURED",
+    "signed_acta_captured": false,
+    "cs11_captured": false,
+    "weighing_strip_captured": false,
+    "cs02_captured": false,
+    "calibration_certificate_captured": false,
+    "original_participation_or_cancellation_file_captured": false,
+    "original_video_captured": false,
+    "rfc3161_token_captured": false,
+    "external_ledger_proof_captured": false,
+    "independent_custody_record_captured": false,
+    "two_preclose_output_seals_captured": false
+  },
+  "guardrails": {
+    "canonical_history_modified": false,
+    "v294_modified": false,
+    "main_written": true,
+    "merge_or_promotion": false,
+    "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE",
+    "main_accidental_commit": "96a7d14d9634efd57d39a61eaa5b3cad67c51573",
+    "main_cleanup_commit": "c6305041b1c5b32fe0a6aaf9af1ab6e719e81378",
+    "status_after_cleanup": "accidentally_added_document_is_absent_from_main; main history contains the add and cleanup commits"
+  }
+}

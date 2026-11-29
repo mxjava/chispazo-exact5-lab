@@ -1,0 +1,169 @@
+{
+  "schema": "origen.institutional-electronic-draw-evidence-map.v1",
+  "observed_at_local": "2026-11-28T11:07:30-06:00",
+  "timezone": "America/Mexico_City",
+  "source": {
+    "title": "Procedimiento Sorteos Electrónicos",
+    "authority": "Lotería Nacional — Subdirección General de Ventas y Operaciones",
+    "document_code": "SGVO-PRO-05",
+    "document_type": "PÚBLICO",
+    "issue_date": "2003-10",
+    "revision_level": 39,
+    "publication_date": "2026-03-20",
+    "footer": "DN-07 Versión 09",
+    "repository_path": "NormatecaInterna/2014/SUSTANTIVAS/VIGENTES",
+    "url": "https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf",
+    "source_bytes_captured": false,
+    "sha256": "NOT_CAPTURED",
+    "verification": "PDF text was opened and read through the official Lotería Nacional URL; no local binary capture or cryptographic digest was obtained."
+  },
+  "scope": {
+    "procedure": "Electronic-draw operational procedure",
+    "chispazo_explicitly_referenced": true,
+    "chispazo_in_document_product_matrix": true,
+    "limits": "The procedure is general to electronic draws; Chispazo is explicitly included in the product matrix and the cited records. It is not a record of any particular 2026-11-28 draw."
+  },
+  "chispazo_record_matrix": {
+    "winner_relation_code": "CLSBR140",
+    "required_records": [
+      {
+        "name": "SUMARIO DE SORTEO (CIERRE DE VENTA)",
+        "included_for_chispazo": true
+      },
+      {
+        "name": "NÚMEROS GANADORES DE LOS SORTEOS CS-11",
+        "included_for_chispazo": true
+      },
+      {
+        "name": "SUMARIO DE SORTEO",
+        "included_for_chispazo": true
+      },
+      {
+        "name": "TIRA DE PESAJE",
+        "included_for_chispazo": true
+      }
+    ],
+    "weekly_digital_archive": {
+      "delivery_medium": "DVD",
+      "delivered_by": "Dirección de Tecnologías de la Información y Telecomunicaciones",
+      "delivery_frequency": "weekly, Monday through Sunday",
+      "attached_to_acta": true,
+      "chispazo_reports": {
+        "signed_winner_relation": "CLSBR140",
+        "basic_information": "CLIER195",
+        "results_obtained": "CLSKR170",
+        "winning_mask": "CLSAR110"
+      }
+    }
+  },
+  "operational_chain": [
+    {
+      "activity": "automatic_sales_close",
+      "record": "SUMARIO DE SORTEO",
+      "controls": [
+        "SICAL state Apuestas=Cerrado",
+        "date",
+        "time",
+        "draw number",
+        "sales",
+        "two copies",
+        "rubrics of Lotería representatives and SEGOB inspector"
+      ],
+      "pdf_lines": "489-495, 526-528"
+    },
+    {
+      "activity": "sphere_weighing",
+      "record": "TIRA DE PESAJE",
+      "controls": [
+        "weigh spheres one by one in numeric order",
+        "SEGOB inspector and Lotería representatives present",
+        "check each sphere against policy parameters",
+        "sign strip",
+        "representatives review and initial",
+        "annex to Acta"
+      ],
+      "pdf_lines": "548-571, 600-614"
+    },
+    {
+      "activity": "winning_numbers",
+      "record": "CS-11",
+      "controls": [
+        "capture numbers and print four copies",
+        "compare displayed spheres with captured numbers",
+        "read aloud before Lotería representatives and SEGOB inspector",
+        "sign and obtain signatures",
+        "original annexed to Acta; copy to SEGOB inspector and IT representative"
+      ],
+      "pdf_lines": "713-745"
+    },
+    {
+      "activity": "acta_and_custody",
+      "record": "ACTA plus annexes and electronic medium",
+      "controls": [
+        "place/date/time",
+        "names, roles and signatures of Lotería officials",
+        "SEGOB inspector name, signature and commission number",
+        "incidents recorded",
+        "Acta scanned to OIC",
+        "original and annexes delivered for custody",
+        "electronic signature CD II and printed signature forms deposited in OIC safe"
+      ],
+      "pdf_lines": "251-252, 876-891, 938-974, 1015-1023"
+    },
+    {
+      "activity": "incident_log",
+      "record": "CS-09",
+      "controls": [
+        "record incidents affecting procedure/results",
+        "record delays in generating or printing reports"
+      ],
+      "pdf_lines": "1013-1017"
+    },
+    {
+      "activity": "public_mask",
+      "record": "MASCARILLA DE RESULTADOS",
+      "controls": [
+        "built from draw summaries",
+        "reviewed for consistency",
+        "signed by preparer and reviewer",
+        "published on official site",
+        "signed mask and source documents archived in the file"
+      ],
+      "pdf_lines": "1026-1093"
+    }
+  ],
+  "modality_mapping": {
+    "chispazo_de_las_tres": "15:00",
+    "chispazo_clasico": "21:00",
+    "basis": "Official Chispazo product page; the general procedure separately lists 15:00 Sorteos de las Tres and 21:00 Sorteos Nocturnos.",
+    "source_url": "https://www.loterianacional.gob.mx/Chispazo/Chispazo"
+  },
+  "crypto_and_provenance_limits": {
+    "procedure_mentions_electronic_signature": true,
+    "procedure_specifies_rfc3161": false,
+    "procedure_specifies_sha256": false,
+    "procedure_specifies_public_ledger": false,
+    "procedure_specifies_external_custody_anchor": false,
+    "interpretation": "The documented DVD/electronic-signature and signed-paper custody process is a real institutional source for evidence requirements, but it does not itself provide an externally verifiable RFC3161 token, public ledger proof, or cryptographic hash chain."
+  },
+  "2026_11_28_status": {
+    "results_page_latest_contest": 12400,
+    "latest_date": "2026-11-27",
+    "latest_combination": [
+      "03",
+      "12",
+      "15",
+      "17",
+      "18"
+    ],
+    "home_index_15h_contest": 12401,
+    "home_index_15h_modality": "DE_LAS_TRES_SCHEDULE_INFERRED",
+    "classic_2100_contest_id": null,
+    "classic_2100_result": null,
+    "mask_index_latest": "RESULTADOS 2026-11-27",
+    "no_2026_11_28_result_displayed": true
+  },
+  "evidence_acquired_for_2026_11_28": false,
+  "canonical_history_append": false,
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+}

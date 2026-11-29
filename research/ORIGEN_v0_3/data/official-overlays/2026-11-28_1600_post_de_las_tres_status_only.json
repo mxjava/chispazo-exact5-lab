@@ -1,0 +1,70 @@
+{
+  "schema": "origen.official-status-overlay.v1",
+  "classification": "STATUS_ONLY_POST_DE_LAS_TRES_PRE_CLASSIC",
+  "observed_at_local": "2026-11-28T16:00:00-06:00",
+  "timezone": "America/Mexico_City",
+  "sources": [
+    {
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+      "observation": "Direct results page displays contest 12401 dated 28-Nov-2026, winning combination 07 09 11 15 25; first-place winners 3; page does not label modality/time on the result row."
+    },
+    {
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+      "observation": "Official product schedule maps Chispazo De las Tres to 15:00 and Chispazo Clásico to 21:00."
+    },
+    {
+      "url": "https://comercializadores.loterianacional.gob.mx/home/",
+      "observation": "Direct commercializer home displays Chispazo/Ilumina tu suerte contest 12402 for 28-Nov-2026 at 21:00."
+    },
+    {
+      "url": "https://www.loterianacional.gob.mx/Mascarillas/Mascarillas",
+      "observation": "Latest visible mask date remains 2026-11-27; no 28-Nov mask is visible."
+    }
+  ],
+  "draws": {
+    "de_las_tres": {
+      "contest_id": "12401",
+      "date_local": "2026-11-28",
+      "scheduled_time_local": "15:00",
+      "modality_classification": "SCHEDULE_INFERRED_FROM_OFFICIAL_DAILY_ORDER_AND_PRODUCT_SCHEDULE",
+      "winning_numbers": [
+        7,
+        9,
+        11,
+        15,
+        25
+      ],
+      "first_place_winners": 3,
+      "result_publication": "DIRECT_OFFICIAL_RESULTS_PAGE"
+    },
+    "classic": {
+      "contest_id": "12402",
+      "date_local": "2026-11-28",
+      "scheduled_time_local": "21:00",
+      "modality_classification": "OFFICIAL_HOME_SCHEDULE_AND_PRODUCT_SCHEDULE",
+      "winning_numbers": null,
+      "publication_status": "SCHEDULED_NOT_YET_RESULT_PUBLISHED_AT_OBSERVATION"
+    }
+  },
+  "mask_status": {
+    "latest_visible_date": "2026-11-27",
+    "date_2026_11_28_visible": false,
+    "source_bytes_sha256": "NOT_CAPTURED"
+  },
+  "evidence_boundary": {
+    "physical_acta": "NOT_ACQUIRED",
+    "cs11": "NOT_ACQUIRED",
+    "weighing_strip": "NOT_ACQUIRED",
+    "cs02": "NOT_ACQUIRED",
+    "calibration_certificate": "NOT_ACQUIRED",
+    "signed_participation_cancellation_file": "NOT_ACQUIRED",
+    "original_draw_video": "NOT_ACQUIRED",
+    "rfc3161_token": "NOT_ACQUIRED",
+    "external_ledger_proof": "NOT_ACQUIRED",
+    "independent_custody_record": "NOT_ACQUIRED",
+    "two_preclose_seals": "NOT_ACQUIRED",
+    "canonical_history_append": false,
+    "v294_changed": false,
+    "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+  }
+}
