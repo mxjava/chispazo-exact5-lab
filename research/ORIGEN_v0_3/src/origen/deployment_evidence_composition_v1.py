@@ -616,6 +616,30 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
         or nonce_challenge.physical_trust_context_generation != physical_context.context_generation
         or nonce_challenge.physical_trust_context_sha256 != physical_context_digest
     ):
+        # A provider may return a fresh challenge for the winner's newer state
+        # generation after this caller's pre-nonce receipt lookup linearized
+        # before the winner committed. Reconcile only that narrowly identified
+        # race; all other challenge identity mismatches remain fail-closed.
+        if (
+            replay_operation_id is not None
+            and nonce_challenge.policy_domain == CLASSIC_POLICY_DOMAIN
+            and nonce_challenge.state_backend_id == snapshot.state_backend_id
+            and nonce_challenge.state_generation > snapshot.state_generation
+            and nonce_challenge.root_generation == snapshot.root_generation
+            and nonce_challenge.physical_trust_context_generation == physical_context.context_generation
+            and nonce_challenge.physical_trust_context_sha256 == physical_context_digest
+        ):
+            replay_result = _reconcile_full_evidence_replay_after_concurrent_advance(
+                provider,
+                snapshot,
+                operation_id_sha256=replay_operation_id,
+                raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+                raw_receipt_bytes=original_receipt_bytes,
+                expected_physical_trust_context_sha256=physical_context_digest,
+                expected_physical_trust_context_generation=physical_context.context_generation,
+            )
+            if replay_result is not None:
+                return replay_result
         raise TrustStateRejected("timestamp nonce challenge is not bound to the exact provider snapshot and physical trust context")
     if (
         nonce_challenge.issued_at_utc > earliest
