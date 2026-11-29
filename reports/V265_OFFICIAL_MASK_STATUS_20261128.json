@@ -132,7 +132,8 @@
       "Official mask is a published result, not the signed Acta.",
       "The product page supplies scheduled slots, not contest-specific actual execution timestamps.",
       "No draw-level physical or custody record was obtained.",
-      "Binary download attempt failed due DNS/network retrieval failure."
+      "Binary download attempt failed due DNS/network retrieval failure.",
+      "Official livestream-channel statements conflict: 17-Nov image says Facebook only; 28-Nov mask lists website, Facebook, Twitter and YouTube."
     ]
   },
   "physical_records": {
@@ -192,5 +193,20 @@
     "v294_modified": false,
     "canonical_history_modified": false
   },
-  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE",
+  "livestream_channel_evidence": {
+    "status": "CONFLICTING_OFFICIAL_CHANNEL_STATEMENTS",
+    "notice_2026_11_17": {
+      "url": "https://www.loterianacional.gob.mx/Documentos/Boletin/17112026101841.jpg",
+      "statement": "Electronic-draw live transmissions exclusively through Facebook @LN_electronicos",
+      "classification": "OFFICIAL_COMMUNICATION_IMAGE_NOT_DRAW_RECORDING"
+    },
+    "later_mask_2026_11_28": {
+      "url": "https://www.loterianacional.gob.mx/Documentos/juegos/Concursosysorteos/Mascarillas/resultados%202026-11-28.pdf?v=28112026221439",
+      "lines": "158-164",
+      "statement": "Follow live draws via official website; lists Facebook, Twitter and YouTube",
+      "classification": "OFFICIAL_MASK_FOOTER_NOT_DRAW_RECORDING"
+    },
+    "interpretation": "Do not claim Facebook-only exclusivity as settled; no original continuous recording or draw-specific archive for contest 12402 was obtained."
+  }
 }
