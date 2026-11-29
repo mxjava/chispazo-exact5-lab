@@ -52,3 +52,12 @@ def test_v265_and_project_gates_remain_fail_closed():
     assert data["analysis"]["multiplicity_gate_passed"] is False
     assert data["analysis"]["anytime_evalue_gate_passed"] is False
     assert data["production_status"] == "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+
+
+def test_livestream_channel_conflict_is_not_resolved_by_assumption():
+    data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    evidence = data["livestream_channel_evidence"]
+    assert evidence["status"] == "CONFLICTING_OFFICIAL_CHANNEL_STATEMENTS"
+    assert "Facebook" in evidence["notice_2026_11_17"]["statement"]
+    assert "YouTube" in evidence["later_mask_2026_11_28"]["statement"]
+    assert "Do not claim Facebook-only exclusivity" in evidence["interpretation"]
