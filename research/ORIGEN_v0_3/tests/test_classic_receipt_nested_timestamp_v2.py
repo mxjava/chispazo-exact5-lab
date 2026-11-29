@@ -480,6 +480,44 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
                     verification_time=NOW,
                 )
 
+    def test_signed_at_claim_cannot_postdate_the_receipt_timestamp_upper_bound(self):
+        receipt, manifest, policy, verified_receipt, nested = make_case()
+        receipt.attestation.signed_at_utc = "2026-11-29T02:59:58.200Z"
+
+        def receipt_timestamp_after_claim(token, message, **kwargs):
+            return SimpleNamespace(
+                token_sha256=hashlib.sha256(token).hexdigest(),
+                message_imprint_hex=hashlib.sha256(message).hexdigest(),
+                gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
+                accuracy_microseconds=100_000,
+                policy_oid=OID,
+                nonce_verified=True,
+                provenance_status="BLOCKED_PROVENANCE",
+            )
+
+        with (
+            patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_receipt", return_value=receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest", return_value=manifest),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3", return_value=policy),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation", return_value=verified_receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1", return_value=NESTED_BUNDLE),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_rfc3161_timestamp_token", side_effect=receipt_timestamp_after_claim),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_independent_provenance") as gate,
+        ):
+            with self.assertRaisesRegex(ValueError, "signed_at_utc claim is later than receipt timestamp upper bound"):
+                verify_classic_receipt_nested_timestamp_v2(
+                    RECEIPT_BYTES, MANIFEST_BYTES, POLICY_BYTES,
+                    {ARTIFACT_SHA: ARTIFACT}, {}, NESTED_TOKEN, RECEIPT_TOKEN,
+                    pinned_root_public_key_bytes=b"r" * 32,
+                    expected_root_key_id="synthetic-root", minimum_policy_sequence=7,
+                    pinned_tsa_root_certificate_der=b"synthetic-tsa-root",
+                    expected_tsa_root_sha256="b" * 64, expected_tsa_policy_oid=OID,
+                    expected_nested_nonce=101, expected_receipt_nonce=202,
+                    verification_time=datetime(2026, 11, 29, 3, 5, tzinfo=timezone.utc),
+                )
+        gate.assert_not_called()
+
     def test_stateful_caller_timezone_is_sampled_once(self):
         tz = StatefulTimezone()
         caller_time = datetime(2026, 11, 28, 22, 0, tzinfo=tz)
