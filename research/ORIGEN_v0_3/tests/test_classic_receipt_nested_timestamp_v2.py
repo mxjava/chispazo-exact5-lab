@@ -13,6 +13,13 @@ from origen.classic_receipt_nested_timestamp_v2 import (
     verify_classic_receipt_nested_timestamp_v2,
 )
 from origen.independent_trust_adapter import ProvenanceStatus
+from origen.physical_evidence_verifier_v2 import CLASSIC_PHYSICAL_POLICY_DOMAIN
+from origen.receipt_policy_integration_v3 import (
+    RECEIPT_ATTESTATION_ARTIFACT_TYPE,
+    RECEIPT_ATTESTER_ROLE,
+)
+from origen.trust_policy_envelope_v3 import VerifiedTrustPolicyV3
+from origen.trust_verifier_v1 import TrustPolicy, _build_verified_receipt
 
 
 NOW = datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)
@@ -71,18 +78,28 @@ def make_case():
         ),
         attestation=SimpleNamespace(signed_at_utc="2026-11-28T20:55:00Z"),
     )
-    policy = SimpleNamespace(
-        policy=object(),
+    policy = VerifiedTrustPolicyV3(
+        policy=TrustPolicy(policy_version="v1", issuer_keys=()),
+        policy_domain=CLASSIC_PHYSICAL_POLICY_DOMAIN,
         policy_sequence=7,
+        root_key_id="synthetic-root",
+        envelope_sha256=POLICY_SHA,
         issued_at_utc=datetime(2026, 11, 28, 20, 0, tzinfo=timezone.utc),
         not_before_utc=datetime(2026, 11, 28, 20, 0, tzinfo=timezone.utc),
         expires_at_utc=datetime(2026, 11, 30, 0, 0, tzinfo=timezone.utc),
+        key_authorizations=((
+            "synthetic-receipt-issuer",
+            "synthetic-receipt-key",
+            RECEIPT_ATTESTER_ROLE,
+            (RECEIPT_ATTESTATION_ARTIFACT_TYPE,),
+        ),),
     )
-    verified_receipt = SimpleNamespace(
-        receipt=receipt,
-        signed_payload_sha256="a" * 64,
-        verified_issuer_id="synthetic-receipt-issuer",
-        verified_key_id="synthetic-receipt-key",
+    verified_receipt = _build_verified_receipt(
+        receipt,
+        "synthetic-receipt-issuer",
+        "synthetic-receipt-key",
+        NOW,
+        "a" * 64,
     )
     nested = SimpleNamespace(
         provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
@@ -163,6 +180,10 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
                 return_value=verified_receipt,
             ) as verify_receipt,
             patch(
+                "origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3",
+                create=True,
+            ) as verify_role_authorization,
+            patch(
                 "origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1",
                 return_value=NESTED_BUNDLE,
             ) as build_nested_bundle,
@@ -185,6 +206,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             parse_manifest,
             verify_policy,
             verify_receipt,
+            verify_role_authorization,
             build_nested_bundle,
             verify_nested,
             verify_receipt_timestamp,
@@ -235,6 +257,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             parse_manifest,
             verify_policy,
             verify_receipt,
+            verify_role_authorization,
             build_nested_bundle,
             verify_nested,
             verify_receipt_timestamp,
@@ -242,7 +265,11 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         ) = mocks
         self.assertEqual(
             [mock.call_count for mock in mocks],
-            [1, 1, 1, 1, 1, 1, 1, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1],
+        )
+        verify_role_authorization.assert_called_once_with(
+            verify_policy.return_value,
+            verify_receipt.return_value,
         )
         verify_receipt.assert_called_once_with(
             RECEIPT_BYTES,
@@ -283,6 +310,15 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         self.assertEqual(
             base64.b64decode(stamped_document["nested_timestamp_token_der_b64"]),
             NESTED_TOKEN,
+        )
+
+    def test_v2_composition_requires_signed_receipt_role_authorization(self):
+        # Regression: V2 must not stop at Ed25519 signature validity. It must
+        # invoke the V3 signed issuer/key/role/artifact authorization bridge.
+        _, mocks = self.invoke()
+        mocks[4].assert_called_once_with(
+            mocks[2].return_value,
+            mocks[3].return_value,
         )
 
     def test_receipt_signature_failure_prevents_both_timestamp_steps_and_public_gate(self):
@@ -533,8 +569,8 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         self.assertEqual(tz.calls, 1)
         verify_policy = mocks[2]
         verify_receipt = mocks[3]
-        verify_nested = mocks[5]
-        verify_second = mocks[6]
+        verify_nested = mocks[6]
+        verify_second = mocks[7]
         for mock in (verify_policy, verify_receipt, verify_nested, verify_second):
             self.assertIs(mock.call_args.kwargs["verification_time"].tzinfo, timezone.utc)
         self.assertTrue(result.receipt_existence_preclose_verified)
