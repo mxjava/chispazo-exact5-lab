@@ -336,6 +336,24 @@ def verify_transparency_ledger_receipt_timestamp_append_v3(
     ).hexdigest():
         raise RuntimeError("parent V2 ledger verifier did not bind the exact first timestamp token")
 
+    # Parse the separate V3 proof now and reject any leaf index that is not
+    # strictly beyond the verified parent tree before doing the second TSA
+    # verification. The signed checkpoint and Merkle path are authenticated
+    # below after the consistency proof is verified.
+    receipt_leaf_index, receipt_audit_path = _parse_inclusion_proof(
+        raw_receipt_inclusion_proof_bytes,
+        # This proof is a separate witness for the appended leaf; unlike the
+        # parent proof, it is intentionally not written back into the original
+        # manifest because doing so would recreate the full-manifest hash cycle.
+        expected_proof_sha256=hashlib.sha256(raw_receipt_inclusion_proof_bytes).hexdigest(),
+        expected_ledger_id=ledger_id,
+        expected_entry_id=receipt_entry_id,
+        expected_log_id=expected_log_id,
+        expected_checkpoint_sha256=hashlib.sha256(raw_new_checkpoint_bytes).hexdigest(),
+    )
+    if receipt_leaf_index < parent_inclusion.tree_size:
+        raise ValueError("receipt timestamp V3 leaf must be appended after the parent tree")
+
     # Verify the root-signed receipt and both RFC 3161 tokens using the exact
     # same receipt, manifest, policy, artifact, signature, and token bytes.
     receipt_timestamp_inspection = verify_classic_receipt_nested_timestamp_v2(
@@ -429,19 +447,6 @@ def verify_transparency_ledger_receipt_timestamp_append_v3(
             "new ledger checkpoint must be strictly later than the receipt timestamp accuracy upper bound"
         )
 
-    receipt_leaf_index, receipt_audit_path = _parse_inclusion_proof(
-        raw_receipt_inclusion_proof_bytes,
-        # This proof is a separate witness for the appended leaf; unlike the
-        # parent proof, it is intentionally not written back into the original
-        # manifest because doing so would recreate the full-manifest hash cycle.
-        expected_proof_sha256=hashlib.sha256(raw_receipt_inclusion_proof_bytes).hexdigest(),
-        expected_ledger_id=ledger_id,
-        expected_entry_id=receipt_entry_id,
-        expected_log_id=expected_log_id,
-        expected_checkpoint_sha256=consistency.new_checkpoint_sha256,
-    )
-    if receipt_leaf_index < parent_inclusion.tree_size:
-        raise ValueError("receipt timestamp V3 leaf must be appended after the parent tree")
     if receipt_leaf_index >= consistency.new_tree_size:
         raise ValueError("receipt timestamp V3 leaf index must be smaller than new checkpoint tree_size")
     _verify_inclusion(
