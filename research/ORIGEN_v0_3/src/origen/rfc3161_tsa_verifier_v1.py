@@ -51,6 +51,7 @@ class RFC3161Inspection:
     accuracy_microseconds: int | None
     ordering: bool
     tsa_certificate_sha256: str
+    tsa_identity_sha256s: tuple[str, ...]
     tsa_root_certificate_sha256: str
     certificate_chain_length: int
     nonce_verified: bool
@@ -684,6 +685,24 @@ def verify_rfc3161_timestamp_token(
     if type(ordering) is not bool:
         raise ValueError("RFC3161 ordering must be an exact boolean")
     policy_oid = tst_info["policy"].dotted
+
+    # Keep non-secret TSA identity hints for pairwise serial-number checks.
+    # A present TSTInfo tsa name is stable across signer-key rollover; if it is
+    # absent, use the signer subject. The certificate fingerprint always
+    # catches reuse of the exact same signer certificate.
+    tsa_identity_digests = {
+        signer_cert.fingerprint(hashes.SHA256()).hex()
+    }
+    tsa_name = tst_info["tsa"]
+    if tsa_name.native is not None:
+        tsa_identity_digests.add(
+            hashlib.sha256(tsa_name.dump(force=True)).hexdigest()
+        )
+    else:
+        tsa_identity_digests.add(
+            hashlib.sha256(signer_cert.subject.public_bytes()).hexdigest()
+        )
+
     return RFC3161Inspection(
         token_sha256=hashlib.sha256(token_der).hexdigest(),
         message_imprint_algorithm=imprint_algorithm,
@@ -694,6 +713,7 @@ def verify_rfc3161_timestamp_token(
         accuracy_microseconds=accuracy_microseconds,
         ordering=ordering,
         tsa_certificate_sha256=signer_cert.fingerprint(hashes.SHA256()).hex(),
+        tsa_identity_sha256s=tuple(sorted(tsa_identity_digests)),
         tsa_root_certificate_sha256=root_digest,
         certificate_chain_length=len(chain),
         nonce_verified=expected_nonce is not None,
