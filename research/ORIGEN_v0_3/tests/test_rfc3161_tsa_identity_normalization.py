@@ -24,7 +24,7 @@ from test_classic_receipt_nested_timestamp_v2_real_signatures import (
     VERIFICATION_TIME,
     real_signed_case,
 )
-from test_classic_receipt_nested_timestamp_v2_serial_uniqueness import (
+from test_classic_receipt_nested_timestamp_v2_tsa_serial_uniqueness import (
     DUPLICATE_TSA_SERIAL,
     NESTED_GEN_TIME,
     NESTED_NONCE,
