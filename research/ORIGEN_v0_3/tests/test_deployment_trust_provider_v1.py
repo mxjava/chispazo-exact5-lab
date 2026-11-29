@@ -31,6 +31,7 @@ from origen.deployment_trust_provider_v1 import (
     _validated_external_evidence_watermark,
     _verify_clock_sample_attestation,
     _verify_deployment_trust_operation_receipt,
+    _read_verified_operation_receipt,
     _require_policy_and_receipt_inside_time_window,
     _time_window,
     inspect_receipt_with_deployment_trust_provider,
@@ -157,7 +158,7 @@ class SyntheticTrustProvider:
         earliest, latest = _time_window(self.snapshot)
         stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
         document = {
-            "schema": "origen.deployment-trust-operation-receipt.v1",
+            "schema": "origen.deployment-trust-operation-receipt.v2",
             "policy_domain": CLASSIC_POLICY_DOMAIN,
             "state_backend_id": self.snapshot.state_backend_id,
             "operation_id_sha256": operation_id_sha256,
@@ -175,12 +176,15 @@ class SyntheticTrustProvider:
             "trust_configuration_sha256": expected_trust_configuration_sha256,
             "clock_source_id": self.snapshot.clock_source_id,
             "clock_sample_sha256": expected_clock_sample_sha256,
+            "clock_sample_envelope_b64": base64.b64encode(
+                self.snapshot.clock_sample_envelope_bytes
+            ).decode("ascii"),
             "clock_sample_valid_until_utc": stamp(self.snapshot.clock_sample_valid_until_utc),
             "time_window_start_utc": stamp(earliest),
             "time_window_end_utc": stamp(latest),
             "provider_key_id": self.snapshot.operation_receipt_key_id,
         }
-        message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\x00" + _canonical(document)
+        message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00" + _canonical(document)
         document["signature_b64"] = base64.b64encode(
             self.operation_receipt_private_key.sign(message)
         ).decode("ascii")
@@ -1834,7 +1838,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         unsigned = dict(document)
         unsigned.pop("signature_b64")
         message = (
-            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\x00"
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00"
             + _canonical(unsigned)
         )
         document["signature_b64"] = base64.b64encode(
@@ -1853,6 +1857,60 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 raw_policy_envelope_bytes=self.policy_bytes,
                 raw_receipt_bytes=self.receipt_bytes,
             )
+
+    def test_replay_operation_receipt_must_bind_exact_signed_clock_sample_window(self):
+        self.provider.snapshot = self.with_signed_sample(
+            self.snapshot,
+            clock_uncertainty_ms=1,
+            maximum_clock_uncertainty_ms=100,
+        )
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        earliest, latest = _time_window(self.provider.snapshot)
+        self.assertLess(earliest, latest)
+
+        document = json.loads(
+            self.provider.operation_receipt_records[operation_id].decode("ascii")
+        )
+        stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+        # Narrow only the provider's claimed interval; retain the exact
+        # original clock-sample bytes and digest, then advance the live sample.
+        document["time_window_start_utc"] = stamp(latest)
+        unsigned = dict(document)
+        unsigned.pop("signature_b64")
+        message = (
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00"
+            + _canonical(unsigned)
+        )
+        document["signature_b64"] = base64.b64encode(
+            self.provider.operation_receipt_private_key.sign(message)
+        ).decode("ascii")
+        self.provider.operation_receipt_records[operation_id] = _canonical(document)
+
+        current_time = latest + timedelta(milliseconds=10)
+        current_latest = current_time + timedelta(milliseconds=1)
+        self.provider.snapshot = self.with_signed_sample(
+            self.provider.snapshot,
+            state_generation=self.provider.snapshot.state_generation + 1,
+            clock_sample_id="synthetic-clock-sample-0002",
+            trusted_time_utc=current_time,
+            trusted_time_latest_utc=current_latest,
+            clock_uncertainty_ms=1,
+            maximum_clock_uncertainty_ms=100,
+        )
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "invalid or nonmatching signed operation receipt",
+        ):
+            _read_verified_operation_receipt(
+                self.provider,
+                self.provider.snapshot,
+                operation_id_sha256=operation_id,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
+            )
+        self.assertEqual(self.provider.commit_count, 1)
+
 
     def test_invalid_signed_operation_receipt_fails_closed_without_cas_fallback(self):
         first = self.inspect()
