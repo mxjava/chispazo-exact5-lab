@@ -372,5 +372,6 @@
 
 - Added a test-first concurrency regression for a provider that successfully returns a fresh nonce challenge bound to the winner's newer state generation after this caller's pre-nonce receipt lookup returned a delayed miss.
 - The full-evidence composition now attempts durable replay reconciliation only when the returned challenge matches the same policy domain, backend, root generation, and physical trust-context pins but is bound to a strictly newer state generation.
-- Replay still requires a refreshed provider snapshot and exact signed durable receipt reconciliation; unrelated identity mismatches and missing/mismatched receipts remain fail-closed. A replay result remains explicitly diagnostic-only with no nested evidence re-execution claim.
+- Reconciliation first verifies a durable operation receipt against the original snapshot's pinned keys. It refreshes the provider snapshot and physical context only when that signed receipt exists; ordinary invalid challenge responses with no committed operation do not trigger an extra snapshot read.
+- Replay still requires exact current-snapshot reconciliation; unrelated identity mismatches and missing/mismatched receipts remain fail-closed. A replay result remains explicitly diagnostic-only with no nested evidence re-execution claim.
 - Synthetic provider/keys only. No institutional CAS, provisioning, independent custody, or predictive edge is established. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
