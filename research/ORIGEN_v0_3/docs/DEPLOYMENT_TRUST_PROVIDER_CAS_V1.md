@@ -771,3 +771,14 @@ second state advance or timestamp nonce consumption is attempted. A later
 fresh retry can use the ordinary pre-CAS durable-receipt lookup. The regression
 fixtures are synthetic and establish neither institutional CAS linearizability
 nor durable storage.
+
+
+### Full-evidence replay before issuing a fresh timestamp nonce
+
+For a full-evidence operation, the application computes the V2 stable operation ID from the exact original policy and receipt bytes, every exact nested evidence byte (manifest, ledger entry/proofs/checkpoints, registry/witness statements, custody/portfolio/signature bytes, both RFC 3161 tokens and artifact/signature maps), and the provider-owned log/registry pins. Checkpoint sizes/roots, registry sequence/digest and byte digests are deterministic derivations of those exact bytes and are not duplicated as independent identity inputs. Receipt-only operations retain the V1 operation-ID domain.
+
+The full-evidence facade performs a read-only durable operation-receipt lookup before requesting a new timestamp nonce challenge. This ordering is required: the original RFC 3161 tokens contain the nonce values consumed by the original CAS, and a conforming provider must not reissue those one-use values for a retry. If a signed operation receipt is found, the application verifies it against the exact operation ID and original policy/receipt bytes, then requires its generation, accepted policy, trusted-time watermark, evidence watermark, provisioning digest, clock sample and trust-configuration digest to reconcile with the exact current provider snapshot.
+
+A verified replay returns a diagnostic with `operation_replayed=true`, `evidence_replayed_from_operation_receipt=true`, and `evidence=None`. The absence of a new evidence object is intentional: the retry relies on the provider-signed durable record of the original full verification and does not claim to re-run the nested RFC 3161/ledger/witness checks. It does not request or consume a new nonce challenge, advance CAS, or release `BLOCKED_PROVENANCE`. If no durable record exists, the ordinary full-evidence verification proceeds with a fresh provider-issued challenge. An invalid receipt or mismatch with current provider state fails closed; it is never treated as a cache miss.
+
+The provider's operation-receipt lookup must be linearizable with its durable operation ledger: after a committed operation it must not return a stale false `None`. All tests use synthetic providers and keys. This interface does not prove institutional provisioning, durable storage, linearizability, independent custody or predictive edge. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.

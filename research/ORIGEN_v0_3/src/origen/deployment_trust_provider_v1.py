@@ -769,6 +769,142 @@ def _hash_operation_component(digest, value: object) -> None:
     raise TypeError("operation identity contains an unsupported component type")
 
 
+def _deployment_trust_operation_id_sha256_for_full_evidence_request(
+    raw_policy_envelope_bytes: bytes,
+    raw_receipt_bytes: bytes,
+    *,
+    embedded_raw_policy_envelope_bytes: bytes,
+    embedded_raw_receipt_bytes: bytes,
+    state_backend_id: str,
+    log_id: str,
+    log_key_id: str,
+    log_public_key_sha256: str,
+    registry_id: str,
+    registry_root_key_id: str,
+    registry_root_public_key_sha256: str,
+    raw_manifest_bytes: bytes,
+    raw_ledger_entry_bytes: bytes,
+    raw_inclusion_proof_bytes: bytes,
+    raw_old_checkpoint_bytes: bytes,
+    raw_new_checkpoint_bytes: bytes,
+    raw_consistency_proof_bytes: bytes,
+    raw_registry_bytes: bytes,
+    raw_witness_statement_bytes: tuple[bytes, ...],
+    raw_custody_record_bytes: bytes,
+    raw_portfolio_bytes: bytes,
+    raw_custody_signature_bytes: bytes,
+    custodian_key_id: str,
+    raw_timestamp_token_der: bytes,
+    raw_policy_timestamp_token_der: bytes,
+    raw_artifact_bytes_by_sha256: tuple[tuple[str, bytes], ...],
+    raw_signature_bytes_by_sha256: tuple[tuple[str, bytes], ...],
+) -> str:
+    """Compute the V2 full-evidence identity before nonce-bound verification.
+
+    The identity hashes every exact evidence byte and the provider-owned log /
+    registry pins. Checkpoint sizes/roots, registry sequence/digest and evidence
+    digests are deterministic derivations of those exact bytes, so they are
+    deliberately not separate identity inputs.
+    """
+    if type(raw_policy_envelope_bytes) is not bytes or not raw_policy_envelope_bytes:
+        raise ValueError("operation identity requires exact non-empty policy bytes")
+    if type(raw_receipt_bytes) is not bytes or not raw_receipt_bytes:
+        raise ValueError("operation identity requires exact non-empty receipt bytes")
+    if type(embedded_raw_policy_envelope_bytes) is not bytes or not embedded_raw_policy_envelope_bytes:
+        raise ValueError("operation identity embedded policy bytes must be exact non-empty bytes")
+    if type(embedded_raw_receipt_bytes) is not bytes or not embedded_raw_receipt_bytes:
+        raise ValueError("operation identity embedded receipt bytes must be exact non-empty bytes")
+    _require_identifier(state_backend_id, "operation identity state_backend_id")
+    _require_identifier(log_id, "operation identity log_id")
+    _require_identifier(log_key_id, "operation identity log_key_id")
+    _require_sha256(log_public_key_sha256, "operation identity log_public_key_sha256")
+    _require_identifier(registry_id, "operation identity registry_id")
+    _require_identifier(registry_root_key_id, "operation identity registry_root_key_id")
+    _require_sha256(
+        registry_root_public_key_sha256,
+        "operation identity registry_root_public_key_sha256",
+    )
+    _require_identifier(custodian_key_id, "operation identity custodian_key_id")
+
+    raw_byte_fields = (
+        ("raw_manifest_bytes", raw_manifest_bytes),
+        ("raw_ledger_entry_bytes", raw_ledger_entry_bytes),
+        ("raw_inclusion_proof_bytes", raw_inclusion_proof_bytes),
+        ("raw_old_checkpoint_bytes", raw_old_checkpoint_bytes),
+        ("raw_new_checkpoint_bytes", raw_new_checkpoint_bytes),
+        ("raw_consistency_proof_bytes", raw_consistency_proof_bytes),
+        ("raw_registry_bytes", raw_registry_bytes),
+        ("raw_custody_record_bytes", raw_custody_record_bytes),
+        ("raw_portfolio_bytes", raw_portfolio_bytes),
+        ("raw_custody_signature_bytes", raw_custody_signature_bytes),
+        ("raw_timestamp_token_der", raw_timestamp_token_der),
+        ("raw_policy_timestamp_token_der", raw_policy_timestamp_token_der),
+    )
+    for field, value in raw_byte_fields:
+        if type(value) is not bytes:
+            raise TypeError(f"operation identity {field} must be exact bytes")
+    if (
+        type(raw_witness_statement_bytes) is not tuple
+        or any(type(value) is not bytes for value in raw_witness_statement_bytes)
+    ):
+        raise TypeError("operation identity witness statements must be an exact tuple of bytes")
+
+    for field, mapping in (
+        ("raw_artifact_bytes_by_sha256", raw_artifact_bytes_by_sha256),
+        ("raw_signature_bytes_by_sha256", raw_signature_bytes_by_sha256),
+    ):
+        if type(mapping) is not tuple:
+            raise TypeError(f"operation identity {field} must be an exact tuple")
+        keys = []
+        for item in mapping:
+            if type(item) is not tuple or len(item) != 2:
+                raise TypeError(f"operation identity {field} entries must be exact pairs")
+            key, raw = item
+            _require_sha256(key, f"operation identity {field} digest")
+            if type(raw) is not bytes:
+                raise TypeError(f"operation identity {field} values must be exact bytes")
+            keys.append(key)
+        if keys != sorted(keys) or len(set(keys)) != len(keys):
+            raise ValueError(f"operation identity {field} must be sorted and unique")
+
+    digest = hashlib.sha256()
+    digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V2\x00")
+    _hash_operation_component(digest, CLASSIC_POLICY_DOMAIN)
+    _hash_operation_component(digest, raw_policy_envelope_bytes)
+    _hash_operation_component(digest, raw_receipt_bytes)
+    components = (
+        ("embedded_raw_policy_envelope_bytes", embedded_raw_policy_envelope_bytes),
+        ("embedded_raw_receipt_bytes", embedded_raw_receipt_bytes),
+        ("state_backend_id", state_backend_id),
+        ("log_id", log_id),
+        ("log_key_id", log_key_id),
+        ("log_public_key_sha256", log_public_key_sha256),
+        ("registry_id", registry_id),
+        ("registry_root_key_id", registry_root_key_id),
+        ("registry_root_public_key_sha256", registry_root_public_key_sha256),
+        ("raw_manifest_bytes", raw_manifest_bytes),
+        ("raw_ledger_entry_bytes", raw_ledger_entry_bytes),
+        ("raw_inclusion_proof_bytes", raw_inclusion_proof_bytes),
+        ("raw_old_checkpoint_bytes", raw_old_checkpoint_bytes),
+        ("raw_new_checkpoint_bytes", raw_new_checkpoint_bytes),
+        ("raw_consistency_proof_bytes", raw_consistency_proof_bytes),
+        ("raw_registry_bytes", raw_registry_bytes),
+        ("raw_witness_statement_bytes", raw_witness_statement_bytes),
+        ("raw_custody_record_bytes", raw_custody_record_bytes),
+        ("raw_portfolio_bytes", raw_portfolio_bytes),
+        ("raw_custody_signature_bytes", raw_custody_signature_bytes),
+        ("custodian_key_id", custodian_key_id),
+        ("raw_timestamp_token_der", raw_timestamp_token_der),
+        ("raw_policy_timestamp_token_der", raw_policy_timestamp_token_der),
+        ("raw_artifact_bytes_by_sha256", raw_artifact_bytes_by_sha256),
+        ("raw_signature_bytes_by_sha256", raw_signature_bytes_by_sha256),
+    )
+    for name, value in components:
+        _hash_operation_component(digest, name)
+        _hash_operation_component(digest, value)
+    return digest.hexdigest()
+
+
 def _deployment_trust_operation_id_sha256(
     raw_policy_envelope_bytes: bytes,
     raw_receipt_bytes: bytes,
@@ -779,21 +915,48 @@ def _deployment_trust_operation_id_sha256(
         raise ValueError("operation identity requires exact non-empty policy bytes")
     if type(raw_receipt_bytes) is not bytes or not raw_receipt_bytes:
         raise ValueError("operation identity requires exact non-empty receipt bytes")
-    if external_evidence_advance is not None and type(external_evidence_advance) is not ExternalEvidenceAdvanceV1:
-        raise TypeError("operation identity requires an exact external evidence advance")
-    digest = hashlib.sha256()
-    digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V1\x00")
-    _hash_operation_component(digest, CLASSIC_POLICY_DOMAIN)
-    _hash_operation_component(digest, raw_policy_envelope_bytes)
-    _hash_operation_component(digest, raw_receipt_bytes)
     if external_evidence_advance is None:
+        digest = hashlib.sha256()
+        digest.update(b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_V1\x00")
+        _hash_operation_component(digest, CLASSIC_POLICY_DOMAIN)
+        _hash_operation_component(digest, raw_policy_envelope_bytes)
+        _hash_operation_component(digest, raw_receipt_bytes)
         _hash_operation_component(digest, None)
-    else:
-        digest.update(b"A")
-        for item in fields(ExternalEvidenceAdvanceV1):
-            _hash_operation_component(digest, item.name)
-            _hash_operation_component(digest, getattr(external_evidence_advance, item.name))
-    return digest.hexdigest()
+        return digest.hexdigest()
+    if type(external_evidence_advance) is not ExternalEvidenceAdvanceV1:
+        raise TypeError("operation identity requires an exact external evidence advance")
+    advance = external_evidence_advance
+    if advance.policy_domain != CLASSIC_POLICY_DOMAIN:
+        raise ValueError("operation identity external evidence domain mismatch")
+    return _deployment_trust_operation_id_sha256_for_full_evidence_request(
+        raw_policy_envelope_bytes,
+        raw_receipt_bytes,
+        embedded_raw_policy_envelope_bytes=advance.raw_policy_envelope_bytes,
+        embedded_raw_receipt_bytes=advance.raw_receipt_bytes,
+        state_backend_id=advance.state_backend_id,
+        log_id=advance.log_id,
+        log_key_id=advance.log_key_id,
+        log_public_key_sha256=advance.log_public_key_sha256,
+        registry_id=advance.registry_id,
+        registry_root_key_id=advance.registry_root_key_id,
+        registry_root_public_key_sha256=advance.registry_root_public_key_sha256,
+        raw_manifest_bytes=advance.raw_manifest_bytes,
+        raw_ledger_entry_bytes=advance.raw_ledger_entry_bytes,
+        raw_inclusion_proof_bytes=advance.raw_inclusion_proof_bytes,
+        raw_old_checkpoint_bytes=advance.raw_old_checkpoint_bytes,
+        raw_new_checkpoint_bytes=advance.raw_new_checkpoint_bytes,
+        raw_consistency_proof_bytes=advance.raw_consistency_proof_bytes,
+        raw_registry_bytes=advance.raw_registry_bytes,
+        raw_witness_statement_bytes=advance.raw_witness_statement_bytes,
+        raw_custody_record_bytes=advance.raw_custody_record_bytes,
+        raw_portfolio_bytes=advance.raw_portfolio_bytes,
+        raw_custody_signature_bytes=advance.raw_custody_signature_bytes,
+        custodian_key_id=advance.custodian_key_id,
+        raw_timestamp_token_der=advance.raw_timestamp_token_der,
+        raw_policy_timestamp_token_der=advance.raw_policy_timestamp_token_der,
+        raw_artifact_bytes_by_sha256=advance.raw_artifact_bytes_by_sha256,
+        raw_signature_bytes_by_sha256=advance.raw_signature_bytes_by_sha256,
+    )
 
 
 def _operation_receipt_pairs_no_duplicates(pairs):

@@ -979,8 +979,8 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             challenge_id="synthetic-timestamp-challenge-0002",
             policy_domain=CLASSIC_POLICY_DOMAIN,
             state_backend_id=provider.snapshot.state_backend_id,
-            policy_timestamp_nonce=data["policy_timestamp_expected_nonce"],
-            custody_timestamp_nonce=data["expected_nonce"],
+            policy_timestamp_nonce=1234567890123456789,
+            custody_timestamp_nonce=1234567890123456790,
             state_generation=provider.snapshot.state_generation,
             root_generation=provider.snapshot.root_generation,
             physical_trust_context_generation=provider.snapshot.physical_trust_context_generation,
@@ -989,10 +989,25 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             expires_at_utc=NOW + timedelta(seconds=30),
         )
         provider.pending_timestamp_nonce_challenge = provider.nonce_challenge
+        self.assertNotEqual(
+            provider.nonce_challenge.policy_timestamp_nonce,
+            data["policy_timestamp_expected_nonce"],
+        )
+        self.assertNotEqual(
+            provider.nonce_challenge.custody_timestamp_nonce,
+            data["expected_nonce"],
+        )
 
         replay = _inspect(data, ledger, batches, provider)
 
         self.assertTrue(replay.deployment_trust.operation_replayed)
+        self.assertTrue(replay.evidence_replayed_from_operation_receipt)
+        self.assertIsNone(replay.evidence)
+        self.assertIn(
+            "FULL_EVIDENCE_NOT_REEXECUTED_ON_DURABLE_REPLAY",
+            replay.remaining_blockers,
+        )
+        self.assertEqual(provider.timestamp_nonce_challenge_read_count, 1)
         self.assertEqual(replay.deployment_trust.operation_id_sha256, operation_id)
         self.assertIs(replay.deployment_trust.state_outcome, TrustStateOutcome.ADVANCED)
         self.assertIsNone(replay.timestamp_nonce_challenge_id)
@@ -1006,6 +1021,14 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         self.assertEqual(provider.snapshot.accepted_policy_sequence, accepted_sequence_after_first)
         self.assertEqual(len(provider.consumed_timestamp_nonce_values), 2)
         self.assertEqual(len(provider.consumed_timestamp_nonce_challenge_ids), 1)
+        self.assertNotIn(
+            1234567890123456789,
+            provider.consumed_timestamp_nonce_values,
+        )
+        self.assertNotIn(
+            1234567890123456790,
+            provider.consumed_timestamp_nonce_values,
+        )
 
     def test_replayed_full_evidence_without_durable_operation_record_is_rejected_by_provider(self):
         data, ledger, batches, _ = _build_case()
