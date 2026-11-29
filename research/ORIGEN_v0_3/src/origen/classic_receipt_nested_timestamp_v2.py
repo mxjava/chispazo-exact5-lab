@@ -276,6 +276,18 @@ def verify_classic_receipt_nested_timestamp_v2(
         verification_time=verified_at,
         expected_nonce=expected_receipt_nonce,
     )
+    if type(nested_timestamp.timestamp) is not RFC3161Inspection or type(receipt_timestamp) is not RFC3161Inspection:
+        raise RuntimeError("RFC3161 verifier returned an unexpected inspection type")
+    shared_tsa_identities = set(
+        nested_timestamp.timestamp.tsa_identity_sha256s
+    ).intersection(receipt_timestamp.tsa_identity_sha256s)
+    if (
+        shared_tsa_identities
+        and nested_timestamp.timestamp.serial_number == receipt_timestamp.serial_number
+    ):
+        raise ValueError(
+            "RFC3161 serial number must be unique for the same TSA identity"
+        )
     if receipt_timestamp.policy_oid != expected_oid:
         raise ValueError("receipt RFC 3161 policy OID does not match the pinned expectation")
     if (
@@ -338,6 +350,7 @@ def verify_classic_receipt_nested_timestamp_v2(
         *nested_timestamp.remaining_blockers,
         "RECEIPT_INCLUSIVE_TIMESTAMP_BUNDLE_NOT_YET_COMMITTED_IN_LEDGER_V3",
         "RECEIPT_TIMESTAMP_TSA_ROOT_AND_CLOCK_REMAIN_CALLER_SUPPLIED",
+        "GLOBAL_TSA_SERIAL_UNIQUENESS_NOT_VERIFIABLE_WITHOUT_AUTHENTICATED_TSA_LOG",
         "RECEIPT_SIGNED_AT_UTC_REMAINS_A_SIGNED_CLAIM_NOT_AN_EXACT_SIGNING_TIME",
         "NO_PROVIDER_CAS_OR_AUTHENTIC_PROVISIONING_IS_COMPOSED_HERE",
         "INDEPENDENT_CUSTODY_IDENTITY_AND_RETENTION_NOT_VERIFIED",
