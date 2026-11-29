@@ -9,7 +9,7 @@ import unittest
 from enum import Enum
 from unittest.mock import patch
 from dataclasses import replace
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -30,6 +30,7 @@ from origen.deployment_trust_provider_v1 import (
     _trust_configuration_sha256,
     _validated_external_evidence_watermark,
     _verify_clock_sample_attestation,
+    _verify_deployment_trust_operation_receipt,
     _require_policy_and_receipt_inside_time_window,
     _time_window,
     inspect_receipt_with_deployment_trust_provider,
@@ -1817,6 +1818,41 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertIs(result.state_outcome, TrustStateOutcome.ADVANCED)
         self.assertEqual(self.provider.commit_count, commits_before_replay)
         self.assertEqual(self.provider.snapshot.state_generation, generation_after_commit + 1)
+
+    def test_operation_receipt_trusted_time_watermark_must_equal_signed_window_end(self):
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        document = json.loads(
+            self.provider.operation_receipt_records[operation_id].decode("ascii")
+        )
+        signed_window_end = datetime.fromisoformat(
+            document["time_window_end_utc"].replace("Z", "+00:00")
+        )
+        document["trusted_time_latest_utc"] = (
+            signed_window_end + timedelta(microseconds=1)
+        ).isoformat(timespec="microseconds").replace("+00:00", "Z")
+        unsigned = dict(document)
+        unsigned.pop("signature_b64")
+        message = (
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\x00"
+            + _canonical(unsigned)
+        )
+        document["signature_b64"] = base64.b64encode(
+            self.provider.operation_receipt_private_key.sign(message)
+        ).decode("ascii")
+        malformed = _canonical(document)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "trusted_time_latest_utc must equal time_window_end_utc",
+        ):
+            _verify_deployment_trust_operation_receipt(
+                malformed,
+                snapshot=self.provider.snapshot,
+                expected_operation_id_sha256=operation_id,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
+            )
 
     def test_invalid_signed_operation_receipt_fails_closed_without_cas_fallback(self):
         first = self.inspect()

@@ -922,8 +922,12 @@ def _verify_deployment_trust_operation_receipt(
     window_end = _clock_sample_timestamp(
         document["time_window_end_utc"], "operation receipt time_window_end_utc"
     )
-    if not window_start <= window_end <= clock_valid_until or trusted_latest < window_end:
+    if not window_start <= window_end <= clock_valid_until:
         raise ValueError("operation receipt time interval is inconsistent")
+    if trusted_latest != window_end:
+        raise ValueError(
+            "operation receipt trusted_time_latest_utc must equal time_window_end_utc"
+        )
 
     if provider_key_id == snapshot.operation_receipt_key_id:
         verification_key_bytes = snapshot.operation_receipt_public_key_bytes
