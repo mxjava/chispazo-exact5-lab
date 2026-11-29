@@ -979,8 +979,8 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             challenge_id="synthetic-timestamp-challenge-0002",
             policy_domain=CLASSIC_POLICY_DOMAIN,
             state_backend_id=provider.snapshot.state_backend_id,
-            policy_timestamp_nonce="fresh-policy-timestamp-nonce-0002",
-            custody_timestamp_nonce="fresh-custody-timestamp-nonce-0002",
+            policy_timestamp_nonce=1234567890123456789,
+            custody_timestamp_nonce=1234567890123456790,
             state_generation=provider.snapshot.state_generation,
             root_generation=provider.snapshot.root_generation,
             physical_trust_context_generation=provider.snapshot.physical_trust_context_generation,
@@ -1015,11 +1015,11 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         self.assertEqual(len(provider.consumed_timestamp_nonce_values), 2)
         self.assertEqual(len(provider.consumed_timestamp_nonce_challenge_ids), 1)
         self.assertNotIn(
-            "fresh-policy-timestamp-nonce-0002",
+            1234567890123456789,
             provider.consumed_timestamp_nonce_values,
         )
         self.assertNotIn(
-            "fresh-custody-timestamp-nonce-0002",
+            1234567890123456790,
             provider.consumed_timestamp_nonce_values,
         )
 
