@@ -351,6 +351,8 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
                 replay_operation_id = _deployment_trust_operation_id_sha256_for_full_evidence_request(
                     signed_policy_envelope_bytes,
                     original_receipt_bytes,
+                    embedded_raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+                    embedded_raw_receipt_bytes=original_receipt_bytes,
                     state_backend_id=snapshot.state_backend_id,
                     log_id=physical_context.log_id,
                     log_key_id=physical_context.log_key_id,
