@@ -86,6 +86,22 @@ def _advance(watermark):
             b"synthetic-witness-statement-1",
             b"synthetic-witness-statement-2",
         ),
+        raw_witness_observation_batch_bytes=(
+            (
+                registry,
+                old_checkpoint,
+                new_checkpoint,
+                b"synthetic-batch-consistency-proof-1",
+                (b"synthetic-witness-statement-1",),
+            ),
+            (
+                registry,
+                old_checkpoint,
+                new_checkpoint,
+                b"synthetic-batch-consistency-proof-2",
+                (b"synthetic-witness-statement-2",),
+            ),
+        ),
         receipt_sha256=_sha(receipt),
         policy_envelope_sha256=_sha(policy),
         raw_receipt_bytes=receipt,

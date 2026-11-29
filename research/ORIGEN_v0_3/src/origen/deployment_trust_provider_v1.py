@@ -119,6 +119,7 @@ class ExternalEvidenceAdvanceV1:
     raw_consistency_proof_bytes: bytes
     raw_registry_bytes: bytes
     raw_witness_statement_bytes: tuple[bytes, ...]
+    raw_witness_observation_batch_bytes: tuple[tuple[bytes, bytes, bytes, bytes, tuple[bytes, ...]], ...]
     receipt_sha256: str
     policy_envelope_sha256: str
     raw_receipt_bytes: bytes
@@ -230,8 +231,9 @@ class DeploymentTrustProvider(Protocol):
     receipt and signed policy bytes, custody record, portfolio, detached custody
     signature and custodian identity, both RFC 3161 token DER blobs, artifact and
     signature byte maps, manifest, ledger entry, inclusion proof, old/new signed
-    checkpoints, consistency proof, signed witness registry and every witness
-    statement. Verification must use provider-owned roots/pins, trusted time,
+    checkpoints, consistency proof, signed witness registry, and every exact
+    witness observation batch including its own old/new checkpoint, consistency
+    proof and ordered statement bytes. Verification must use provider-owned roots/pins, trusted time,
     revocation state and quorum policy. It must not trust caller-computed digests
     or the application's prior verification as a substitute. This verification
     and the compare-and-advance must be serialized so no trust configuration or
@@ -498,6 +500,26 @@ def _external_evidence_watermark_copy(value: object) -> ExternalEvidenceWatermar
     return copied
 
 
+def _witness_observation_batch_bytes_copy(value: object) -> tuple:
+    """Copy exact per-batch registry/checkpoint/proof/statement bytes."""
+    if type(value) is not tuple or not 2 <= len(value) <= 32:
+        raise ValueError("raw_witness_observation_batch_bytes must be an exact tuple of 2..32 batches")
+    copied = []
+    for batch_index, batch in enumerate(value):
+        if type(batch) is not tuple or len(batch) != 5:
+            raise ValueError(f"raw witness observation batch {batch_index} must be an exact five-item tuple")
+        registry, old_checkpoint, new_checkpoint, consistency_proof, statements = batch
+        for field, raw in (("registry", registry), ("old checkpoint", old_checkpoint), ("new checkpoint", new_checkpoint), ("consistency proof", consistency_proof)):
+            if type(raw) is not bytes or not raw:
+                raise ValueError(f"raw witness observation batch {batch_index} {field} must be non-empty exact bytes")
+        if type(statements) is not tuple or not 1 <= len(statements) <= 128:
+            raise ValueError(f"raw witness observation batch {batch_index} statements must be an exact tuple of 1..128 entries")
+        if any(type(statement) is not bytes or not statement for statement in statements):
+            raise ValueError(f"raw witness observation batch {batch_index} statements must be non-empty exact bytes")
+        copied.append((registry, old_checkpoint, new_checkpoint, consistency_proof, tuple(statements)))
+    return tuple(copied)
+
+
 def _external_evidence_advance_copy(value: object) -> ExternalEvidenceAdvanceV1:
     if type(value) is not ExternalEvidenceAdvanceV1:
         raise TypeError("external evidence advance must be an exact ExternalEvidenceAdvanceV1")
@@ -526,6 +548,7 @@ def _external_evidence_advance_copy(value: object) -> ExternalEvidenceAdvanceV1:
         raw_consistency_proof_bytes=value.raw_consistency_proof_bytes,
         raw_registry_bytes=value.raw_registry_bytes,
         raw_witness_statement_bytes=value.raw_witness_statement_bytes,
+        raw_witness_observation_batch_bytes=_witness_observation_batch_bytes_copy(value.raw_witness_observation_batch_bytes),
         receipt_sha256=value.receipt_sha256,
         policy_envelope_sha256=value.policy_envelope_sha256,
         raw_receipt_bytes=value.raw_receipt_bytes,
@@ -600,7 +623,15 @@ def _external_evidence_advance_copy(value: object) -> ExternalEvidenceAdvanceV1:
     for statement in copied.raw_witness_statement_bytes:
         if type(statement) is not bytes or not statement:
             raise ValueError("each raw witness statement must be non-empty exact bytes")
-        total_bytes += len(statement)
+    batch_bytes = copied.raw_witness_observation_batch_bytes
+    if any(batch[0] != copied.raw_registry_bytes for batch in batch_bytes):
+        raise ValueError("witness observation batch registry bytes differ from the committed registry bytes")
+    flattened_statements = tuple(statement for batch in batch_bytes for statement in batch[4])
+    if flattened_statements != copied.raw_witness_statement_bytes:
+        raise ValueError("witness observation batch statements do not match the flattened raw witness statements")
+    for registry, old_checkpoint, new_checkpoint, consistency_proof, statements in batch_bytes:
+        total_bytes += len(registry) + len(old_checkpoint) + len(new_checkpoint) + len(consistency_proof)
+        total_bytes += sum(len(statement) for statement in statements)
 
     for field, pairs in (
         ("raw_artifact_bytes_by_sha256", copied.raw_artifact_bytes_by_sha256),
@@ -790,6 +821,7 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
     raw_consistency_proof_bytes: bytes,
     raw_registry_bytes: bytes,
     raw_witness_statement_bytes: tuple[bytes, ...],
+    raw_witness_observation_batch_bytes: tuple[tuple[bytes, bytes, bytes, bytes, tuple[bytes, ...]], ...],
     raw_custody_record_bytes: bytes,
     raw_portfolio_bytes: bytes,
     raw_custody_signature_bytes: bytes,
@@ -848,6 +880,11 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
         or any(type(value) is not bytes for value in raw_witness_statement_bytes)
     ):
         raise TypeError("operation identity witness statements must be an exact tuple of bytes")
+    raw_witness_observation_batch_bytes = _witness_observation_batch_bytes_copy(raw_witness_observation_batch_bytes)
+    if any(batch[0] != raw_registry_bytes for batch in raw_witness_observation_batch_bytes):
+        raise ValueError("operation identity witness batch registry bytes differ from raw_registry_bytes")
+    if tuple(statement for batch in raw_witness_observation_batch_bytes for statement in batch[4]) != raw_witness_statement_bytes:
+        raise ValueError("operation identity witness batch statements do not match flattened witness statements")
 
     for field, mapping in (
         ("raw_artifact_bytes_by_sha256", raw_artifact_bytes_by_sha256),
@@ -890,6 +927,7 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
         ("raw_consistency_proof_bytes", raw_consistency_proof_bytes),
         ("raw_registry_bytes", raw_registry_bytes),
         ("raw_witness_statement_bytes", raw_witness_statement_bytes),
+        ("raw_witness_observation_batch_bytes", raw_witness_observation_batch_bytes),
         ("raw_custody_record_bytes", raw_custody_record_bytes),
         ("raw_portfolio_bytes", raw_portfolio_bytes),
         ("raw_custody_signature_bytes", raw_custody_signature_bytes),
@@ -948,6 +986,7 @@ def _deployment_trust_operation_id_sha256(
         raw_consistency_proof_bytes=advance.raw_consistency_proof_bytes,
         raw_registry_bytes=advance.raw_registry_bytes,
         raw_witness_statement_bytes=advance.raw_witness_statement_bytes,
+        raw_witness_observation_batch_bytes=advance.raw_witness_observation_batch_bytes,
         raw_custody_record_bytes=advance.raw_custody_record_bytes,
         raw_portfolio_bytes=advance.raw_portfolio_bytes,
         raw_custody_signature_bytes=advance.raw_custody_signature_bytes,

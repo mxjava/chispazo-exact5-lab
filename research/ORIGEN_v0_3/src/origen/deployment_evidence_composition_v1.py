@@ -372,6 +372,16 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
                     raw_consistency_proof_bytes=raw_consistency_proof_bytes,
                     raw_registry_bytes=registry_bytes[0],
                     raw_witness_statement_bytes=raw_witness_statements,
+                    raw_witness_observation_batch_bytes=tuple(
+                        (
+                            batch.raw_registry_bytes,
+                            batch.raw_old_checkpoint_bytes,
+                            batch.raw_new_checkpoint_bytes,
+                            batch.raw_consistency_proof_bytes,
+                            batch.raw_witness_statement_bytes,
+                        )
+                        for batch in witness_observation_batches
+                    ),
                     raw_custody_record_bytes=custody_record_bytes,
                     raw_portfolio_bytes=portfolio_bytes,
                     raw_custody_signature_bytes=custody_signature_bytes,
@@ -630,6 +640,16 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
             statement
             for batch in witness_observation_batches
             for statement in batch.raw_witness_statement_bytes
+        ),
+        raw_witness_observation_batch_bytes=tuple(
+            (
+                batch.raw_registry_bytes,
+                batch.raw_old_checkpoint_bytes,
+                batch.raw_new_checkpoint_bytes,
+                batch.raw_consistency_proof_bytes,
+                batch.raw_witness_statement_bytes,
+            )
+            for batch in witness_observation_batches
         ),
         receipt_sha256=hashlib.sha256(original_receipt_bytes).hexdigest(),
         policy_envelope_sha256=policy_digest,
