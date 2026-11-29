@@ -29,7 +29,7 @@ https://www.loterianacional.gob.mx/Chispazo/Resultados
 | Chispazo product page | Official product/schedule page | Electronic product; published 15:00 and 21:00 slots | HTML page consulted; no version or signed timestamp shown |
 | Chispazo results page | Official result index | Lists 12402 and same-day history; no modality field in displayed table | HTML page consulted; not an Acta |
 | Chispazo regulation PDF | Primary normative document | Lotería's legal framework lists the 2003 regulation, last reformed 07-Mar-2012; Article 8 distinguishes the Acta as official result and website/mask as informational | Public PDF link available; raw bytes not obtained; SHA-256 not calculated |
-| 17-Nov-2026 livestream notice | Official communication image | Says electronic draws are streamed exclusively on the official Facebook page @LN_electronicos | Public JPG link available; raw bytes not obtained; no draw-specific recording retrieved |
+| 17-Nov-2026 livestream notice | Official communication image | Says electronic draws are streamed exclusively on Facebook; the later 28-Nov mask itself lists the website, Facebook, Twitter and YouTube | Public JPG link available; raw bytes not obtained; no draw-specific recording retrieved |
 | SEGOB 2026 Traditional Draws Regulation | Primary normative document for a different modality | Applies to traditional draws; excluded from Chispazo electronic evidence | SIDOF public record; not used to infer Chispazo procedure |
 
 The Chispazo regulation is listed by Lotería Nacional's current legal-framework page as the 2003 regulation with last reform on 7-Mar-2012. It says the legally official winning result is what is recorded in the Article 15 Acta, while website and result-mask publications are informational. Article 15 requires an Acta recording antecedents, results and incidents, signed by the SEGOB Inspector and the participating officials. This is why the daily mask is not promoted to primary signed evidence.
@@ -54,10 +54,12 @@ The new mask PDF contributes no physical covariates. V265 remains an association
 
 ## Livestream clarification
 
-Lotería Nacional's 17-Nov-2026 communication states that live transmissions of electronic draws are exclusively on its official Facebook page, `@LN_electronicos`. The product page still lists YouTube as a channel. Treat the dated communication as the newer channel notice, but neither channel listing nor a public livestream establishes possession of the original continuous recording required by SGVO-PRO-05 policy 30.
+Lotería Nacional's 17-Nov-2026 communication image says electronic-draw transmissions will be exclusively on Facebook. However, the later 28-Nov daily mask footer says to follow live transmissions through the official website and lists Facebook, Twitter and YouTube. These are conflicting official channel statements; the later mask prevents treating the Facebook-only notice as an unambiguous current rule. Neither a channel notice nor a public livestream establishes possession of the original continuous recording required by SGVO-PRO-05 policy 30.
 
-Communication image:
+17-Nov communication image:
 https://www.loterianacional.gob.mx/Documentos/Boletin/17112026101841.jpg
+
+28-Nov mask footer (lines 158–164 in the web-rendered PDF) lists the website, Facebook, Twitter and YouTube.
 
 ## Acquisition result and blockers
 
