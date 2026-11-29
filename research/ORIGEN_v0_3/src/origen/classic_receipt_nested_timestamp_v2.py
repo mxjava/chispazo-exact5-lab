@@ -48,6 +48,7 @@ from .rfc3161_tsa_verifier_v1 import (
 from .trust_policy_envelope_v1 import MAX_POLICY_BYTES
 from .trust_policy_envelope_v3 import verify_signed_trust_policy_v3
 from .trust_receipt_v1 import MAX_TRUST_RECEIPT_BYTES, parse_unverified_receipt
+from .receipt_policy_integration_v3 import verify_receipt_role_authorization_v3
 from .trust_verifier_v1 import verify_receipt_attestation
 
 SCHEMA_VERSION_V2 = "origen.classic-receipt-nested-timestamp.v2"
@@ -203,6 +204,7 @@ def verify_classic_receipt_nested_timestamp_v2(
     )
     if verified_receipt.receipt.raw_sha256 != receipt.raw_sha256:
         raise RuntimeError("receipt verifier did not bind the exact original receipt bytes")
+    verify_receipt_role_authorization_v3(policy, verified_receipt)
     _bind_receipt_to_classic_manifest(
         verified_receipt.receipt, manifest, original_manifest_bytes
     )
