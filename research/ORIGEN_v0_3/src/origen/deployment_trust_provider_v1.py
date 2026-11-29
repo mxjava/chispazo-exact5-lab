@@ -15,7 +15,7 @@ import binascii
 import hashlib
 import json
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Protocol
@@ -48,7 +48,7 @@ CLOCK_SAMPLE_SCHEMA = "origen.clock-sample-attestation.v1"
 MAX_CLOCK_SAMPLE_BYTES = 4096
 MAX_OPERATION_RECEIPT_BYTES = 8192
 MAX_OPERATION_RECEIPT_RETIRED_KEYS = 16
-OPERATION_RECEIPT_SCHEMA = "origen.deployment-trust-operation-receipt.v1"
+OPERATION_RECEIPT_SCHEMA = "origen.deployment-trust-operation-receipt.v2"
 OPERATION_RECEIPT_SIGNER_ROLE = "DEPLOYMENT_STATE_PROVIDER"
 OPERATION_RECEIPT_ARTIFACT_TYPE = "OPERATION_RECEIPT"
 _CLOCK_SAMPLE_UTC = re.compile(
@@ -292,8 +292,11 @@ class DeploymentTrustProvider(Protocol):
         transition, and provider key ID. It must be signed by the provider's
         separately provisioned operation-receipt key exposed in the same
         snapshot. The query must not consume a timestamp nonce or change state.
-        Return None only when no durable record exists. Never synthesize a
-        receipt from current state or caller assertions.
+        The record must include the exact original signed clock-sample envelope
+        bytes, not only its digest, so replay can re-verify the historical
+        sample and recompute the signed uncertainty interval under the original
+        root-authorized clock key. Return None only when no durable record
+        exists. Never synthesize a receipt from current state or caller assertions.
         """
         ...
 
@@ -844,7 +847,8 @@ def _verify_deployment_trust_operation_receipt(
         "accepted_external_evidence_watermark_sha256", "trusted_time_latest_utc",
         "root_key_id", "root_generation", "provisioning_record_sha256",
         "trust_configuration_sha256", "clock_source_id", "clock_sample_sha256",
-        "clock_sample_valid_until_utc", "time_window_start_utc",
+        "clock_sample_envelope_b64", "clock_sample_valid_until_utc",
+        "time_window_start_utc",
         "time_window_end_utc", "provider_key_id", "signature_b64",
     }
     if set(document) != fields_expected:
@@ -880,6 +884,18 @@ def _verify_deployment_trust_operation_receipt(
     _require_sha256(document["provisioning_record_sha256"], "operation receipt provisioning_record_sha256")
     _require_sha256(document["trust_configuration_sha256"], "operation receipt trust_configuration_sha256")
     _require_sha256(document["clock_sample_sha256"], "operation receipt clock_sample_sha256")
+    encoded_clock_sample = document["clock_sample_envelope_b64"]
+    if type(encoded_clock_sample) is not str or not encoded_clock_sample:
+        raise ValueError("operation receipt clock_sample_envelope_b64 must be non-empty canonical base64")
+    try:
+        raw_clock_sample = base64.b64decode(encoded_clock_sample, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("operation receipt clock sample envelope is invalid base64") from exc
+    if (
+        not 1 <= len(raw_clock_sample) <= MAX_CLOCK_SAMPLE_BYTES
+        or base64.b64encode(raw_clock_sample).decode("ascii") != encoded_clock_sample
+    ):
+        raise ValueError("operation receipt clock sample envelope must be bounded canonical base64")
     _require_identifier(document["root_key_id"], "operation receipt root_key_id")
     _require_identifier(document["clock_source_id"], "operation receipt clock_source_id")
     provider_key_id = _require_identifier(
@@ -970,6 +986,99 @@ def _verify_deployment_trust_operation_receipt(
     return document
 
 
+def _verify_operation_receipt_clock_sample_binding(
+    document: dict[str, object],
+    *,
+    verified_policy: VerifiedTrustPolicyV3,
+    snapshot: DeploymentTrustSnapshot,
+    original_window_start: datetime,
+    original_window_end: datetime,
+) -> None:
+    """Re-verify the exact historical clock sample carried by an operation receipt."""
+    encoded = document["clock_sample_envelope_b64"]
+    if type(encoded) is not str or not encoded:
+        raise ValueError("operation receipt omits the exact signed clock-sample envelope")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("operation receipt clock-sample envelope is invalid base64") from exc
+    if (
+        not 1 <= len(raw) <= MAX_CLOCK_SAMPLE_BYTES
+        or base64.b64encode(raw).decode("ascii") != encoded
+    ):
+        raise ValueError("operation receipt clock-sample envelope is not bounded canonical base64")
+    if hashlib.sha256(raw).hexdigest() != document["clock_sample_sha256"]:
+        raise ValueError("operation receipt clock-sample digest does not bind the exact embedded bytes")
+
+    try:
+        sample_document = json.loads(
+            raw.decode("ascii"),
+            object_pairs_hook=_clock_sample_pairs_no_duplicates,
+            parse_constant=_clock_sample_reject_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("embedded historical clock sample is not canonical ASCII JSON") from exc
+    if type(sample_document) is not dict:
+        raise ValueError("embedded historical clock sample must be a JSON object")
+
+    source_id = _require_identifier(
+        sample_document.get("clock_source_id"), "historical clock sample clock_source_id"
+    )
+    sample_id = _require_identifier(
+        sample_document.get("clock_sample_id"), "historical clock sample clock_sample_id"
+    )
+    key_id = _require_identifier(
+        sample_document.get("key_id"), "historical clock sample key_id"
+    )
+    sampled_at = _clock_sample_timestamp(
+        sample_document.get("sampled_at_utc"), "historical clock sample sampled_at_utc"
+    )
+    valid_until = _clock_sample_timestamp(
+        sample_document.get("valid_until_utc"), "historical clock sample valid_until_utc"
+    )
+    uncertainty = sample_document.get("uncertainty_ms")
+    if type(uncertainty) is not int or not 0 <= uncertainty <= 2**31 - 1:
+        raise ValueError("historical clock sample uncertainty_ms is invalid")
+
+    clock_keys = [
+        key for key in verified_policy.policy.issuer_keys
+        if key.issuer_id == source_id and key.key_id == key_id
+    ]
+    if len(clock_keys) != 1:
+        raise ValueError("original signed policy does not contain exactly one historical clock key")
+
+    historical_snapshot = replace(
+        snapshot,
+        clock_source_id=source_id,
+        clock_sample_key_id=key_id,
+        clock_sample_public_key_bytes=clock_keys[0].public_key_bytes,
+        clock_sample_envelope_bytes=raw,
+        clock_sample_id=sample_id,
+        clock_sample_valid_until_utc=valid_until,
+        trusted_time_utc=sampled_at,
+        clock_uncertainty_ms=uncertainty,
+    )
+    _verify_clock_sample_attestation(historical_snapshot)
+    earliest, latest = _time_window(historical_snapshot)
+    _require_clock_sample_key_authorized(
+        verified_policy,
+        historical_snapshot,
+        earliest=earliest,
+        latest=latest,
+    )
+
+    if document["clock_source_id"] != source_id:
+        raise ValueError("operation receipt clock source does not match its exact historical clock sample")
+    receipt_valid_until = _clock_sample_timestamp(
+        document["clock_sample_valid_until_utc"],
+        "operation receipt clock_sample_valid_until_utc",
+    )
+    if receipt_valid_until != valid_until:
+        raise ValueError("operation receipt clock-sample lease does not match its exact historical sample")
+    if original_window_start != earliest or original_window_end != latest:
+        raise ValueError("operation receipt time window does not match its exact signed clock-sample uncertainty interval")
+
+
 def _read_verified_operation_receipt(
     provider: DeploymentTrustProvider,
     snapshot: DeploymentTrustSnapshot,
@@ -1051,6 +1160,13 @@ def _read_verified_operation_receipt(
             raise ValueError(
                 "original signed policy does not cover the complete operation receipt time window"
             )
+        _verify_operation_receipt_clock_sample_binding(
+            document,
+            verified_policy=original_policy,
+            snapshot=snapshot,
+            original_window_start=original_window_start,
+            original_window_end=original_window_end,
+        )
         provider_key_id = document["provider_key_id"]
         if provider_key_id == snapshot.operation_receipt_key_id:
             provider_key_bytes = snapshot.operation_receipt_public_key_bytes
@@ -1247,6 +1363,13 @@ def _verify_committed_operation_receipt(
             latest=latest,
             expected_revoked=False,
             require_validity_for_window=True,
+        )
+        _verify_operation_receipt_clock_sample_binding(
+            document,
+            verified_policy=verified_policy,
+            snapshot=snapshot,
+            original_window_start=earliest,
+            original_window_end=latest,
         )
     except (TypeError, ValueError) as exc:
         raise TrustProviderUnavailable(
