@@ -1030,6 +1030,26 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             provider.consumed_timestamp_nonce_values,
         )
 
+    def test_replayed_full_evidence_rejects_changed_witness_batch_checkpoint_bytes(self):
+        data, ledger, batches, _ = _build_case()
+        provider = _provider_for(data, ledger)
+        first = _inspect(data, ledger, batches, provider)
+        self.assertFalse(first.deployment_trust.operation_replayed)
+
+        # The batch's checkpoint bytes are part of the exact evidence request,
+        # even though the primary ledger checkpoint bytes are supplied separately.
+        altered_batch = replace(
+            batches[0],
+            raw_old_checkpoint_bytes=b"not-the-original-signed-old-checkpoint",
+        )
+        altered_batches = (altered_batch, *batches[1:])
+
+        with self.assertRaises(ValueError):
+            _inspect(data, ledger, altered_batches, provider)
+
+        # A changed evidence request must not be accepted as the prior replay.
+        self.assertEqual(provider.commit_count, 1)
+
     def test_replayed_full_evidence_without_durable_operation_record_is_rejected_by_provider(self):
         data, ledger, batches, _ = _build_case()
         provider = _provider_for(data, ledger)
