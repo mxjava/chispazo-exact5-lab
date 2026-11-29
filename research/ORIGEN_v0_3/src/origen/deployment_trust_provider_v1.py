@@ -49,6 +49,7 @@ MAX_CLOCK_SAMPLE_BYTES = 4096
 MAX_OPERATION_RECEIPT_BYTES = 8192
 MAX_OPERATION_RECEIPT_RETIRED_KEYS = 16
 OPERATION_RECEIPT_SCHEMA = "origen.deployment-trust-operation-receipt.v2"
+OPERATION_RECEIPT_DOMAIN = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\\x00"
 OPERATION_RECEIPT_SIGNER_ROLE = "DEPLOYMENT_STATE_PROVIDER"
 OPERATION_RECEIPT_ARTIFACT_TYPE = "OPERATION_RECEIPT"
 _CLOCK_SAMPLE_UTC = re.compile(
@@ -975,7 +976,7 @@ def _verify_deployment_trust_operation_receipt(
         raise ValueError("operation receipt signature must be 64 canonical base64 bytes")
     unsigned = dict(document)
     unsigned.pop("signature_b64")
-    message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\x00" + json.dumps(
+    message = OPERATION_RECEIPT_DOMAIN\x00" + json.dumps(
         unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
         allow_nan=False,
     ).encode("ascii")
