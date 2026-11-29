@@ -773,6 +773,8 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
     raw_policy_envelope_bytes: bytes,
     raw_receipt_bytes: bytes,
     *,
+    embedded_raw_policy_envelope_bytes: bytes,
+    embedded_raw_receipt_bytes: bytes,
     state_backend_id: str,
     log_id: str,
     log_key_id: str,
@@ -808,6 +810,10 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
         raise ValueError("operation identity requires exact non-empty policy bytes")
     if type(raw_receipt_bytes) is not bytes or not raw_receipt_bytes:
         raise ValueError("operation identity requires exact non-empty receipt bytes")
+    if type(embedded_raw_policy_envelope_bytes) is not bytes or not embedded_raw_policy_envelope_bytes:
+        raise ValueError("operation identity embedded policy bytes must be exact non-empty bytes")
+    if type(embedded_raw_receipt_bytes) is not bytes or not embedded_raw_receipt_bytes:
+        raise ValueError("operation identity embedded receipt bytes must be exact non-empty bytes")
     _require_identifier(state_backend_id, "operation identity state_backend_id")
     _require_identifier(log_id, "operation identity log_id")
     _require_identifier(log_key_id, "operation identity log_key_id")
@@ -867,6 +873,8 @@ def _deployment_trust_operation_id_sha256_for_full_evidence_request(
     _hash_operation_component(digest, raw_policy_envelope_bytes)
     _hash_operation_component(digest, raw_receipt_bytes)
     components = (
+        ("embedded_raw_policy_envelope_bytes", embedded_raw_policy_envelope_bytes),
+        ("embedded_raw_receipt_bytes", embedded_raw_receipt_bytes),
         ("state_backend_id", state_backend_id),
         ("log_id", log_id),
         ("log_key_id", log_key_id),
@@ -920,13 +928,11 @@ def _deployment_trust_operation_id_sha256(
     advance = external_evidence_advance
     if advance.policy_domain != CLASSIC_POLICY_DOMAIN:
         raise ValueError("operation identity external evidence domain mismatch")
-    if advance.raw_policy_envelope_bytes != raw_policy_envelope_bytes:
-        raise ValueError("operation identity external evidence policy bytes mismatch")
-    if advance.raw_receipt_bytes != raw_receipt_bytes:
-        raise ValueError("operation identity external evidence receipt bytes mismatch")
     return _deployment_trust_operation_id_sha256_for_full_evidence_request(
         raw_policy_envelope_bytes,
         raw_receipt_bytes,
+        embedded_raw_policy_envelope_bytes=advance.raw_policy_envelope_bytes,
+        embedded_raw_receipt_bytes=advance.raw_receipt_bytes,
         state_backend_id=advance.state_backend_id,
         log_id=advance.log_id,
         log_key_id=advance.log_key_id,
