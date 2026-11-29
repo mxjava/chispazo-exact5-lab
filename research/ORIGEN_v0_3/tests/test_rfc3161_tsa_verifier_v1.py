@@ -31,6 +31,13 @@ def _certs(
     gen_time=GEN_TIME,
     tsa_san_names=(),
     root_subject_name=None,
+    root_not_valid_before=None,
+    root_not_valid_after=None,
+    tsa_not_valid_before=None,
+    tsa_not_valid_after=None,
+    include_intermediate=False,
+    intermediate_not_valid_before=None,
+    intermediate_not_valid_after=None,
 ):
     root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     root_name = root_subject_name or _name("Synthetic TSA Root")
@@ -40,8 +47,8 @@ def _certs(
         .issuer_name(root_name)
         .public_key(root_key.public_key())
         .serial_number(100)
-        .not_valid_before(gen_time - timedelta(days=30))
-        .not_valid_after(gen_time + timedelta(days=365))
+        .not_valid_before(root_not_valid_before or gen_time - timedelta(days=30))
+        .not_valid_after(root_not_valid_after or gen_time + timedelta(days=365))
         .add_extension(x509.BasicConstraints(ca=True, path_length=1), critical=True)
         .add_extension(
             x509.KeyUsage(
@@ -74,15 +81,49 @@ def _certs(
         )
     root = root_builder.sign(root_key, hashes.SHA256())
 
+    intermediate = None
+    tsa_issuer_key = root_key
+    tsa_issuer_name = root.subject
+    if include_intermediate:
+        intermediate_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        intermediate = (
+            x509.CertificateBuilder()
+            .subject_name(_name("Synthetic TSA Intermediate"))
+            .issuer_name(root.subject)
+            .public_key(intermediate_key.public_key())
+            .serial_number(150)
+            .not_valid_before(
+                intermediate_not_valid_before or gen_time - timedelta(days=10)
+            )
+            .not_valid_after(
+                intermediate_not_valid_after or gen_time + timedelta(days=90)
+            )
+            .add_extension(
+                x509.BasicConstraints(ca=True, path_length=0), critical=True
+            )
+            .add_extension(
+                x509.KeyUsage(
+                    digital_signature=False, content_commitment=False,
+                    key_encipherment=False, data_encipherment=False,
+                    key_agreement=False, key_cert_sign=True, crl_sign=True,
+                    encipher_only=False, decipher_only=False,
+                ),
+                critical=True,
+            )
+            .sign(root_key, hashes.SHA256())
+        )
+        tsa_issuer_key = intermediate_key
+        tsa_issuer_name = intermediate.subject
+
     tsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     tsa_builder = (
         x509.CertificateBuilder()
         .subject_name(_name("Synthetic TSA"))
-        .issuer_name(root.subject)
+        .issuer_name(tsa_issuer_name)
         .public_key(tsa_key.public_key())
         .serial_number(200)
-        .not_valid_before(gen_time - timedelta(days=1))
-        .not_valid_after(gen_time + timedelta(days=30))
+        .not_valid_before(tsa_not_valid_before or gen_time - timedelta(days=1))
+        .not_valid_after(tsa_not_valid_after or gen_time + timedelta(days=30))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .add_extension(
             x509.KeyUsage(
@@ -107,7 +148,9 @@ def _certs(
             x509.UnrecognizedExtension(ObjectIdentifier("1.3.6.1.4.1.55555.1"), b"\\x05\\x00"),
             critical=True,
         )
-    tsa = tsa_builder.sign(root_key, hashes.SHA256())
+    tsa = tsa_builder.sign(tsa_issuer_key, hashes.SHA256())
+    if include_intermediate:
+        return root, tsa, tsa_key, intermediate
     return root, tsa, tsa_key
 
 
@@ -138,8 +181,15 @@ def _token(
     tsa_san_names=(),
     root_subject_name=None,
     issuer_serial_name_override=None,
+    root_not_valid_before=None,
+    root_not_valid_after=None,
+    tsa_not_valid_before=None,
+    tsa_not_valid_after=None,
+    include_intermediate=False,
+    intermediate_not_valid_before=None,
+    intermediate_not_valid_after=None,
 ):
-    root, tsa, tsa_key = _certs(
+    cert_values = _certs(
         critical_eku=critical_eku,
         critical_custom_extension_on=critical_custom_extension_on,
         leaf_key_cert_sign=leaf_key_cert_sign,
@@ -148,7 +198,19 @@ def _token(
         gen_time=gen_time,
         tsa_san_names=tsa_san_names,
         root_subject_name=root_subject_name,
+        root_not_valid_before=root_not_valid_before,
+        root_not_valid_after=root_not_valid_after,
+        tsa_not_valid_before=tsa_not_valid_before,
+        tsa_not_valid_after=tsa_not_valid_after,
+        include_intermediate=include_intermediate,
+        intermediate_not_valid_before=intermediate_not_valid_before,
+        intermediate_not_valid_after=intermediate_not_valid_after,
     )
+    if include_intermediate:
+        root, tsa, tsa_key, intermediate = cert_values
+    else:
+        root, tsa, tsa_key = cert_values
+        intermediate = None
     tst_info_fields = {
         "version": tst_version,
         "policy": "1.2.3.4.5",
@@ -295,7 +357,15 @@ def _token(
     root_asn1 = asn1_x509.Certificate.load(
         root.public_bytes(serialization.Encoding.DER)
     )
-    certs = [cert_asn1] + ([root_asn1] if include_root else [])
+    certs = [cert_asn1]
+    if intermediate is not None:
+        certs.append(
+            asn1_x509.Certificate.load(
+                intermediate.public_bytes(serialization.Encoding.DER)
+            )
+        )
+    if include_root:
+        certs.append(root_asn1)
     signed_data = cms.SignedData({
         "version": "v3",
         "digest_algorithms": [{"algorithm": "sha256"}],
@@ -530,6 +600,88 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
         token, root_der = _token()
         with self.assertRaises(ValueError):
             _verify(token + b"\x00", root_der)
+
+    def test_accuracy_interval_must_fit_tsa_signer_not_before(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            tsa_not_valid_before=GEN_TIME - timedelta(seconds=1),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "TSA signer certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_accuracy_interval_must_fit_tsa_signer_not_after(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            tsa_not_valid_after=GEN_TIME + timedelta(seconds=1),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "TSA signer certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_accuracy_interval_must_fit_intermediate_not_before(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            include_intermediate=True,
+            intermediate_not_valid_before=GEN_TIME - timedelta(seconds=1),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "TSA intermediate certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_accuracy_interval_must_fit_intermediate_not_after(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            include_intermediate=True,
+            intermediate_not_valid_after=GEN_TIME + timedelta(seconds=1),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "TSA intermediate certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_accuracy_interval_must_fit_pinned_root_not_before(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            root_not_valid_before=GEN_TIME - timedelta(seconds=1),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "pinned TSA root certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_accuracy_interval_must_fit_pinned_root_not_after(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            root_not_valid_after=GEN_TIME + timedelta(seconds=1),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "pinned TSA root certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_accuracy_interval_equal_to_all_chain_validity_boundaries_is_accepted(self):
+        token, root_der = _token(
+            accuracy={"seconds": 2},
+            include_intermediate=True,
+            root_not_valid_before=GEN_TIME - timedelta(seconds=2),
+            root_not_valid_after=GEN_TIME + timedelta(seconds=2),
+            intermediate_not_valid_before=GEN_TIME - timedelta(seconds=2),
+            intermediate_not_valid_after=GEN_TIME + timedelta(seconds=2),
+            tsa_not_valid_before=GEN_TIME - timedelta(seconds=2),
+            tsa_not_valid_after=GEN_TIME + timedelta(seconds=2),
+        )
+        result = _verify(token, root_der)
+        self.assertEqual(result.accuracy_microseconds, 2_000_000)
 
     def test_verification_time_must_not_precede_gen_time(self):
         token, root_der = _token()
