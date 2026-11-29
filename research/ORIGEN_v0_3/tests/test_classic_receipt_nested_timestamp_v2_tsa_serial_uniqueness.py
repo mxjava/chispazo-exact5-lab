@@ -277,6 +277,11 @@ class ClassicReceiptNestedTimestampV2SerialUniquenessTests(unittest.TestCase):
         self.assertEqual(first.serial_number, second.serial_number)
         self.assertEqual(first.tsa_certificate_sha256, second.tsa_certificate_sha256)
         self.assertEqual(first.tsa_root_certificate_sha256, second.tsa_root_certificate_sha256)
+        self.assertTrue(
+            set(first.tsa_identity_sha256s).intersection(
+                second.tsa_identity_sha256s
+            )
+        )
         self.assertNotEqual(first.gen_time_utc, second.gen_time_utc)
         self.assertNotEqual(NESTED_NONCE, RECEIPT_NONCE)
 
