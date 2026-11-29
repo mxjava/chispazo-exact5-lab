@@ -2456,7 +2456,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         with self.assertRaisesRegex(
             TrustProviderUnavailable,
             "invalid or nonmatching signed operation receipt",
-        ):
+        ) as caught:
             _read_verified_operation_receipt(
                 self.provider,
                 self.provider.snapshot,
@@ -2464,6 +2464,11 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 raw_policy_envelope_bytes=self.policy_bytes,
                 raw_receipt_bytes=self.receipt_bytes,
             )
+        self.assertIsInstance(caught.exception.__cause__, ValueError)
+        self.assertIn(
+            "historical clock sample uncertainty exceeds its signed provisioning limit",
+            str(caught.exception.__cause__),
+        )
         self.assertEqual(self.provider.commit_count, commits_before_replay)
 
 
