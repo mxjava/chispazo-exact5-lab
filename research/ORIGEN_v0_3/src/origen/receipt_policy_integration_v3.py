@@ -64,6 +64,64 @@ class ReceiptPolicyInspectionV3:
     remaining_blockers: tuple[str, ...]
 
 
+def verify_receipt_role_authorization_v3(
+    policy: VerifiedTrustPolicyV3,
+    receipt: CryptographicallyVerifiedReceipt,
+) -> None:
+    """Require the signed V3 policy to authorize this exact receipt signer.
+
+    This helper is shared by the standalone V3 integration and the V2
+    receipt-inclusive timestamp composition so the composition cannot verify
+    only Ed25519 validity while silently skipping the signed role matrix.
+    """
+    if type(policy) is not VerifiedTrustPolicyV3:
+        raise TypeError("policy must be an exact VerifiedTrustPolicyV3")
+    if type(receipt) is not CryptographicallyVerifiedReceipt:
+        raise TypeError("receipt must be an exact CryptographicallyVerifiedReceipt")
+    if policy.policy_domain != CLASSIC_PHYSICAL_POLICY_DOMAIN:
+        raise ValueError("receipt V3 integration requires the fixed CLASSIC provenance domain")
+
+    signed_at_text = receipt.receipt.attestation.signed_at_utc
+    if type(signed_at_text) is not str or not signed_at_text.endswith("Z"):
+        raise ValueError("receipt attestation signed_at_utc must be canonical UTC")
+    try:
+        receipt_signed_at = datetime.fromisoformat(
+            signed_at_text[:-1] + "+00:00"
+        )
+    except ValueError as exc:
+        raise ValueError("receipt attestation signing time is not parseable") from exc
+    receipt_signed_at = _utc_instant(
+        receipt_signed_at,
+        "receipt attestation signed_at_utc",
+    )
+    if not (policy.not_before_utc <= receipt_signed_at < policy.expires_at_utc):
+        raise ValueError(
+            "receipt root attestation signing time is outside the signed V3 policy validity interval"
+        )
+
+    if type(policy.key_authorizations) is not tuple:
+        raise ValueError("verified policy authorizations must be an exact tuple")
+    authorized = any(
+        type(item) is tuple
+        and len(item) == 4
+        and type(item[0]) is str
+        and type(item[1]) is str
+        and type(item[2]) is str
+        and type(item[3]) is tuple
+        and all(type(value) is str for value in item[3])
+        and item[0] == receipt.verified_issuer_id
+        and item[1] == receipt.verified_key_id
+        and item[2] == RECEIPT_ATTESTER_ROLE
+        and RECEIPT_ATTESTATION_ARTIFACT_TYPE in item[3]
+        for item in policy.key_authorizations
+    )
+    if not authorized:
+        raise ValueError(
+            "receipt root issuer/key is not authorized by the signed V3 policy "
+            "for RECEIPT-ROOT-ATTESTER and TRUST-RECEIPT-ROOT-ATTESTATION"
+        )
+
+
 def verify_receipt_attestation_with_policy_v3(
     original_receipt_bytes: bytes,
     signed_policy_envelope_bytes: bytes,
@@ -110,44 +168,7 @@ def verify_receipt_attestation_with_policy_v3(
     if type(receipt) is not CryptographicallyVerifiedReceipt:
         raise TypeError("receipt verifier returned an unexpected result type")
 
-    # The root-signed role authorization must already be effective when the
-    # receipt attestation claims to have been signed; a policy issued later
-    # cannot retroactively authorize an earlier signature.
-    try:
-        receipt_signed_at = datetime.fromisoformat(
-            receipt.receipt.attestation.signed_at_utc.replace("Z", "+00:00")
-        )
-    except (AttributeError, ValueError) as exc:
-        raise ValueError("receipt attestation signing time is not parseable") from exc
-    if not (policy.not_before_utc <= receipt_signed_at < policy.expires_at_utc):
-        raise ValueError(
-            "receipt root attestation signing time is outside the signed V3 policy validity interval"
-        )
-
-    authorized = False
-    if type(policy.key_authorizations) is not tuple:
-        raise ValueError("verified policy authorizations must be an exact tuple")
-    for item in policy.key_authorizations:
-        if (
-            type(item) is tuple
-            and len(item) == 4
-            and type(item[0]) is str
-            and type(item[1]) is str
-            and type(item[2]) is str
-            and type(item[3]) is tuple
-            and all(type(value) is str for value in item[3])
-            and item[0] == receipt.verified_issuer_id
-            and item[1] == receipt.verified_key_id
-            and item[2] == RECEIPT_ATTESTER_ROLE
-            and RECEIPT_ATTESTATION_ARTIFACT_TYPE in item[3]
-        ):
-            authorized = True
-            break
-    if not authorized:
-        raise ValueError(
-            "receipt root issuer/key is not authorized by the signed V3 policy "
-            "for RECEIPT-ROOT-ATTESTER and TRUST-RECEIPT-ROOT-ATTESTATION"
-        )
+    verify_receipt_role_authorization_v3(policy, receipt)
 
     provenance = _verify_independent_provenance_with_explicit_context(
         original_receipt_bytes,
