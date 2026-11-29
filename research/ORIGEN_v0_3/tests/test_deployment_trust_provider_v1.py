@@ -158,7 +158,7 @@ class SyntheticTrustProvider:
         earliest, latest = _time_window(self.snapshot)
         stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
         document = {
-            "schema": "origen.deployment-trust-operation-receipt.v2",
+            "schema": "origen.deployment-trust-operation-receipt.v3",
             "policy_domain": CLASSIC_POLICY_DOMAIN,
             "state_backend_id": self.snapshot.state_backend_id,
             "operation_id_sha256": operation_id_sha256,
@@ -179,12 +179,14 @@ class SyntheticTrustProvider:
             "clock_sample_envelope_b64": base64.b64encode(
                 self.snapshot.clock_sample_envelope_bytes
             ).decode("ascii"),
+            "maximum_clock_uncertainty_ms": self.snapshot.maximum_clock_uncertainty_ms,
+            "maximum_clock_sample_age_ms": self.snapshot.maximum_clock_sample_age_ms,
             "clock_sample_valid_until_utc": stamp(self.snapshot.clock_sample_valid_until_utc),
             "time_window_start_utc": stamp(earliest),
             "time_window_end_utc": stamp(latest),
             "provider_key_id": self.snapshot.operation_receipt_key_id,
         }
-        message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00" + _canonical(document)
+        message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\x00" + _canonical(document)
         document["signature_b64"] = base64.b64encode(
             self.operation_receipt_private_key.sign(message)
         ).decode("ascii")
@@ -2443,6 +2445,65 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         unsigned.pop("signature_b64")
         message = (
             b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00"
+            + _canonical(unsigned)
+        )
+        document["signature_b64"] = base64.b64encode(
+            self.provider.operation_receipt_private_key.sign(message)
+        ).decode("ascii")
+        self.provider.operation_receipt_records[operation_id] = _canonical(document)
+
+        commits_before_replay = self.provider.commit_count
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "invalid or nonmatching signed operation receipt",
+        ):
+            _read_verified_operation_receipt(
+                self.provider,
+                self.provider.snapshot,
+                operation_id_sha256=operation_id,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
+            )
+        self.assertEqual(self.provider.commit_count, commits_before_replay)
+
+
+
+    def test_replay_rejects_historical_clock_sample_lease_above_provisioned_maximum_age(self):
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        document = json.loads(
+            self.provider.operation_receipt_records[operation_id].decode("ascii")
+        )
+
+        current = self.provider.snapshot
+        historical_time = current.trusted_time_utc - timedelta(seconds=10)
+        historical_valid_until = historical_time + timedelta(
+            milliseconds=current.maximum_clock_sample_age_ms + 1
+        )
+        historical = self.with_signed_sample(
+            current,
+            clock_sample_id="synthetic-clock-sample-long-lease",
+            trusted_time_utc=historical_time,
+            clock_uncertainty_ms=0,
+            clock_sample_valid_until_utc=historical_valid_until,
+        )
+        earliest, latest = _time_window(historical)
+        stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+        document["clock_sample_envelope_b64"] = base64.b64encode(
+            historical.clock_sample_envelope_bytes
+        ).decode("ascii")
+        document["clock_sample_sha256"] = hashlib.sha256(
+            historical.clock_sample_envelope_bytes
+        ).hexdigest()
+        document["clock_sample_valid_until_utc"] = stamp(historical_valid_until)
+        document["time_window_start_utc"] = stamp(earliest)
+        document["time_window_end_utc"] = stamp(latest)
+        document["trusted_time_latest_utc"] = stamp(latest)
+
+        unsigned = dict(document)
+        unsigned.pop("signature_b64")
+        message = (
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\\x00"
             + _canonical(unsigned)
         )
         document["signature_b64"] = base64.b64encode(
