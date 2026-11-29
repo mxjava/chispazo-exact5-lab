@@ -300,3 +300,6 @@
 
 
 - 2026-11-28: Added receipt-inclusive Classic timestamp bundle V2. A second RFC 3161 token commits to exact receipt bytes, exact V1 nested bundle bytes and exact first-token DER; its accuracy interval must follow token one's upper bound and remain strictly pre-close. Two distinct nonces are required. Synthetic tests only; ledger V3/provider CAS binding and authentic trust provisioning remain open.
+
+
+- 2026-11-28 follow-up: regression-first check rejects a receipt whose signed_at_utc claim is later than the receipt-inclusive RFC 3161 accuracy upper bound. The receipt token is explicitly required to use SHA-256. This is a consistency check only; signed_at remains a claim, not exact signing-time proof.
