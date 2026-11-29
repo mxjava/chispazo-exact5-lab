@@ -61,3 +61,12 @@ def test_livestream_channel_conflict_is_not_resolved_by_assumption():
     assert "Facebook" in evidence["notice_2026_11_17"]["statement"]
     assert "YouTube" in evidence["later_mask_2026_11_28"]["statement"]
     assert "Do not claim Facebook-only exclusivity" in evidence["interpretation"]
+
+
+def test_public_url_is_not_mislabeled_as_a_download():
+    data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    by_title = {source["title"]: source for source in data["sources"]}
+    assert by_title["Chispazo — producto y horarios"]["public_url_available"] is True
+    assert by_title["Chispazo — producto y horarios"]["direct_download_url_available"] is False
+    assert by_title["Resultados 2026-11-28 — mascarilla diaria"]["source_format"] == "pdf"
+    assert by_title["Resultados 2026-11-28 — mascarilla diaria"]["direct_download_url_available"] is True
