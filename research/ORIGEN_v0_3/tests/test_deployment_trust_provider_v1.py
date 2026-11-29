@@ -183,7 +183,7 @@ class SyntheticTrustProvider:
             "time_window_end_utc": stamp(latest),
             "provider_key_id": self.snapshot.operation_receipt_key_id,
         }
-        message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\x00" + _canonical(document)
+        message = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00" + _canonical(document)
         document["signature_b64"] = base64.b64encode(
             self.operation_receipt_private_key.sign(message)
         ).decode("ascii")
@@ -1837,7 +1837,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         unsigned = dict(document)
         unsigned.pop("signature_b64")
         message = (
-            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\x00"
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00"
             + _canonical(unsigned)
         )
         document["signature_b64"] = base64.b64encode(
@@ -1878,7 +1878,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         unsigned = dict(document)
         unsigned.pop("signature_b64")
         message = (
-            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\\x00"
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\\x00"
             + _canonical(unsigned)
         )
         document["signature_b64"] = base64.b64encode(
