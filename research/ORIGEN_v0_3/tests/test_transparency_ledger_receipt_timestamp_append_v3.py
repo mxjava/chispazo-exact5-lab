@@ -357,7 +357,7 @@ class TransparencyLedgerReceiptTimestampAppendV3Tests(unittest.TestCase):
         with patch(
             "origen.transparency_ledger_receipt_timestamp_append_v3.verify_classic_receipt_nested_timestamp_v2"
         ) as timestamp_verifier:
-            with self.assertRaisesRegex(ValueError, "does not equal the canonical receipt-inclusive sidecar"):
+            with self.assertRaisesRegex(ValueError, "do not equal the canonical receipt-inclusive sidecar"):
                 verify_transparency_ledger_receipt_timestamp_append_v3(**kwargs)
         timestamp_verifier.assert_not_called()
 
