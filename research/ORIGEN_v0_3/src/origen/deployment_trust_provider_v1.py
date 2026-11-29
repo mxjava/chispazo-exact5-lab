@@ -976,7 +976,7 @@ def _verify_deployment_trust_operation_receipt(
         raise ValueError("operation receipt signature must be 64 canonical base64 bytes")
     unsigned = dict(document)
     unsigned.pop("signature_b64")
-    message = OPERATION_RECEIPT_DOMAIN\x00" + json.dumps(
+    message = OPERATION_RECEIPT_DOMAIN + json.dumps(
         unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
         allow_nan=False,
     ).encode("ascii")
