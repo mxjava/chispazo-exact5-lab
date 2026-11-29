@@ -2639,5 +2639,40 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+
+    def test_durable_replay_rejects_receipt_provisioning_and_trust_configuration_mismatch(self):
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        original_raw = self.provider.operation_receipt_records[operation_id]
+        commits_before_replay = self.provider.commit_count
+
+        scenarios = (
+            ("provisioning_record_sha256", "c" * 64),
+            ("trust_configuration_sha256", "d" * 64),
+        )
+        for field, mismatched_digest in scenarios:
+            with self.subTest(field=field):
+                document = json.loads(original_raw.decode("ascii"))
+                document[field] = mismatched_digest
+                unsigned = dict(document)
+                unsigned.pop("signature_b64")
+                message = (
+                    b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\\x00"
+                    + _canonical(unsigned)
+                )
+                document["signature_b64"] = base64.b64encode(
+                    self.provider.operation_receipt_private_key.sign(message)
+                ).decode("ascii")
+                self.provider.operation_receipt_records[operation_id] = _canonical(document)
+
+                with self.assertRaisesRegex(
+                    TrustProviderUnavailable,
+                    "invalid or nonmatching signed operation receipt",
+                ):
+                    self.inspect()
+
+                self.assertEqual(self.provider.commit_count, commits_before_replay)
+
+
 if __name__ == "__main__":
     unittest.main()
