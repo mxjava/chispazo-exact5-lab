@@ -118,6 +118,22 @@ def _valid_at(cert: x509.Certificate, instant: datetime, label: str) -> None:
         raise ValueError(f"{label} certificate is not valid at timestamp genTime")
 
 
+def _valid_for_accuracy_interval(
+    cert: x509.Certificate,
+    lower_bound: datetime,
+    upper_bound: datetime,
+    label: str,
+) -> None:
+    """Require the complete RFC 3161 time-uncertainty interval inside cert validity."""
+    if not (
+        cert.not_valid_before_utc <= lower_bound
+        and upper_bound <= cert.not_valid_after_utc
+    ):
+        raise ValueError(
+            f"{label} certificate is not valid for full RFC3161 accuracy interval"
+        )
+
+
 def _reject_unsupported_path_extensions(
     cert: x509.Certificate, label: str
 ) -> None:
@@ -630,18 +646,40 @@ def verify_rfc3161_timestamp_token(
         # The complete uncertainty interval must not extend beyond the
         # verifier's observation time. Checking genTime alone can accept a
         # token whose claimed accuracy still permits a future timestamp.
-        try:
-            accuracy_upper_bound = gen_time + timedelta(
-                microseconds=accuracy_microseconds
-            )
-        except OverflowError as exc:
-            raise ValueError(
-                "RFC3161 accuracy interval exceeds the supported datetime range"
-            ) from exc
-        if accuracy_upper_bound > now:
-            raise ValueError(
-                "RFC3161 accuracy upper bound is after caller-supplied verification time"
-            )
+        accuracy_delta = timedelta(microseconds=accuracy_microseconds)
+    else:
+        # RFC 3161 permits omission of Accuracy; an omitted field contributes
+        # zero stated uncertainty, so the interval collapses to genTime.
+        accuracy_delta = timedelta(0)
+
+    try:
+        accuracy_lower_bound = gen_time - accuracy_delta
+        accuracy_upper_bound = gen_time + accuracy_delta
+    except OverflowError as exc:
+        raise ValueError(
+            "RFC3161 accuracy interval exceeds the supported datetime range"
+        ) from exc
+    if accuracy_upper_bound > now:
+        raise ValueError(
+            "RFC3161 accuracy upper bound is after caller-supplied verification time"
+        )
+
+    # _build_chain validates the path at genTime. That alone is insufficient:
+    # the token's declared uncertainty must fit inside every certificate's
+    # validity interval, including the pinned root and every intermediate.
+    for index, certificate in enumerate(chain):
+        if index == 0:
+            label = "TSA signer"
+        elif certificate.fingerprint(hashes.SHA256()) == root_fingerprint:
+            label = "pinned TSA root"
+        else:
+            label = "TSA intermediate"
+        _valid_for_accuracy_interval(
+            certificate,
+            accuracy_lower_bound,
+            accuracy_upper_bound,
+            label,
+        )
     ordering = tst_info["ordering"].native
     if type(ordering) is not bool:
         raise ValueError("RFC3161 ordering must be an exact boolean")
