@@ -979,8 +979,8 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             challenge_id="synthetic-timestamp-challenge-0002",
             policy_domain=CLASSIC_POLICY_DOMAIN,
             state_backend_id=provider.snapshot.state_backend_id,
-            policy_timestamp_nonce=data["policy_timestamp_expected_nonce"],
-            custody_timestamp_nonce=data["expected_nonce"],
+            policy_timestamp_nonce="fresh-policy-timestamp-nonce-0002",
+            custody_timestamp_nonce="fresh-custody-timestamp-nonce-0002",
             state_generation=provider.snapshot.state_generation,
             root_generation=provider.snapshot.root_generation,
             physical_trust_context_generation=provider.snapshot.physical_trust_context_generation,
@@ -989,6 +989,14 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             expires_at_utc=NOW + timedelta(seconds=30),
         )
         provider.pending_timestamp_nonce_challenge = provider.nonce_challenge
+        self.assertNotEqual(
+            provider.nonce_challenge.policy_timestamp_nonce,
+            data["policy_timestamp_expected_nonce"],
+        )
+        self.assertNotEqual(
+            provider.nonce_challenge.custody_timestamp_nonce,
+            data["expected_nonce"],
+        )
 
         replay = _inspect(data, ledger, batches, provider)
 
@@ -1006,6 +1014,14 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         self.assertEqual(provider.snapshot.accepted_policy_sequence, accepted_sequence_after_first)
         self.assertEqual(len(provider.consumed_timestamp_nonce_values), 2)
         self.assertEqual(len(provider.consumed_timestamp_nonce_challenge_ids), 1)
+        self.assertNotIn(
+            "fresh-policy-timestamp-nonce-0002",
+            provider.consumed_timestamp_nonce_values,
+        )
+        self.assertNotIn(
+            "fresh-custody-timestamp-nonce-0002",
+            provider.consumed_timestamp_nonce_values,
+        )
 
     def test_replayed_full_evidence_without_durable_operation_record_is_rejected_by_provider(self):
         data, ledger, batches, _ = _build_case()
