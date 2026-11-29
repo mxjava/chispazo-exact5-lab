@@ -1886,7 +1886,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         ).decode("ascii")
         self.provider.operation_receipt_records[operation_id] = _canonical(document)
 
-        current_time = latest + timedelta(milliseconds=1)
+        current_time = latest + timedelta(milliseconds=10)
         current_latest = current_time + timedelta(milliseconds=1)
         self.provider.snapshot = self.with_signed_sample(
             self.provider.snapshot,
