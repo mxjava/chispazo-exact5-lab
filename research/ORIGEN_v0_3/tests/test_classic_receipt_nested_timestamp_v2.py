@@ -20,6 +20,7 @@ from origen.receipt_policy_integration_v3 import (
 )
 from origen.trust_policy_envelope_v3 import VerifiedTrustPolicyV3
 from origen.trust_verifier_v1 import TrustPolicy, _build_verified_receipt
+from origen.rfc3161_tsa_verifier_v1 import RFC3161Inspection
 
 
 NOW = datetime(2026, 11, 28, 22, 0, tzinfo=timezone.utc)
@@ -35,6 +36,36 @@ ARTIFACT = b"synthetic-draw-acta"
 ARTIFACT_SHA = hashlib.sha256(ARTIFACT).hexdigest()
 MANIFEST_SHA = hashlib.sha256(MANIFEST_BYTES).hexdigest()
 POLICY_SHA = hashlib.sha256(POLICY_BYTES).hexdigest()
+
+
+def _timestamp_inspection(
+    token: bytes,
+    message: bytes,
+    *,
+    serial_number: int,
+    gen_time_utc: datetime,
+    accuracy_microseconds: int = 100_000,
+) -> RFC3161Inspection:
+    """Return the exact immutable result type produced by the RFC3161 verifier."""
+    return RFC3161Inspection(
+        token_sha256=hashlib.sha256(token).hexdigest(),
+        message_imprint_algorithm="sha256",
+        message_imprint_hex=hashlib.sha256(message).hexdigest(),
+        gen_time_utc=gen_time_utc,
+        serial_number=serial_number,
+        policy_oid=OID,
+        accuracy_microseconds=accuracy_microseconds,
+        ordering=False,
+        tsa_certificate_sha256="d" * 64,
+        tsa_identity_sha256s=("c" * 64,),
+        tsa_root_certificate_sha256="b" * 64,
+        certificate_chain_length=2,
+        nonce_verified=True,
+        trust_anchor_source="CALLER_SUPPLIED_UNAUTHENTICATED",
+        verification_clock_source="CALLER_SUPPLIED_UNAUTHENTICATED",
+        revocation_status="NOT_CHECKED",
+        provenance_status="BLOCKED_PROVENANCE",
+    )
 
 
 def make_case():
@@ -102,6 +133,14 @@ def make_case():
         "a" * 64,
     )
     nested = SimpleNamespace(
+        timestamp=_timestamp_inspection(
+            NESTED_TOKEN,
+            NESTED_BUNDLE,
+            serial_number=101,
+            gen_time_utc=datetime(
+                2026, 11, 29, 2, 59, 54, 900_000, tzinfo=timezone.utc
+            ),
+        ),
         provenance_status=ProvenanceStatus.BLOCKED_PROVENANCE,
         bundle_sha256=hashlib.sha256(NESTED_BUNDLE).hexdigest(),
         timestamp_token_sha256=hashlib.sha256(NESTED_TOKEN).hexdigest(),
@@ -151,15 +190,13 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
 
         def timestamp_side_effect(token, message, **kwargs):
             self.assertIs(kwargs["verification_time"].tzinfo, timezone.utc)
-            return SimpleNamespace(
-                token_sha256=hashlib.sha256(token).hexdigest(),
-                message_imprint_hex=hashlib.sha256(message).hexdigest(),
-                message_imprint_algorithm="sha256",
-                gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
-                accuracy_microseconds=100_000,
-                policy_oid=OID,
-                nonce_verified=True,
-                provenance_status="BLOCKED_PROVENANCE",
+            return _timestamp_inspection(
+                token,
+                message,
+                serial_number=202,
+                gen_time_utc=datetime(
+                    2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc
+                ),
             )
 
         with (
@@ -385,15 +422,13 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         receipt, manifest, policy, verified_receipt, nested = make_case()
 
         def early_timestamp(token, message, **kwargs):
-            return SimpleNamespace(
-                token_sha256=hashlib.sha256(token).hexdigest(),
-                message_imprint_hex=hashlib.sha256(message).hexdigest(),
-                message_imprint_algorithm="sha256",
-                gen_time_utc=datetime(2026, 11, 29, 2, 59, 55, tzinfo=timezone.utc),
-                accuracy_microseconds=100_000,
-                policy_oid=OID,
-                nonce_verified=True,
-                provenance_status="BLOCKED_PROVENANCE",
+            return _timestamp_inspection(
+                token,
+                message,
+                serial_number=202,
+                gen_time_utc=datetime(
+                    2026, 11, 29, 2, 59, 55, tzinfo=timezone.utc
+                ),
             )
 
         with (
@@ -423,15 +458,12 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         receipt, manifest, policy, verified_receipt, nested = make_case()
 
         def after_close(token, message, **kwargs):
-            return SimpleNamespace(
-                token_sha256=hashlib.sha256(token).hexdigest(),
-                message_imprint_hex=hashlib.sha256(message).hexdigest(),
-                message_imprint_algorithm="sha256",
+            return _timestamp_inspection(
+                token,
+                message,
+                serial_number=202,
                 gen_time_utc=datetime(2026, 11, 29, 3, 0, tzinfo=timezone.utc),
                 accuracy_microseconds=0,
-                policy_oid=OID,
-                nonce_verified=True,
-                provenance_status="BLOCKED_PROVENANCE",
             )
 
         with (
@@ -495,15 +527,13 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
             patch(
                 "origen.classic_receipt_nested_timestamp_v2.verify_rfc3161_timestamp_token",
-                side_effect=lambda token, message, **kwargs: SimpleNamespace(
-                    token_sha256=hashlib.sha256(token).hexdigest(),
-                    message_imprint_hex=hashlib.sha256(message).hexdigest(),
-                message_imprint_algorithm="sha256",
-                    gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
-                    accuracy_microseconds=100_000,
-                    policy_oid=OID,
-                    nonce_verified=True,
-                    provenance_status="BLOCKED_PROVENANCE",
+                side_effect=lambda token, message, **kwargs: _timestamp_inspection(
+                    token,
+                    message,
+                    serial_number=202,
+                    gen_time_utc=datetime(
+                        2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc
+                    ),
                 ),
             ),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_independent_provenance", return_value="BLOCKED_PROVENANCE"),
@@ -525,15 +555,13 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         receipt.attestation.signed_at_utc = "2026-11-29T02:59:58.200Z"
 
         def receipt_timestamp_after_claim(token, message, **kwargs):
-            return SimpleNamespace(
-                token_sha256=hashlib.sha256(token).hexdigest(),
-                message_imprint_hex=hashlib.sha256(message).hexdigest(),
-                message_imprint_algorithm="sha256",
-                gen_time_utc=datetime(2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc),
-                accuracy_microseconds=100_000,
-                policy_oid=OID,
-                nonce_verified=True,
-                provenance_status="BLOCKED_PROVENANCE",
+            return _timestamp_inspection(
+                token,
+                message,
+                serial_number=202,
+                gen_time_utc=datetime(
+                    2026, 11, 29, 2, 59, 58, tzinfo=timezone.utc
+                ),
             )
 
         with (
