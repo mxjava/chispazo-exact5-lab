@@ -1701,7 +1701,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             self.policy_bytes, self.receipt_bytes, None
         )
         changed_receipt = _deployment_trust_operation_id_sha256(
-            self.policy_bytes, self.receipt_bytes + b"\\x00", None
+            self.policy_bytes, self.receipt_bytes + b"\x00", None
         )
         self.assertEqual(first, repeated)
         self.assertNotEqual(first, changed_receipt)
@@ -2657,7 +2657,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 unsigned = dict(document)
                 unsigned.pop("signature_b64")
                 message = (
-                    b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\\x00"
+                    b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\x00"
                     + _canonical(unsigned)
                 )
                 document["signature_b64"] = base64.b64encode(
