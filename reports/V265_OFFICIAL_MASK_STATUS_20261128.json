@@ -1,0 +1,196 @@
+{
+  "snapshot_id": "V265_OFFICIAL_MASK_STATUS_20261128",
+  "consulted_at_local": "2026-11-29T08:09:34-06:00",
+  "consulted_at_utc": "2026-11-29T14:09:34Z",
+  "scope": "OFFICIAL_PUBLIC_STATUS_ONLY_NO_PRIMARY_DRAW_RECORD",
+  "draw_date": "2026-11-28",
+  "draws": [
+    {
+      "contest": 12401,
+      "modality": "Chispazo De las Tres",
+      "scheduled_slot_local": "15:00",
+      "winning_numbers": [
+        7,
+        9,
+        11,
+        15,
+        25
+      ],
+      "modality_source": "explicit heading in official daily mask PDF",
+      "time_source": "official Chispazo product page schedule",
+      "actual_execution_timestamp_obtained": false
+    },
+    {
+      "contest": 12402,
+      "modality": "Chispazo Clásico",
+      "scheduled_slot_local": "21:00",
+      "winning_numbers": [
+        3,
+        7,
+        9,
+        10,
+        21
+      ],
+      "modality_source": "explicit heading in official daily mask PDF",
+      "time_source": "official Chispazo product page schedule",
+      "actual_execution_timestamp_obtained": false
+    }
+  ],
+  "sources": [
+    {
+      "organism": "Lotería Nacional",
+      "title": "Procedimiento Sorteos Electrónicos — SGVO-PRO-05",
+      "url": "https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf",
+      "index_url": "https://www.loterianacional.gob.mx/Normateca/Sustantivas?id=2",
+      "publication_or_update": "Normateca last update 2026-03-20",
+      "revision": 39,
+      "source_class": "PRIMARY_NORMATIVE_DOCUMENT",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null
+    },
+    {
+      "organism": "Lotería Nacional",
+      "title": "Resultados 2026-11-28 — mascarilla diaria",
+      "url": "https://www.loterianacional.gob.mx/Documentos/juegos/Concursosysorteos/Mascarillas/resultados%202026-11-28.pdf?v=28112026221439",
+      "publication_date": "2026-11-28",
+      "revision": null,
+      "source_class": "OFFICIAL_PUBLISHED_RESULT_MASK_NOT_SIGNED_ACTA",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null
+    },
+    {
+      "organism": "Lotería Nacional",
+      "title": "Chispazo — producto y horarios",
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+      "publication_or_update": null,
+      "revision": null,
+      "source_class": "OFFICIAL_PRODUCT_AND_SCHEDULE_PAGE",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null
+    },
+    {
+      "organism": "Lotería Nacional",
+      "title": "Chispazo — resultados",
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+      "publication_or_update": "page showed contest 12402 dated 2026-11-28",
+      "revision": null,
+      "source_class": "OFFICIAL_RESULT_INDEX_WITHOUT_MODALITY_FIELD",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null
+    },
+    {
+      "organism": "Lotería Nacional",
+      "title": "Reglamento del Concurso Chispazo de Pronósticos para la Asistencia Pública",
+      "url": "https://www.loterianacional.gob.mx/Documentos/Legal/ReglamentoJuegos/Reglamento-Chispazo.pdf",
+      "legal_framework_url": "https://loterianacional.gob.mx/Home/MarcoJuridico",
+      "publication_date": "2003-06-18",
+      "last_reform": "2012-03-07",
+      "revision": null,
+      "source_class": "PRIMARY_NORMATIVE_DOCUMENT",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null,
+      "relevant_rule": "Article 8 treats Acta results as official and web/mask results as informational; Article 15 requires signed Acta."
+    },
+    {
+      "organism": "Lotería Nacional",
+      "title": "Transmisión de sorteos en vivo — aviso",
+      "url": "https://www.loterianacional.gob.mx/Documentos/Boletin/17112026101841.jpg",
+      "publication_date": "2026-11-17",
+      "revision": null,
+      "source_class": "OFFICIAL_COMMUNICATION_IMAGE_NOT_DRAW_RECORDING",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null
+    },
+    {
+      "organism": "SEGOB / SIDOF",
+      "title": "Acuerdo por el que se expide el Reglamento de Sorteos Tradicionales de Lotería Nacional",
+      "url": "https://sidof.segob.gob.mx/notas/docFuente/5777789",
+      "publication_date": "2026-01-02",
+      "revision": null,
+      "source_class": "PRIMARY_NORMATIVE_DOCUMENT_FOR_TRADITIONAL_DRAWS_EXCLUDED_FROM_CHISPAZO",
+      "public_download_link": true,
+      "raw_bytes_obtained": false,
+      "sha256": null
+    }
+  ],
+  "chain_of_custody": {
+    "source_host_accessed": "official Lotería Nacional and SEGOB/SIDOF URLs",
+    "acquisition_method": "web-rendered text/PDF extraction and direct official page inspection",
+    "original_binary_capture": false,
+    "signature_or_certificate_verified": false,
+    "trusted_timestamp_verified": false,
+    "sha256_calculated_over_source_bytes": false,
+    "custody_ledger_obtained": false,
+    "repository_preserves": "status-only transcription and structured metadata, not source binaries",
+    "limitations": [
+      "Official mask is a published result, not the signed Acta.",
+      "The product page supplies scheduled slots, not contest-specific actual execution timestamps.",
+      "No draw-level physical or custody record was obtained.",
+      "Binary download attempt failed due DNS/network retrieval failure."
+    ]
+  },
+  "physical_records": {
+    "signed_acta": false,
+    "cs11": false,
+    "weighing_strip": false,
+    "cs02": false,
+    "rfid_machine_or_sphere_ids_and_logs": false,
+    "maintenance_record": false,
+    "calibration_certificate": false,
+    "incident_record": false,
+    "original_continuous_video": false,
+    "signed_participation_and_cancellation_files": false,
+    "mjf": false,
+    "trusted_timestamp_or_ledger": false,
+    "custody_record": false
+  },
+  "v265_review": {
+    "explicit_classic_slot_required": true,
+    "timezone_aware_declared_preclose_times_required": true,
+    "source_sha256_is_recomputed_from_source_bytes": false,
+    "source_signature_or_custody_verified": false,
+    "model_features": [
+      "planned_sphere_set_id_preclose",
+      "machine_id"
+    ],
+    "final_sphere_set_is_audit_only": true,
+    "per_sphere_weights_ingested": false,
+    "rfid_tag_to_number_mapping_ingested": false,
+    "rfid_read_timestamps_ingested": false,
+    "extraction_order_ingested": false,
+    "per_ball_extraction_timestamps_ingested": false,
+    "maintenance_or_calibration_history_ingested": false,
+    "incident_details_ingested": false,
+    "anytime_evalue_gate_ingested": false,
+    "actionable_for_betting": false,
+    "new_mask_supports_physical_evaluation": false
+  },
+  "analysis": {
+    "type": "PUBLIC_SOURCE_MODALITY_RECONCILIATION_ONLY",
+    "draw_outcome_statistics_run": false,
+    "synthetic_records_used": false,
+    "frequency_pair_triple_or_transition_analysis_run": false,
+    "physical_bias_test_run": false,
+    "oos_gate_passed": false,
+    "multiplicity_gate_passed": false,
+    "anytime_evalue_gate_passed": false,
+    "classification": "OFFICIAL_PUBLICATION_AND_MODALITY_METADATA_ONLY_NO_PHYSICAL_MECHANISM_EVIDENCE"
+  },
+  "access_request": {
+    "official_route": "https://www.loterianacional.gob.mx/Transparencia/SolicitudesAccesoInformacion",
+    "submitted": false
+  },
+  "preservation": {
+    "main_written": false,
+    "merge_or_promotion": false,
+    "v294_modified": false,
+    "canonical_history_modified": false
+  },
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+}
