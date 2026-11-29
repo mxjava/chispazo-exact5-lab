@@ -2162,6 +2162,31 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         raw_receipt_bytes=original_receipt_bytes,
     )
     if replay is not None:
+        # The receipt lookup is a separate provider read from the snapshot.
+        # If state advances between them, do not return a replay verified under
+        # stale clock limits, roots, keyring, or trust-configuration pins.
+        read_snapshot = getattr(provider, "read_snapshot", None)
+        if not callable(read_snapshot):
+            raise TrustProviderUnavailable(
+                "provider cannot confirm snapshot consistency after durable operation receipt replay",
+                operation_id_sha256=operation_id_sha256,
+            )
+        try:
+            replay_snapshot = _snapshot_copy(
+                read_snapshot(policy_domain=CLASSIC_POLICY_DOMAIN)
+            )
+        except Exception as exc:
+            raise TrustProviderUnavailable(
+                "provider snapshot recheck failed during durable operation receipt replay; "
+                "durable outcome requires reconciliation",
+                operation_id_sha256=operation_id_sha256,
+            ) from exc
+        if replay_snapshot != snapshot:
+            raise TrustProviderUnavailable(
+                "provider snapshot changed during durable operation receipt replay; "
+                "retry with a fresh snapshot",
+                operation_id_sha256=operation_id_sha256,
+            )
         return replay
     expected_external_evidence_watermark_sha256 = (
         _accepted_external_evidence_watermark_sha256(snapshot.accepted_external_evidence_watermark)
