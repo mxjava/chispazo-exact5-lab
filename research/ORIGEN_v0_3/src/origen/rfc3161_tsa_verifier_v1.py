@@ -687,20 +687,27 @@ def verify_rfc3161_timestamp_token(
     policy_oid = tst_info["policy"].dotted
 
     # Keep non-secret TSA identity hints for pairwise serial-number checks.
-    # A present TSTInfo tsa name is stable across signer-key rollover; if it is
-    # absent, use the signer subject. The certificate fingerprint always
-    # catches reuse of the exact same signer certificate.
+    # The signer subject is always included so an optional TSTInfo tsa field,
+    # or a switch between an omitted tsa field and directoryName(subject), does
+    # not split one authority across certificate rollover. This is the same
+    # conservative subject fallback used when tsa is absent; it is not a
+    # globally authenticated TSA identity and cannot replace an issuance log.
+    signer_subject_der = signer_cert.subject.public_bytes()
     tsa_identity_digests = {
-        signer_cert.fingerprint(hashes.SHA256()).hex()
+        signer_cert.fingerprint(hashes.SHA256()).hex(),
+        hashlib.sha256(signer_subject_der).hexdigest(),
     }
     tsa_name = tst_info["tsa"]
     if tsa_name.native is not None:
+        # directoryName wraps an X.509 Name in GeneralName tagging. Hash the
+        # untagged Name DER so it matches the subject-DER fallback above.
+        # Preserve the complete GeneralName encoding for other SAN forms.
+        if tsa_name.name == "directory_name":
+            tsa_name_identity_der = tsa_name.chosen.untag().dump()
+        else:
+            tsa_name_identity_der = tsa_name.dump(force=True)
         tsa_identity_digests.add(
-            hashlib.sha256(tsa_name.dump(force=True)).hexdigest()
-        )
-    else:
-        tsa_identity_digests.add(
-            hashlib.sha256(signer_cert.subject.public_bytes()).hexdigest()
+            hashlib.sha256(tsa_name_identity_der).hexdigest()
         )
 
     return RFC3161Inspection(
