@@ -1,3 +1,10 @@
+## Append-only receipt-inclusive timestamp ledger V3 (2026-11-28)
+- Added a separate V3 append leaf that commits the exact original manifest, root-signed receipt, receipt-inclusive V2 sidecar and second RFC 3161 token digest.
+- The leaf references the exact already-included parent V2 entry and checkpoint, is proven at a new leaf index beyond the parent tree, and is authenticated by a new signed checkpoint plus RFC 6962 consistency proof.
+- The new checkpoint must be strictly later than the receipt timestamp's accuracy upper bound. The original manifest and its parent V2 inclusion-proof digest are not rewritten.
+- This avoids the full-manifest hash cycle that would occur if the receipt-inclusive sidecar digest were inserted into the same manifest-anchored leaf.
+- All evidence fixtures are synthetic. Caller-supplied trust pins/floors/clock, provider CAS, independent witnesses, institutional custody and physical truth remain unverified; status stays BLOCKED_PROVENANCE.
+
 ## Provider-owned nested-signature bundle TSA pin (2026-11-28)
 - Extended the physical trust-context transport with an optional all-or-none nested-signature bundle TSA root DER, exact lowercase SHA-256 fingerprint and canonical policy OID. The fields are copied at the deployment composition boundary and included in the context digest whenever present; legacy V1 contexts remain unchanged when all three are absent.
 - Added adversarial tests for partial provisioning, mutable/oversized DER, fingerprint substitution, non-canonical OIDs, digest binding and provider-context snapshot copying.
