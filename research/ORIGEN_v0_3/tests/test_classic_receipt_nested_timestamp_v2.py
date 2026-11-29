@@ -285,18 +285,19 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
         )
 
     def test_receipt_signature_failure_prevents_both_timestamp_steps_and_public_gate(self):
+        receipt, manifest, policy, _, _ = make_case()
         with (
             patch(
                 "origen.classic_receipt_nested_timestamp_v2.parse_unverified_receipt",
-                return_value=make_case()[0],
+                return_value=receipt,
             ),
             patch(
                 "origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest",
-                return_value=make_case()[1],
+                return_value=manifest,
             ),
             patch(
                 "origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3",
-                return_value=make_case()[2],
+                return_value=policy,
             ),
             patch(
                 "origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation",
@@ -313,7 +314,24 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             ) as gate,
         ):
             with self.assertRaisesRegex(ValueError, "bad receipt signature"):
-                self.invoke()
+                verify_classic_receipt_nested_timestamp_v2(
+                    RECEIPT_BYTES,
+                    MANIFEST_BYTES,
+                    POLICY_BYTES,
+                    {ARTIFACT_SHA: ARTIFACT},
+                    {},
+                    NESTED_TOKEN,
+                    RECEIPT_TOKEN,
+                    pinned_root_public_key_bytes=b"r" * 32,
+                    expected_root_key_id="synthetic-root",
+                    minimum_policy_sequence=7,
+                    pinned_tsa_root_certificate_der=b"synthetic-tsa-root",
+                    expected_tsa_root_sha256="b" * 64,
+                    expected_tsa_policy_oid=OID,
+                    expected_nested_nonce=101,
+                    expected_receipt_nonce=202,
+                    verification_time=NOW,
+                )
         nested.assert_not_called()
         receipt_timestamp.assert_not_called()
         gate.assert_not_called()
