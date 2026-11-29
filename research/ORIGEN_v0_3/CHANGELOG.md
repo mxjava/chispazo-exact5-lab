@@ -297,3 +297,6 @@
 - Keeps V1 verifier/schema unchanged; V1 leaves are rejected at the V2 boundary. Added adversarial tests for bundle/token digest substitution, sidecar byte mutation, V1 downgrade, proof-digest mismatch and mutated Merkle path.
 - Added an adversarial chronology invariant: the signed ledger checkpoint must be strictly later than the RFC 3161 timestamp accuracy upper bound; otherwise the verifier rejects the purported inclusion ordering.
 - The V2 verifier is diagnostic only and still takes TSA/log roots, nonce, clock and tree floor from caller inputs. Provider CAS integration, independently provisioned trust, revocation, independent witnesses and physical custody remain blockers. All tests are synthetic; status remains BLOCKED_PROVENANCE.
+
+
+- 2026-11-28: Added receipt-inclusive Classic timestamp bundle V2. A second RFC 3161 token commits to exact receipt bytes, exact V1 nested bundle bytes and exact first-token DER; its accuracy interval must follow token one's upper bound and remain strictly pre-close. Two distinct nonces are required. Synthetic tests only; ledger V3/provider CAS binding and authentic trust provisioning remain open.
