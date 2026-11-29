@@ -31,6 +31,7 @@ from origen.deployment_trust_provider_v1 import (
     _validated_external_evidence_watermark,
     _verify_clock_sample_attestation,
     _verify_deployment_trust_operation_receipt,
+    _read_verified_operation_receipt,
     _require_policy_and_receipt_inside_time_window,
     _time_window,
     inspect_receipt_with_deployment_trust_provider,
@@ -1850,6 +1851,47 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 malformed,
                 snapshot=self.provider.snapshot,
                 expected_operation_id_sha256=operation_id,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
+            )
+
+    def test_replay_operation_receipt_must_bind_exact_signed_clock_sample_window(self):
+        self.provider.snapshot = self.with_signed_sample(
+            self.snapshot,
+            clock_uncertainty_ms=1,
+            maximum_clock_uncertainty_ms=100,
+        )
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        earliest, latest = _time_window(self.provider.snapshot)
+        self.assertLess(earliest, latest)
+
+        document = json.loads(
+            self.provider.operation_receipt_records[operation_id].decode("ascii")
+        )
+        stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+        # Keep the signed clock sample digest and end watermark intact while
+        # narrowing the provider receipt's claimed uncertainty interval.
+        document["time_window_start_utc"] = stamp(latest)
+        unsigned = dict(document)
+        unsigned.pop("signature_b64")
+        message = (
+            b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V1\\x00"
+            + _canonical(unsigned)
+        )
+        document["signature_b64"] = base64.b64encode(
+            self.provider.operation_receipt_private_key.sign(message)
+        ).decode("ascii")
+        self.provider.operation_receipt_records[operation_id] = _canonical(document)
+
+        with self.assertRaisesRegex(
+            TrustProviderUnavailable,
+            "invalid or nonmatching signed operation receipt",
+        ):
+            _read_verified_operation_receipt(
+                self.provider,
+                self.provider.snapshot,
+                operation_id_sha256=operation_id,
                 raw_policy_envelope_bytes=self.policy_bytes,
                 raw_receipt_bytes=self.receipt_bytes,
             )
