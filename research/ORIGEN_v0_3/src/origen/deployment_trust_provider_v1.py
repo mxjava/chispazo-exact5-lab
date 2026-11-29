@@ -1177,14 +1177,7 @@ def _read_verified_operation_receipt(
     raw_receipt_bytes: bytes,
     raw_operation_receipt_bytes: bytes | None = None,
 ) -> DeploymentTrustInspection | None:
-    if (
-        snapshot.operation_receipt_key_id is None
-        or snapshot.operation_receipt_public_key_bytes is None
-    ):
-        raise TrustProviderUnavailable(
-            "provider operation-receipt verification key is not provisioned",
-            operation_id_sha256=operation_id_sha256,
-        )
+    reader = None
     if raw_operation_receipt_bytes is None:
         reader = getattr(provider, "read_operation_receipt", None)
         if not callable(reader):
@@ -1194,6 +1187,15 @@ def _read_verified_operation_receipt(
                     operation_id_sha256=operation_id_sha256,
                 )
             return None
+    if (
+        snapshot.operation_receipt_key_id is None
+        or snapshot.operation_receipt_public_key_bytes is None
+    ):
+        raise TrustProviderUnavailable(
+            "provider operation-receipt verification key is not provisioned",
+            operation_id_sha256=operation_id_sha256,
+        )
+    if raw_operation_receipt_bytes is None:
         try:
             raw = reader(
                 policy_domain=CLASSIC_POLICY_DOMAIN,
