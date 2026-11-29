@@ -1181,14 +1181,25 @@ def _read_verified_operation_receipt(
             raise ValueError(
                 "original signed policy does not cover the complete operation receipt time window"
             )
+        # A durable receipt records the limits used at commit, but replay must
+        # never let those historical values widen today's provider trust boundary.
+        # Keep the stricter of the signed historical limits and current provisioning.
+        effective_maximum_clock_uncertainty_ms = min(
+            document["maximum_clock_uncertainty_ms"],
+            snapshot.maximum_clock_uncertainty_ms,
+        )
+        effective_maximum_clock_sample_age_ms = min(
+            document["maximum_clock_sample_age_ms"],
+            snapshot.maximum_clock_sample_age_ms,
+        )
         _verify_operation_receipt_clock_sample_binding(
             document,
             verified_policy=original_policy,
             snapshot=snapshot,
             original_window_start=original_window_start,
             original_window_end=original_window_end,
-            maximum_clock_uncertainty_ms=document["maximum_clock_uncertainty_ms"],
-            maximum_clock_sample_age_ms=document["maximum_clock_sample_age_ms"],
+            maximum_clock_uncertainty_ms=effective_maximum_clock_uncertainty_ms,
+            maximum_clock_sample_age_ms=effective_maximum_clock_sample_age_ms,
         )
         provider_key_id = document["provider_key_id"]
         if provider_key_id == snapshot.operation_receipt_key_id:

@@ -2531,6 +2531,79 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, commits_before_replay)
 
 
+    def test_replay_rejects_historical_clock_limits_weaker_than_current_snapshot(self):
+        first = self.inspect()
+        operation_id = first.operation_id_sha256
+        original_raw = self.provider.operation_receipt_records[operation_id]
+        current = self.provider.snapshot
+        stamp = lambda value: value.isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+        scenarios = (
+            (
+                "uncertainty",
+                current.maximum_clock_uncertainty_ms + 1,
+                current.maximum_clock_sample_age_ms,
+                "historical clock sample uncertainty exceeds its signed provisioning limit",
+            ),
+            (
+                "lease",
+                current.maximum_clock_uncertainty_ms,
+                current.maximum_clock_sample_age_ms + 1,
+                "historical clock sample lease exceeds its signed provisioning limit",
+            ),
+        )
+        for label, uncertainty_ms, sample_age_ms, expected_cause in scenarios:
+            with self.subTest(limit=label):
+                document = json.loads(original_raw.decode("ascii"))
+                historical_time = current.trusted_time_utc - timedelta(seconds=10)
+                valid_until = historical_time + timedelta(milliseconds=sample_age_ms)
+                historical = self.with_signed_sample(
+                    current,
+                    clock_sample_id=f"synthetic-clock-sample-weaker-current-{label}",
+                    trusted_time_utc=historical_time,
+                    clock_uncertainty_ms=uncertainty_ms,
+                    clock_sample_valid_until_utc=valid_until,
+                )
+                earliest, latest = _time_window(historical)
+                document["clock_sample_envelope_b64"] = base64.b64encode(
+                    historical.clock_sample_envelope_bytes
+                ).decode("ascii")
+                document["clock_sample_sha256"] = hashlib.sha256(
+                    historical.clock_sample_envelope_bytes
+                ).hexdigest()
+                document["maximum_clock_uncertainty_ms"] = uncertainty_ms
+                document["maximum_clock_sample_age_ms"] = sample_age_ms
+                document["clock_sample_valid_until_utc"] = stamp(valid_until)
+                document["time_window_start_utc"] = stamp(earliest)
+                document["time_window_end_utc"] = stamp(latest)
+                document["trusted_time_latest_utc"] = stamp(latest)
+
+                unsigned = dict(document)
+                unsigned.pop("signature_b64")
+                message = (
+                    b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\x00"
+                    + _canonical(unsigned)
+                )
+                document["signature_b64"] = base64.b64encode(
+                    self.provider.operation_receipt_private_key.sign(message)
+                ).decode("ascii")
+                self.provider.operation_receipt_records[operation_id] = _canonical(document)
+
+                with self.assertRaisesRegex(
+                    TrustProviderUnavailable,
+                    "invalid or nonmatching signed operation receipt",
+                ) as caught:
+                    _read_verified_operation_receipt(
+                        self.provider,
+                        self.provider.snapshot,
+                        operation_id_sha256=operation_id,
+                        raw_policy_envelope_bytes=self.policy_bytes,
+                        raw_receipt_bytes=self.receipt_bytes,
+                    )
+                self.assertIsInstance(caught.exception.__cause__, ValueError)
+                self.assertIn(expected_cause, str(caught.exception.__cause__))
+
+
 
 if __name__ == "__main__":
     unittest.main()
