@@ -1,0 +1,97 @@
+{
+  "schema": "origen.chispazo.official-status-only.v1",
+  "observed_at_local": "2026-11-28T23:52:04-06:00",
+  "timezone": "America/Mexico_City",
+  "sources": {
+    "official_chispazo_results": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+    "official_commercializer_results": "https://comercializadores.loterianacional.gob.mx/Chispazo/Resultados",
+    "official_home_index": "https://www.loterianacional.gob.mx/home/index",
+    "official_chispazo_product_schedule": "https://www.loterianacional.gob.mx/Chispazo/Chispazo",
+    "official_mask_pdf": "https://www.loterianacional.gob.mx/Documentos/juegos/Concursosysorteos/Mascarillas/resultados%202026-11-28.pdf?v=28112026221439",
+    "official_mask_index": "https://www.loterianacional.gob.mx/Mascarillas/Mascarillas"
+  },
+  "draw_2026_11_28_15_00": {
+    "contest_id": 12401,
+    "date": "2026-11-28",
+    "scheduled_time_local": "15:00",
+    "modality": "DE_LAS_TRES",
+    "winning_combination": [
+      "07",
+      "09",
+      "11",
+      "15",
+      "25"
+    ],
+    "result_page_directly_confirmed": true,
+    "result_page_modality_explicit": false,
+    "official_mask_pdf_visually_confirms_modality": true,
+    "modality_classification": "OFFICIAL_MASK_VISUALLY_CONFIRMED",
+    "basis": "The official results page publishes contest 12401 and the official 28-Nov mask visually labels the entry Chispazo De las Tres, Sorteo No. 12401. The product schedule independently maps 15:00 to De las Tres."
+  },
+  "draw_2026_11_28_21_00": {
+    "contest_id": 12402,
+    "date": "2026-11-28",
+    "scheduled_time_local": "21:00",
+    "modality": "CLASSIC",
+    "winning_combination": [
+      "03",
+      "07",
+      "09",
+      "10",
+      "21"
+    ],
+    "result_page_directly_confirmed": true,
+    "result_page_modality_explicit": false,
+    "official_home_index_schedule_confirmed": true,
+    "official_mask_pdf_visually_confirms_modality": true,
+    "modality_classification": "OFFICIAL_MASK_VISUALLY_CONFIRMED",
+    "basis": "The official results page publishes contest 12402 and the official 28-Nov mask visually labels the entry Chispazo Clásico, Sorteo No. 12402. The official home index lists contest 12402 at 21:00 and the product schedule maps 21:00 to Clásico."
+  },
+  "official_mask": {
+    "date": "2026-11-28",
+    "pdf_page_count": 1,
+    "visually_inspected": true,
+    "chispazo_de_las_tres_contest_id": 12401,
+    "chispazo_classic_contest_id": 12402,
+    "classic_combination": [
+      "03",
+      "07",
+      "09",
+      "10",
+      "21"
+    ],
+    "modality_visual_confirmation": "The PDF page labels the 12401 entry Chispazo De las Tres and the 12402 entry Chispazo Clásico.",
+    "source_original_pdf_bytes_captured": false,
+    "source_byte_sha256": "NOT_CAPTURED"
+  },
+  "schedule": {
+    "official_home_index_lists_classic_12402_at": "21:00",
+    "official_product_schedule": {
+      "de_las_tres": "15:00",
+      "classic": "21:00"
+    }
+  },
+  "physical_evidence_boundary": {
+    "signed_acta_acquired": false,
+    "cs11_acquired": false,
+    "weighing_strip_acquired": false,
+    "cs02_acquired": false,
+    "calibration_certificate_acquired": false,
+    "signed_participation_or_cancellation_file_acquired": false,
+    "original_video_acquired": false,
+    "rfc3161_token_acquired": false,
+    "external_ledger_proof_acquired": false,
+    "independent_custody_record_acquired": false,
+    "two_preclose_output_seals_acquired": false,
+    "note": "The public result page and visual mask confirm the published result/modality, but do not substitute for the signed primary draw records or independently verifiable custody."
+  },
+  "canonical_history_append": false,
+  "v294_changed": false,
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE",
+  "source_caveats": {
+    "result_page": "The dedicated results page prints contest/date/combination but not modality; modality is confirmed visually by the official daily mask and cross-checked against the official schedule.",
+    "commercializer": "The official commercializer result page is corroborating publication, not a substitute for the dedicated official result page or physical records.",
+    "source_bytes": "The official mask PDF was visually inspected through the official URL, but original binary bytes were not captured locally; no source-byte SHA-256 is claimed.",
+    "physical_provenance": "No signed Acta, physical measurement package, original recording, RFC 3161 token, external ledger proof, independent custody, or pre-close output seals were acquired."
+  }
+}
