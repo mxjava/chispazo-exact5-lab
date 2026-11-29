@@ -690,12 +690,16 @@ def verify_rfc3161_timestamp_token(
     # The signer subject survives ordinary key rollover; a present TSTInfo tsa
     # GeneralName additionally binds the exact advertised TSA name.
     tsa_identity_digests = {
-        hashlib.sha256(signer_cert.subject.public_bytes()).hexdigest()
+        signer_cert.fingerprint(hashes.SHA256()).hex()
     }
     tsa_name = tst_info["tsa"]
     if tsa_name.native is not None:
         tsa_identity_digests.add(
             hashlib.sha256(tsa_name.dump(force=True)).hexdigest()
+        )
+    else:
+        tsa_identity_digests.add(
+            hashlib.sha256(signer_cert.subject.public_bytes()).hexdigest()
         )
 
     return RFC3161Inspection(
