@@ -1060,6 +1060,64 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             provider.consumed_timestamp_nonce_values,
         )
 
+    def test_full_evidence_replay_reconciles_when_nonce_challenge_is_bound_to_winner_generation(self):
+        data, ledger, batches, _ = _build_case()
+        provider = _provider_for(data, ledger)
+
+        original_receipt_reader = provider.read_operation_receipt
+        winner_started = False
+        winner_results = []
+
+        def delayed_linearizable_receipt_read(**kwargs):
+            nonlocal winner_started
+            if not winner_started:
+                # The first lookup linearizes before the winner commits. Its
+                # delayed None reaches this caller only after the winner's CAS.
+                winner_started = True
+                winner_results.append(_inspect(data, ledger, batches, provider))
+                return None
+            return original_receipt_reader(**kwargs)
+
+        provider.read_operation_receipt = delayed_linearizable_receipt_read
+
+        original_challenge_reader = provider.read_timestamp_nonce_challenge
+        challenge_reads = 0
+
+        def issue_challenge_for_current_generation(**kwargs):
+            nonlocal challenge_reads
+            challenge_reads += 1
+            if challenge_reads == 1:
+                # The concurrent winner receives and consumes the original
+                # challenge before committing the operation.
+                return original_challenge_reader(**kwargs)
+            # The retry's provider read returns a fresh challenge bound to the
+            # now-current generation, not the caller's stale snapshot.
+            provider.timestamp_nonce_challenge_read_count += 1
+            return replace(
+                provider.nonce_challenge,
+                challenge_id="synthetic-timestamp-challenge-winner-generation",
+                policy_timestamp_nonce=0x3333333333333333,
+                custody_timestamp_nonce=0x4444444444444444,
+                state_generation=provider.snapshot.state_generation,
+            )
+
+        provider.read_timestamp_nonce_challenge = issue_challenge_for_current_generation
+
+        result = _inspect(data, ledger, batches, provider)
+
+        self.assertEqual(len(winner_results), 1)
+        self.assertFalse(winner_results[0].deployment_trust.operation_replayed)
+        self.assertTrue(result.deployment_trust.operation_replayed)
+        self.assertTrue(result.evidence_replayed_from_operation_receipt)
+        self.assertIsNone(result.evidence)
+        self.assertIn("FULL_EVIDENCE_NOT_REEXECUTED_ON_DURABLE_REPLAY", result.remaining_blockers)
+        self.assertEqual(provider.commit_count, 1)
+        self.assertEqual(challenge_reads, 2)
+        self.assertEqual(provider.timestamp_nonce_challenge_read_count, 2)
+        self.assertEqual(len(provider.consumed_timestamp_nonce_values), 2)
+        self.assertEqual(len(provider.consumed_timestamp_nonce_challenge_ids), 1)
+
+
     def test_replayed_full_evidence_rejects_changed_witness_batch_checkpoint_bytes(self):
         data, ledger, batches, _ = _build_case()
         provider = _provider_for(data, ledger)

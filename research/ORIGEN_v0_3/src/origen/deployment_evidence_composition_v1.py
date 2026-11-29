@@ -246,13 +246,44 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
     raw_receipt_bytes: bytes,
     expected_physical_trust_context_sha256: str,
     expected_physical_trust_context_generation: int,
+    expected_state_generation: int | None = None,
 ) -> DeploymentEvidenceInspectionV1 | None:
     """Recover a winner that committed after the pre-nonce receipt lookup.
 
-    The caller invokes this only after a nonce/challenge failure. The fresh
-    snapshot and signed durable receipt must reconcile exactly; otherwise the
-    original failure remains fail-closed.
+    The caller invokes this only after a nonce/challenge failure. A present
+    durable receipt is read once, then verified against the refreshed provider
+    snapshot; absent receipts do not trigger an unnecessary snapshot read.
     """
+    receipt_reader = getattr(provider, "read_operation_receipt", None)
+    if not callable(receipt_reader):
+        if original_snapshot.operation_receipt_key_id is not None:
+            raise TrustProviderUnavailable(
+                "provider snapshot advertises an operation-receipt key but the read API is missing",
+                operation_id_sha256=operation_id_sha256,
+            )
+        return None
+    if (
+        original_snapshot.operation_receipt_key_id is None
+        or original_snapshot.operation_receipt_public_key_bytes is None
+    ):
+        raise TrustProviderUnavailable(
+            "provider operation-receipt verification key is not provisioned",
+            operation_id_sha256=operation_id_sha256,
+        )
+    try:
+        raw_operation_receipt_bytes = receipt_reader(
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            expected_state_backend_id=original_snapshot.state_backend_id,
+            operation_id_sha256=operation_id_sha256,
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "provider operation-receipt query failed during full-evidence nonce reconciliation",
+            operation_id_sha256=operation_id_sha256,
+        ) from exc
+    if raw_operation_receipt_bytes is None:
+        return None
+
     read_snapshot = getattr(provider, "read_snapshot", None)
     if not callable(read_snapshot):
         raise TrustProviderUnavailable(
@@ -276,6 +307,14 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
     ):
         raise TrustProviderUnavailable(
             "provider trust identity changed during a full-evidence nonce race",
+            operation_id_sha256=operation_id_sha256,
+        )
+    if (
+        expected_state_generation is not None
+        and current_snapshot.state_generation != expected_state_generation
+    ):
+        raise TrustProviderUnavailable(
+            "provider state generation does not match the returned nonce challenge",
             operation_id_sha256=operation_id_sha256,
         )
 
@@ -304,14 +343,13 @@ def _reconcile_full_evidence_replay_after_concurrent_advance(
         operation_id_sha256=operation_id_sha256,
         raw_policy_envelope_bytes=raw_policy_envelope_bytes,
         raw_receipt_bytes=raw_receipt_bytes,
+        raw_operation_receipt_bytes=raw_operation_receipt_bytes,
     )
     if replay is None:
-        if current_snapshot.state_generation != original_snapshot.state_generation:
-            raise TrustProviderUnavailable(
-                "provider state advanced during a full-evidence request without a matching durable operation receipt",
-                operation_id_sha256=operation_id_sha256,
-            )
-        return None
+        raise TrustProviderUnavailable(
+            "durable operation receipt disappeared during full-evidence nonce reconciliation",
+            operation_id_sha256=operation_id_sha256,
+        )
 
     current_watermark_sha256 = _accepted_external_evidence_watermark_sha256(
         current_snapshot.accepted_external_evidence_watermark
@@ -616,6 +654,31 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
         or nonce_challenge.physical_trust_context_generation != physical_context.context_generation
         or nonce_challenge.physical_trust_context_sha256 != physical_context_digest
     ):
+        # A provider may return a fresh challenge for the winner's newer state
+        # generation after this caller's pre-nonce receipt lookup linearized
+        # before the winner committed. Reconcile only that narrowly identified
+        # race; all other challenge identity mismatches remain fail-closed.
+        if (
+            replay_operation_id is not None
+            and nonce_challenge.policy_domain == CLASSIC_POLICY_DOMAIN
+            and nonce_challenge.state_backend_id == snapshot.state_backend_id
+            and nonce_challenge.state_generation > snapshot.state_generation
+            and nonce_challenge.root_generation == snapshot.root_generation
+            and nonce_challenge.physical_trust_context_generation == physical_context.context_generation
+            and nonce_challenge.physical_trust_context_sha256 == physical_context_digest
+        ):
+            replay_result = _reconcile_full_evidence_replay_after_concurrent_advance(
+                provider,
+                snapshot,
+                operation_id_sha256=replay_operation_id,
+                raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+                raw_receipt_bytes=original_receipt_bytes,
+                expected_physical_trust_context_sha256=physical_context_digest,
+                expected_physical_trust_context_generation=physical_context.context_generation,
+                expected_state_generation=nonce_challenge.state_generation,
+            )
+            if replay_result is not None:
+                return replay_result
         raise TrustStateRejected("timestamp nonce challenge is not bound to the exact provider snapshot and physical trust context")
     if (
         nonce_challenge.issued_at_utc > earliest

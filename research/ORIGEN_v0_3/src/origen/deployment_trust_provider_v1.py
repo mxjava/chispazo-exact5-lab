@@ -1175,15 +1175,18 @@ def _read_verified_operation_receipt(
     operation_id_sha256: str,
     raw_policy_envelope_bytes: bytes,
     raw_receipt_bytes: bytes,
+    raw_operation_receipt_bytes: bytes | None = None,
 ) -> DeploymentTrustInspection | None:
-    reader = getattr(provider, "read_operation_receipt", None)
-    if not callable(reader):
-        if snapshot.operation_receipt_key_id is not None:
-            raise TrustProviderUnavailable(
-                "provider snapshot advertises an operation-receipt key but the read API is missing",
-                operation_id_sha256=operation_id_sha256,
-            )
-        return None
+    reader = None
+    if raw_operation_receipt_bytes is None:
+        reader = getattr(provider, "read_operation_receipt", None)
+        if not callable(reader):
+            if snapshot.operation_receipt_key_id is not None:
+                raise TrustProviderUnavailable(
+                    "provider snapshot advertises an operation-receipt key but the read API is missing",
+                    operation_id_sha256=operation_id_sha256,
+                )
+            return None
     if (
         snapshot.operation_receipt_key_id is None
         or snapshot.operation_receipt_public_key_bytes is None
@@ -1192,19 +1195,22 @@ def _read_verified_operation_receipt(
             "provider operation-receipt verification key is not provisioned",
             operation_id_sha256=operation_id_sha256,
         )
-    try:
-        raw = reader(
-            policy_domain=CLASSIC_POLICY_DOMAIN,
-            expected_state_backend_id=snapshot.state_backend_id,
-            operation_id_sha256=operation_id_sha256,
-        )
-    except Exception as exc:
-        raise TrustProviderUnavailable(
-            "provider operation-receipt query failed; durable outcome remains unknown",
-            operation_id_sha256=operation_id_sha256,
-        ) from exc
-    if raw is None:
-        return None
+    if raw_operation_receipt_bytes is None:
+        try:
+            raw = reader(
+                policy_domain=CLASSIC_POLICY_DOMAIN,
+                expected_state_backend_id=snapshot.state_backend_id,
+                operation_id_sha256=operation_id_sha256,
+            )
+        except Exception as exc:
+            raise TrustProviderUnavailable(
+                "provider operation-receipt query failed; durable outcome remains unknown",
+                operation_id_sha256=operation_id_sha256,
+            ) from exc
+        if raw is None:
+            return None
+    else:
+        raw = raw_operation_receipt_bytes
     try:
         document = _verify_deployment_trust_operation_receipt(
             raw,
