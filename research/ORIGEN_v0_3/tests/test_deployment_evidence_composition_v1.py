@@ -1001,6 +1001,13 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         replay = _inspect(data, ledger, batches, provider)
 
         self.assertTrue(replay.deployment_trust.operation_replayed)
+        self.assertTrue(replay.evidence_replayed_from_operation_receipt)
+        self.assertIsNone(replay.evidence)
+        self.assertIn(
+            "FULL_EVIDENCE_NOT_REEXECUTED_ON_DURABLE_REPLAY",
+            replay.remaining_blockers,
+        )
+        self.assertEqual(provider.timestamp_nonce_challenge_read_count, 1)
         self.assertEqual(replay.deployment_trust.operation_id_sha256, operation_id)
         self.assertIs(replay.deployment_trust.state_outcome, TrustStateOutcome.ADVANCED)
         self.assertIsNone(replay.timestamp_nonce_challenge_id)
