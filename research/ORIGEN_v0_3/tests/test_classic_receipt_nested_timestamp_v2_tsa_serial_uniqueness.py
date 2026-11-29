@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from asn1crypto import cms, tsp, x509 as asn1_x509
 from cryptography import x509
@@ -19,11 +19,15 @@ from origen.classic_receipt_nested_timestamp_v2 import (
 from origen.nested_signature_bundle_timestamp_v1 import (
     canonical_nested_signature_bundle_timestamp_payload_v1,
 )
+from origen.physical_evidence_verifier_v3 import (
+    canonical_physical_manifest_signature_payload_v2,
+)
 from origen.rfc3161_tsa_verifier_v1 import verify_rfc3161_timestamp_token
 from test_classic_receipt_nested_timestamp_v2_real_signatures import (
     VERIFICATION_TIME,
     real_signed_case,
 )
+from test_physical_evidence_manifest_v1 import encode
 from test_receipt_policy_integration_v3 import (
     POLICY_SEQUENCE,
     ROOT_KEY_ID,
@@ -37,6 +41,26 @@ RECEIPT_NONCE = 71002
 DUPLICATE_TSA_SERIAL = 777
 NESTED_GEN_TIME = datetime(2026, 11, 23, 2, 55, tzinfo=timezone.utc)
 RECEIPT_GEN_TIME = datetime(2026, 11, 23, 2, 56, tzinfo=timezone.utc)
+
+
+def _resign_physical_manifest_v3(physical):
+    """Re-sign the synthetic physical claims with the production V3 payload."""
+    payload = canonical_physical_manifest_signature_payload_v2(
+        physical["raw_manifest_bytes"]
+    )
+    signatures = {}
+    for claim in physical["document"]["signatures"]:
+        identity = (claim["subject_id"], claim["key_id"])
+        signature = physical["private_by_identity"][identity].sign(payload)
+        digest = hashlib.sha256(signature).hexdigest()
+        claim["signature_sha256"] = digest
+        signatures[digest] = signature
+    physical["raw_manifest_bytes"] = encode(physical["document"])
+    physical["signature_bytes_by_sha256"] = signatures
+    if canonical_physical_manifest_signature_payload_v2(
+        physical["raw_manifest_bytes"]
+    ) != payload:
+        raise AssertionError("V3 physical signature payload changed after digest installation")
 
 
 def _policy_with_receipt_and_physical_signers(physical, receipt_public_key_bytes):
@@ -166,6 +190,7 @@ def _signed_token_with_shared_tsa(
 class ClassicReceiptNestedTimestampV2SerialUniquenessTests(unittest.TestCase):
     def test_two_real_tokens_from_same_tsa_must_not_reuse_serial_number(self):
         physical, raw_receipt, receipt_public_key_bytes = real_signed_case()
+        _resign_physical_manifest_v3(physical)
         policy_bytes, root_public_key_bytes = (
             _policy_with_receipt_and_physical_signers(
                 physical,
