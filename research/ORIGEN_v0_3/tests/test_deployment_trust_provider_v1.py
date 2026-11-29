@@ -778,6 +778,10 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             raw_consistency_proof_bytes=b"consistency-proof",
             raw_registry_bytes=raw_registry,
             raw_witness_statement_bytes=(b"witness-statement-1", b"witness-statement-2"),
+            raw_witness_observation_batch_bytes=(
+                (raw_registry, b"batch-old-1", b"batch-new-1", b"batch-consistency-1", (b"witness-statement-1",)),
+                (raw_registry, b"batch-old-2", b"batch-new-2", b"batch-consistency-2", (b"witness-statement-2",)),
+            ),
             receipt_sha256=hashlib.sha256(raw_receipt).hexdigest(),
             policy_envelope_sha256=hashlib.sha256(raw_policy).hexdigest(),
             raw_receipt_bytes=raw_receipt,
@@ -1730,6 +1734,10 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             "raw_consistency_proof_bytes": b"consistency",
             "raw_registry_bytes": b"registry",
             "raw_witness_statement_bytes": (b"witness-1", b"witness-2"),
+            "raw_witness_observation_batch_bytes": (
+                (b"registry", b"batch-old-1", b"batch-new-1", b"batch-consistency-1", (b"witness-1",)),
+                (b"registry", b"batch-old-2", b"batch-new-2", b"batch-consistency-2", (b"witness-2",)),
+            ),
             "receipt_sha256": hashlib.sha256(raw_receipt).hexdigest(),
             "policy_envelope_sha256": hashlib.sha256(raw_policy).hexdigest(),
             "raw_receipt_bytes": raw_receipt,

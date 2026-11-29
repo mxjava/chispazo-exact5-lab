@@ -782,3 +782,12 @@ The full-evidence facade performs a read-only durable operation-receipt lookup b
 A verified replay returns a diagnostic with `operation_replayed=true`, `evidence_replayed_from_operation_receipt=true`, and `evidence=None`. The absence of a new evidence object is intentional: the retry relies on the provider-signed durable record of the original full verification and does not claim to re-run the nested RFC 3161/ledger/witness checks. It does not request or consume a new nonce challenge, advance CAS, or release `BLOCKED_PROVENANCE`. If no durable record exists, the ordinary full-evidence verification proceeds with a fresh provider-issued challenge. An invalid receipt or mismatch with current provider state fails closed; it is never treated as a cache miss.
 
 The provider's operation-receipt lookup must be linearizable with its durable operation ledger: after a committed operation it must not return a stale false `None`. All tests use synthetic providers and keys. This interface does not prove institutional provisioning, durable storage, linearizability, independent custody or predictive edge. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+
+## Exact full-evidence replay identity — witness observation batches
+
+A full-evidence operation ID must bind the complete ordered `WitnessObservationBatch` sequence, not only the primary ledger checkpoint/proof and a flattened list of witness statements. Each batch contributes its exact registry bytes, old checkpoint bytes, new checkpoint bytes, consistency-proof bytes, and ordered witness-statement bytes. Batch boundaries and order are significant inputs to the V2 operation identity.
+
+`ExternalEvidenceAdvanceV1` carries this same exact batch-byte tuple across the provider CAS boundary. The application rejects a mismatch between the per-batch registry bytes and the committed registry projection, and rejects a mismatch between the ordered flattened batch statements and `raw_witness_statement_bytes`. The provider must independently re-verify every exact batch inside its linearizable transaction. The pre-nonce replay lookup computes the same identity from the request before consulting the durable operation receipt, so a changed batch cannot be mistaken for an exact replay.
+
+All tests remain synthetic. This interface change does not authenticate provider provisioning, CAS linearizability, witness collector identity, independent custody, or predictive edge. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.

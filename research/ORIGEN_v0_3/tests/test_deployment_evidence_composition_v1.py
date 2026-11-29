@@ -298,6 +298,36 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         self.assertEqual(advance.raw_timestamp_token_der, data["timestamp_token_der"])
         self.assertEqual(advance.raw_policy_timestamp_token_der, data["policy_timestamp_token_der"])
         self.assertEqual(advance.raw_manifest_bytes, ledger["manifest_bytes"])
+        self.assertEqual(
+            advance.raw_witness_observation_batch_bytes,
+            tuple(
+                (
+                    batch.raw_registry_bytes,
+                    batch.raw_old_checkpoint_bytes,
+                    batch.raw_new_checkpoint_bytes,
+                    batch.raw_consistency_proof_bytes,
+                    batch.raw_witness_statement_bytes,
+                )
+                for batch in batches
+            ),
+        )
+        tampered_batch_projection = (
+            (
+                advance.raw_witness_observation_batch_bytes[0][0],
+                advance.raw_witness_observation_batch_bytes[0][1],
+                advance.raw_witness_observation_batch_bytes[0][2],
+                advance.raw_witness_observation_batch_bytes[0][3],
+                (b"not-the-flattened-witness-statement",),
+            ),
+            *advance.raw_witness_observation_batch_bytes[1:],
+        )
+        with self.assertRaisesRegex(ValueError, "do not match the flattened"):
+            _external_evidence_advance_copy(
+                replace(
+                    advance,
+                    raw_witness_observation_batch_bytes=tampered_batch_projection,
+                )
+            )
         self.assertEqual(dict(advance.raw_artifact_bytes_by_sha256), data["artifact_bytes_by_sha256"])
         self.assertEqual(dict(advance.raw_signature_bytes_by_sha256), data["signature_bytes_by_sha256"])
         with self.assertRaisesRegex(ValueError, "receipt_sha256 does not bind the exact external evidence bytes"):
@@ -1035,6 +1065,20 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         provider = _provider_for(data, ledger)
         first = _inspect(data, ledger, batches, provider)
         self.assertFalse(first.deployment_trust.operation_replayed)
+        provider.nonce_challenge = TimestampNonceChallengeV1(
+            challenge_id="synthetic-timestamp-challenge-0002",
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            state_backend_id=provider.snapshot.state_backend_id,
+            policy_timestamp_nonce=data["policy_timestamp_expected_nonce"],
+            custody_timestamp_nonce=data["expected_nonce"],
+            state_generation=provider.snapshot.state_generation,
+            root_generation=provider.snapshot.root_generation,
+            physical_trust_context_generation=provider.snapshot.physical_trust_context_generation,
+            physical_trust_context_sha256=provider.snapshot.physical_trust_context_sha256,
+            issued_at_utc=NOW - timedelta(seconds=1),
+            expires_at_utc=NOW + timedelta(seconds=30),
+        )
+        provider.pending_timestamp_nonce_challenge = provider.nonce_challenge
 
         # The batch's checkpoint bytes are part of the exact evidence request,
         # even though the primary ledger checkpoint bytes are supplied separately.
@@ -1047,7 +1091,8 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _inspect(data, ledger, altered_batches, provider)
 
-        # A changed evidence request must not be accepted as the prior replay.
+        # A changed evidence request must be re-verified and rejected before CAS.
+        self.assertEqual(provider.timestamp_nonce_challenge_read_count, 2)
         self.assertEqual(provider.commit_count, 1)
 
     def test_replayed_full_evidence_without_durable_operation_record_is_rejected_by_provider(self):

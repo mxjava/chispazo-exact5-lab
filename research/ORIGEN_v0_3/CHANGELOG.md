@@ -1,3 +1,10 @@
+## 2026-11-29 — bind durable replay identity to every witness observation batch (PR #179)
+
+- Reproduced an exact-replay identity omission: the pre-nonce lookup hashed the primary ledger checkpoint/proof and flattened witness statements but omitted each observation batch's own old/new checkpoint and consistency-proof bytes. A retry that changed a batch checkpoint was returned as the previous durable replay without re-verifying the changed batch.
+- The full-evidence operation ID now includes each ordered batch's exact registry, old/new checkpoint, consistency-proof and ordered statement bytes, including batch boundaries.
+- `ExternalEvidenceAdvanceV1` carries the same exact batch bytes to the provider CAS boundary; validation binds batch registry bytes and flattened statements to their projections and includes the batch bytes in the aggregate limit.
+- Synthetic regression covers a changed batch checkpoint and requires re-verification/rejection before CAS. Production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
 ## 2026-11-29 — full-evidence replay before fresh nonce issuance (PR #178)
 
 - Reproduced a composition-order defect: the full-evidence facade requested a new one-use timestamp nonce challenge and re-verified the original RFC 3161 tokens against it before consulting the durable operation receipt. A conforming provider cannot reissue the already-consumed nonce values, so an exact retry failed with `RFC3161 nonce does not match request nonce`.
