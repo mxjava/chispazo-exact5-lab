@@ -442,6 +442,10 @@ def verify_ledger_inclusion_with_checkpoint_continuity(
     one checkpoint with a consistency result for a different checkpoint.
     The result remains diagnostic and BLOCKED_PROVENANCE.
     """
+    # Sample a caller-supplied timezone exactly once for the whole composition.
+    # Each child verifier also normalizes its input, but receives this immutable
+    # UTC datetime rather than re-reading a potentially stateful caller tzinfo.
+    verified_at = _utc_instant(verification_time, "verification_time")
     inclusion = verify_transparency_ledger_inclusion(
         raw_manifest_bytes,
         raw_ledger_entry_bytes,
@@ -451,7 +455,7 @@ def verify_ledger_inclusion_with_checkpoint_continuity(
         expected_log_id=expected_log_id,
         expected_key_id=expected_key_id,
         minimum_tree_size=minimum_new_tree_size,
-        verification_time=verification_time,
+        verification_time=verified_at,
     )
     continuity = verify_checkpoint_consistency(
         raw_old_checkpoint_bytes,
@@ -461,7 +465,7 @@ def verify_ledger_inclusion_with_checkpoint_continuity(
         expected_log_id=expected_log_id,
         expected_key_id=expected_key_id,
         minimum_new_tree_size=minimum_new_tree_size,
-        verification_time=verification_time,
+        verification_time=verified_at,
     )
     if inclusion.checkpoint_sha256 != continuity.new_checkpoint_sha256:
         raise RuntimeError("inclusion and consistency verifiers disagree on exact new checkpoint")
