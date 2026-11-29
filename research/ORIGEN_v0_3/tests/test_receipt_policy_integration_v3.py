@@ -160,6 +160,24 @@ class TestReceiptPolicyIntegrationV3(unittest.TestCase):
                 verification_time=NOW + timedelta(hours=1),
             )
 
+    def test_receipt_signature_cannot_precede_policy_issuance_even_when_not_before_is_backdated(self):
+        # A root-signed policy issued after the receipt signature cannot
+        # retroactively authorize that earlier signature merely by backdating
+        # not_before_utc.
+        policy_bytes, root_public = signed_v3_policy(
+            self.receipt_public_key,
+            issued_at_utc="2026-11-23T03:06:00Z",
+            not_before_utc="2026-11-23T03:00:00Z",
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "receipt root attestation signing time precedes policy issued_at_utc",
+        ):
+            self.inspect(
+                signed_policy_envelope_bytes=policy_bytes,
+                pinned_root_public_key_bytes=root_public,
+            )
+
     def test_delegated_key_id_cannot_alias_pinned_policy_root_key_id(self):
         policy_bytes, root_public = signed_v3_policy(
             self.receipt_public_key, issuer_key_id=ROOT_KEY_ID
