@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import unittest
 from datetime import datetime, timezone
 
 from asn1crypto import cms, tsp, x509 as asn1_x509
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.asymmetric import padding, ed25519
 
 from origen.classic_receipt_nested_timestamp_v2 import (
     canonical_classic_receipt_nested_timestamp_payload_v2,
@@ -34,6 +35,7 @@ from test_receipt_policy_integration_v3 import (
     signed_v3_policy,
 )
 from test_rfc3161_tsa_verifier_v1 import _certs
+from test_trust_verifier_v1 import sign_document
 
 TSA_POLICY_OID = "1.2.3.4.5"
 NESTED_NONCE = 71001
@@ -61,6 +63,22 @@ def _resign_physical_manifest_v3(physical):
         physical["raw_manifest_bytes"]
     ) != payload:
         raise AssertionError("V3 physical signature payload changed after digest installation")
+
+
+def _receipt_for_updated_manifest(raw_receipt, raw_manifest):
+    document = json.loads(raw_receipt.decode("utf-8"))
+    manifest_claim = next(
+        item for item in document["artifacts"]
+        if item["artifact_type"] == "PHYSICAL-EVIDENCE-MANIFEST"
+    )
+    manifest_claim["sha256"] = hashlib.sha256(raw_manifest).hexdigest()
+    manifest_claim["byte_length"] = len(raw_manifest)
+    private_key = ed25519.Ed25519PrivateKey.generate()
+    public_key_bytes = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    return sign_document(document, private_key), public_key_bytes
 
 
 def _policy_with_receipt_and_physical_signers(physical, receipt_public_key_bytes):
@@ -189,8 +207,12 @@ def _signed_token_with_shared_tsa(
 
 class ClassicReceiptNestedTimestampV2SerialUniquenessTests(unittest.TestCase):
     def test_two_real_tokens_from_same_tsa_must_not_reuse_serial_number(self):
-        physical, raw_receipt, receipt_public_key_bytes = real_signed_case()
+        physical, raw_receipt, _ = real_signed_case()
         _resign_physical_manifest_v3(physical)
+        raw_receipt, receipt_public_key_bytes = _receipt_for_updated_manifest(
+            raw_receipt,
+            physical["raw_manifest_bytes"],
+        )
         policy_bytes, root_public_key_bytes = (
             _policy_with_receipt_and_physical_signers(
                 physical,
