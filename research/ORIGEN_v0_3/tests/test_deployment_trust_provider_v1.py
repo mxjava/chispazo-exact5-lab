@@ -31,6 +31,7 @@ from origen.deployment_trust_provider_v1 import (
     _validated_external_evidence_watermark,
     _verify_clock_sample_attestation,
     _verify_deployment_trust_operation_receipt,
+    _read_verified_operation_receipt,
     _require_policy_and_receipt_inside_time_window,
     _time_window,
     inspect_receipt_with_deployment_trust_provider,
@@ -1901,7 +1902,13 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             TrustProviderUnavailable,
             "invalid or nonmatching signed operation receipt",
         ):
-            self.inspect()
+            _read_verified_operation_receipt(
+                self.provider,
+                self.provider.snapshot,
+                operation_id_sha256=operation_id,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
+            )
         self.assertEqual(self.provider.commit_count, 1)
 
 
