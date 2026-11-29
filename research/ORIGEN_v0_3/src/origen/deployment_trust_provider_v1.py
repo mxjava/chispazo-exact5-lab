@@ -48,8 +48,8 @@ CLOCK_SAMPLE_SCHEMA = "origen.clock-sample-attestation.v1"
 MAX_CLOCK_SAMPLE_BYTES = 4096
 MAX_OPERATION_RECEIPT_BYTES = 8192
 MAX_OPERATION_RECEIPT_RETIRED_KEYS = 16
-OPERATION_RECEIPT_SCHEMA = "origen.deployment-trust-operation-receipt.v2"
-OPERATION_RECEIPT_DOMAIN = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V2\x00"
+OPERATION_RECEIPT_SCHEMA = "origen.deployment-trust-operation-receipt.v3"
+OPERATION_RECEIPT_DOMAIN = b"ORIGEN_DEPLOYMENT_TRUST_OPERATION_RECEIPT_V3\x00"
 OPERATION_RECEIPT_SIGNER_ROLE = "DEPLOYMENT_STATE_PROVIDER"
 OPERATION_RECEIPT_ARTIFACT_TYPE = "OPERATION_RECEIPT"
 _CLOCK_SAMPLE_UTC = re.compile(
@@ -848,7 +848,8 @@ def _verify_deployment_trust_operation_receipt(
         "accepted_external_evidence_watermark_sha256", "trusted_time_latest_utc",
         "root_key_id", "root_generation", "provisioning_record_sha256",
         "trust_configuration_sha256", "clock_source_id", "clock_sample_sha256",
-        "clock_sample_envelope_b64", "clock_sample_valid_until_utc",
+        "clock_sample_envelope_b64", "maximum_clock_uncertainty_ms",
+        "maximum_clock_sample_age_ms", "clock_sample_valid_until_utc",
         "time_window_start_utc",
         "time_window_end_utc", "provider_key_id", "signature_b64",
     }
@@ -897,6 +898,12 @@ def _verify_deployment_trust_operation_receipt(
         or base64.b64encode(raw_clock_sample).decode("ascii") != encoded_clock_sample
     ):
         raise ValueError("operation receipt clock sample envelope must be bounded canonical base64")
+    maximum_clock_uncertainty_ms = document["maximum_clock_uncertainty_ms"]
+    if type(maximum_clock_uncertainty_ms) is not int or not 0 <= maximum_clock_uncertainty_ms <= 2**31 - 1:
+        raise ValueError("operation receipt maximum_clock_uncertainty_ms is invalid")
+    maximum_clock_sample_age_ms = document["maximum_clock_sample_age_ms"]
+    if type(maximum_clock_sample_age_ms) is not int or not 1 <= maximum_clock_sample_age_ms <= 2**31 - 1:
+        raise ValueError("operation receipt maximum_clock_sample_age_ms is invalid")
     _require_identifier(document["root_key_id"], "operation receipt root_key_id")
     _require_identifier(document["clock_source_id"], "operation receipt clock_source_id")
     provider_key_id = _require_identifier(
@@ -994,8 +1001,10 @@ def _verify_operation_receipt_clock_sample_binding(
     snapshot: DeploymentTrustSnapshot,
     original_window_start: datetime,
     original_window_end: datetime,
+    maximum_clock_uncertainty_ms: int,
+    maximum_clock_sample_age_ms: int,
 ) -> None:
-    """Re-verify the exact historical clock sample carried by an operation receipt."""
+    """Re-verify the exact historical clock sample and its signed policy limits."""
     encoded = document["clock_sample_envelope_b64"]
     if type(encoded) is not str or not encoded:
         raise ValueError("operation receipt omits the exact signed clock-sample envelope")
@@ -1040,6 +1049,17 @@ def _verify_operation_receipt_clock_sample_binding(
     uncertainty = sample_document.get("uncertainty_ms")
     if type(uncertainty) is not int or not 0 <= uncertainty <= 2**31 - 1:
         raise ValueError("historical clock sample uncertainty_ms is invalid")
+    if type(maximum_clock_uncertainty_ms) is not int or not 0 <= maximum_clock_uncertainty_ms <= 2**31 - 1:
+        raise ValueError("operation receipt maximum clock uncertainty is invalid")
+    if uncertainty > maximum_clock_uncertainty_ms:
+        raise ValueError("historical clock sample uncertainty exceeds its signed provisioning limit")
+    if type(maximum_clock_sample_age_ms) is not int or not 1 <= maximum_clock_sample_age_ms <= 2**31 - 1:
+        raise ValueError("operation receipt maximum clock sample age is invalid")
+    sample_lifetime = valid_until - sampled_at
+    if sample_lifetime <= timedelta(0):
+        raise ValueError("historical clock sample lease is not positive")
+    if sample_lifetime > timedelta(milliseconds=maximum_clock_sample_age_ms):
+        raise ValueError("historical clock sample lease exceeds its signed provisioning limit")
 
     clock_keys = [
         key for key in verified_policy.policy.issuer_keys
@@ -1167,6 +1187,8 @@ def _read_verified_operation_receipt(
             snapshot=snapshot,
             original_window_start=original_window_start,
             original_window_end=original_window_end,
+            maximum_clock_uncertainty_ms=document["maximum_clock_uncertainty_ms"],
+            maximum_clock_sample_age_ms=document["maximum_clock_sample_age_ms"],
         )
         provider_key_id = document["provider_key_id"]
         if provider_key_id == snapshot.operation_receipt_key_id:
@@ -1340,6 +1362,8 @@ def _verify_committed_operation_receipt(
             "trust_configuration_sha256": trust_configuration_digest,
             "clock_source_id": snapshot.clock_source_id,
             "clock_sample_sha256": clock_sample_digest,
+            "maximum_clock_uncertainty_ms": snapshot.maximum_clock_uncertainty_ms,
+            "maximum_clock_sample_age_ms": snapshot.maximum_clock_sample_age_ms,
             "clock_sample_valid_until_utc": stamp(snapshot.clock_sample_valid_until_utc),
             "time_window_start_utc": stamp(earliest),
             "time_window_end_utc": stamp(latest),
@@ -1371,6 +1395,8 @@ def _verify_committed_operation_receipt(
             snapshot=snapshot,
             original_window_start=earliest,
             original_window_end=latest,
+            maximum_clock_uncertainty_ms=snapshot.maximum_clock_uncertainty_ms,
+            maximum_clock_sample_age_ms=snapshot.maximum_clock_sample_age_ms,
         )
     except (TypeError, ValueError) as exc:
         raise TrustProviderUnavailable(
