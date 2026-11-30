@@ -21,9 +21,9 @@ def _name(common_name):
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
 
 
-def _private_key(kind, size):
+def _private_key(kind, size, *, public_exponent=65537):
     if kind == "rsa":
-        return rsa.generate_private_key(public_exponent=65537, key_size=size)
+        return rsa.generate_private_key(public_exponent=public_exponent, key_size=size)
     if kind == "ec":
         curves = {
             192: ec.SECP192R1,
@@ -57,12 +57,18 @@ def _certs(
     intermediate_not_valid_after=None,
     root_key_kind="rsa",
     root_key_size=2048,
+    root_rsa_public_exponent=65537,
     intermediate_key_kind="rsa",
     intermediate_key_size=2048,
+    intermediate_rsa_public_exponent=65537,
     tsa_key_kind="rsa",
     tsa_key_size=2048,
+    tsa_rsa_public_exponent=65537,
 ):
-    root_key = _private_key(root_key_kind, root_key_size)
+    root_key = _private_key(
+        root_key_kind, root_key_size,
+        public_exponent=root_rsa_public_exponent,
+    )
     root_name = root_subject_name or _name("Synthetic TSA Root")
     root_builder = (
         x509.CertificateBuilder()
@@ -108,7 +114,10 @@ def _certs(
     tsa_issuer_key = root_key
     tsa_issuer_name = root.subject
     if include_intermediate:
-        intermediate_key = _private_key(intermediate_key_kind, intermediate_key_size)
+        intermediate_key = _private_key(
+            intermediate_key_kind, intermediate_key_size,
+            public_exponent=intermediate_rsa_public_exponent,
+        )
         intermediate = (
             x509.CertificateBuilder()
             .subject_name(_name("Synthetic TSA Intermediate"))
@@ -138,7 +147,10 @@ def _certs(
         tsa_issuer_key = intermediate_key
         tsa_issuer_name = intermediate.subject
 
-    tsa_key = _private_key(tsa_key_kind, tsa_key_size)
+    tsa_key = _private_key(
+        tsa_key_kind, tsa_key_size,
+        public_exponent=tsa_rsa_public_exponent,
+    )
     tsa_builder = (
         x509.CertificateBuilder()
         .subject_name(_name("Synthetic TSA"))
@@ -214,10 +226,13 @@ def _token(
     intermediate_not_valid_after=None,
     root_key_kind="rsa",
     root_key_size=2048,
+    root_rsa_public_exponent=65537,
     intermediate_key_kind="rsa",
     intermediate_key_size=2048,
+    intermediate_rsa_public_exponent=65537,
     tsa_key_kind="rsa",
     tsa_key_size=2048,
+    tsa_rsa_public_exponent=65537,
 ):
     cert_values = _certs(
         critical_eku=critical_eku,
@@ -237,10 +252,13 @@ def _token(
         intermediate_not_valid_after=intermediate_not_valid_after,
         root_key_kind=root_key_kind,
         root_key_size=root_key_size,
+        root_rsa_public_exponent=root_rsa_public_exponent,
         intermediate_key_kind=intermediate_key_kind,
         intermediate_key_size=intermediate_key_size,
+        intermediate_rsa_public_exponent=intermediate_rsa_public_exponent,
         tsa_key_kind=tsa_key_kind,
         tsa_key_size=tsa_key_size,
+        tsa_rsa_public_exponent=tsa_rsa_public_exponent,
     )
     if include_intermediate:
         root, tsa, tsa_key, intermediate = cert_values
@@ -480,6 +498,24 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
     def test_rsa_pinned_root_below_2048_bits_is_rejected(self):
         token, root_der = _token(root_key_size=1024)
         with self.assertRaisesRegex(ValueError, "RSA public key must be at least 2048 bits"):
+            _verify(token, root_der)
+
+    def test_rsa_tsa_signer_exponent_below_65537_is_rejected(self):
+        token, root_der = _token(tsa_rsa_public_exponent=3)
+        with self.assertRaisesRegex(ValueError, "RSA public exponent must be at least 65537"):
+            _verify(token, root_der)
+
+    def test_rsa_tsa_intermediate_exponent_below_65537_is_rejected(self):
+        token, root_der = _token(
+            include_intermediate=True,
+            intermediate_rsa_public_exponent=3,
+        )
+        with self.assertRaisesRegex(ValueError, "RSA public exponent must be at least 65537"):
+            _verify(token, root_der)
+
+    def test_rsa_pinned_root_exponent_below_65537_is_rejected(self):
+        token, root_der = _token(root_rsa_public_exponent=3)
+        with self.assertRaisesRegex(ValueError, "RSA public exponent must be at least 65537"):
             _verify(token, root_der)
 
     def test_ec_tsa_signer_below_256_bits_is_rejected(self):
