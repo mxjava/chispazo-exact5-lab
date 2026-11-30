@@ -190,6 +190,7 @@ def _token(
     name_constraints_on=None,
     certificate_policies_on=None,
     gen_time=GEN_TIME,
+    gen_time_der=None,
     include_signing_certificate=True,
     signing_certificate_version="v2",
     signing_certificate_hash=None,
@@ -254,7 +255,7 @@ def _token(
             "hashed_message": hashlib.sha256(data).digest(),
         },
         "serial_number": 777,
-        "gen_time": gen_time,
+        "gen_time": gen_time if gen_time_der is None else gen_time_der,
         "nonce": nonce,
         "accuracy": accuracy,
     }
@@ -696,6 +697,22 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
         token, root_der = _token()
         with self.assertRaises(ValueError):
             _verify(token + b"\x00", root_der)
+
+    def test_submicrosecond_gen_time_cannot_round_inside_signer_certificate_validity(self):
+        # GeneralizedTime permits precision finer than datetime's microseconds.
+        # asn1crypto rounds .0000004 seconds down to the exact certificate
+        # notAfter second; a zero-accuracy token must not thereby pass.
+        token, root_der = _token(
+            gen_time=GEN_TIME,
+            gen_time_der="20261125055500.0000004Z",
+            accuracy={"seconds": 0},
+            tsa_not_valid_after=GEN_TIME,
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "TSA signer certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
 
     def test_accuracy_interval_must_fit_tsa_signer_not_before(self):
         token, root_der = _token(
