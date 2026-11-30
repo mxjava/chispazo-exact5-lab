@@ -262,6 +262,11 @@ class DeploymentTrustProvider(Protocol):
         challenges. The exact policy domain and state_backend_id are part of the
         challenge digest and must match the authoritative provider instance.
         This prevents accidental cross-domain or cross-backend challenge reuse.
+        The read must be linearizable with compare_and_advance against the same
+        authoritative state/transaction. A concurrent generation transition or
+        challenge consumption must be ordered wholly before or after this read;
+        the provider must not return a challenge that became stale between
+        validation and return.
         Its expiry must not exceed this snapshot's clock_sample_valid_until_utc;
         enforce that bound on read and independently again inside CAS.
         The challenge is not trusted merely because this interface returns it;
