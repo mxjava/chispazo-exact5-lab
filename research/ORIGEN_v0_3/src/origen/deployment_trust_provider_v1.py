@@ -262,6 +262,8 @@ class DeploymentTrustProvider(Protocol):
         challenges. The exact policy domain and state_backend_id are part of the
         challenge digest and must match the authoritative provider instance.
         This prevents accidental cross-domain or cross-backend challenge reuse.
+        Its expiry must not exceed this snapshot's clock_sample_valid_until_utc;
+        enforce that bound on read and independently again inside CAS.
         The challenge is not trusted merely because this interface returns it;
         the deployment implementation and its state remain external.
         """
@@ -297,7 +299,9 @@ class DeploymentTrustProvider(Protocol):
         token contains that same nonce, and consume all three nonce values
         atomically. The caller-supplied integer is not proof of token contents.
         It must reject a missing/mismatched V2 challenge, cross-backend/domain
-        challenge use, and challenge or nonce reuse. It must compare
+        challenge use, and challenge or nonce reuse. The CAS must independently
+        reject a challenge whose expiry exceeds the authoritative clock-sample lease.
+        It must compare
         expected_external_evidence_watermark_sha256
         with authoritative state and, when an advance is supplied, atomically
         require the exact old checkpoint to equal the accepted checkpoint,
