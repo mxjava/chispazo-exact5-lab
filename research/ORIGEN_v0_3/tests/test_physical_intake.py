@@ -232,5 +232,20 @@ class PhysicalIntakeTests(unittest.TestCase):
             self.assertEqual(file_sha256(path), before)
 
 
+    def test_v1_template_header_matches_validator_contract(self):
+        import csv
+
+        repository_root = Path(__file__).resolve().parents[3]
+        template = (
+            repository_root
+            / "data"
+            / "physical-metadata"
+            / "PHYSICAL_EVIDENCE_LONG_FORM_TEMPLATE_V1.csv"
+        )
+        with template.open("r", encoding="utf-8", newline="") as stream:
+            header = next(csv.reader(stream), None)
+        self.assertEqual(header, list(REQUIRED_COLUMNS))
+
+
 if __name__ == "__main__":
     unittest.main()
