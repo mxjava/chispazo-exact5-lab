@@ -1,6 +1,7 @@
 """Adversarial persistence tests for the research-only SQLite nonce journal."""
 from __future__ import annotations
 
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +14,7 @@ from origen.timestamp_nonce_challenge_v1 import (
 )
 from origen.sqlite_nonce_challenge_journal_v1 import (
     NonceChallengeConflict,
+    NonceChallengeJournalError,
     NonceChallengeExpired,
     NonceChallengeNotFound,
     NonceReuseError,
@@ -264,6 +266,53 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
             self.assertEqual(_read(tx, original), original)
             with self.assertRaises(NonceChallengeNotFound):
                 _read(tx, replay)
+
+
+    def test_unowned_nonempty_sqlite_database_is_rejected_without_claiming_or_mutating_it(self):
+        foreign_path = Path(self.temp.name) / "foreign-application.sqlite3"
+        with sqlite3.connect(foreign_path) as connection:
+            connection.execute(
+                "CREATE TABLE application_records (record_id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
+            )
+            connection.execute(
+                "INSERT INTO application_records (record_id, payload) VALUES (1, 'keep-me')"
+            )
+            self.assertEqual(
+                connection.execute("PRAGMA application_id").fetchone()[0],
+                0,
+            )
+            self.assertEqual(
+                connection.execute("PRAGMA user_version").fetchone()[0],
+                0,
+            )
+            self.assertEqual(
+                connection.execute("PRAGMA journal_mode").fetchone()[0].lower(),
+                "delete",
+            )
+
+        with self.assertRaises(NonceChallengeJournalError):
+            SQLiteTimestampNonceChallengeJournalV1(foreign_path)
+
+        with sqlite3.connect(foreign_path) as connection:
+            self.assertEqual(
+                connection.execute(
+                    "SELECT payload FROM application_records WHERE record_id=1"
+                ).fetchone()[0],
+                "keep-me",
+            )
+            self.assertEqual(connection.execute("PRAGMA application_id").fetchone()[0], 0)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 0)
+            self.assertEqual(
+                connection.execute("PRAGMA journal_mode").fetchone()[0].lower(),
+                "delete",
+            )
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                )
+            }
+            self.assertEqual(tables, {"application_records"})
 
 
 if __name__ == "__main__":
