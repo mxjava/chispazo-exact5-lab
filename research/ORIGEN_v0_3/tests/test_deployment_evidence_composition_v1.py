@@ -274,6 +274,23 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
         )
         self.assertEqual(provider.commit_count, 1)
         advance = provider.last_commit_arguments["external_evidence_advance"]
+        flattened_witness_statements = tuple(
+            statement
+            for batch in batches
+            for statement in batch.raw_witness_statement_bytes
+        )
+        self.assertGreater(
+            len(flattened_witness_statements),
+            len(set(flattened_witness_statements)),
+        )
+        self.assertEqual(
+            advance.raw_witness_statement_bytes,
+            tuple(dict.fromkeys(flattened_witness_statements)),
+        )
+        self.assertEqual(
+            len(advance.raw_witness_statement_bytes),
+            len(set(advance.raw_witness_statement_bytes)),
+        )
         self.assertEqual(advance.raw_receipt_bytes, data["original_receipt_bytes"])
         self.assertEqual(advance.raw_policy_envelope_bytes, data["signed_policy_envelope_bytes"])
         self.assertEqual(advance.raw_custody_record_bytes, data["custody_record_bytes"])
