@@ -110,11 +110,41 @@ class SyntheticTrustProvider:
         # application boundary, not this test double, must reject it.
         return self.snapshot
 
+    def read_timestamp_nonce_challenge(
+        self,
+        *,
+        policy_domain,
+        expected_state_backend_id,
+        expected_state_generation,
+        expected_root_generation,
+        expected_physical_trust_context_generation,
+        expected_physical_trust_context_sha256,
+    ):
+        challenge = self.pending_timestamp_nonce_challenge
+        if challenge is None:
+            raise OSError("no provider-issued timestamp nonce challenge is pending")
+        if (
+            policy_domain != self.snapshot.policy_domain
+            or expected_state_backend_id != self.snapshot.state_backend_id
+            or expected_state_generation != self.snapshot.state_generation
+            or expected_root_generation != self.snapshot.root_generation
+            or expected_physical_trust_context_generation
+            != self.snapshot.physical_trust_context_generation
+            or expected_physical_trust_context_sha256
+            != self.snapshot.physical_trust_context_sha256
+        ):
+            raise OSError("provider timestamp nonce challenge snapshot binding changed")
+        return challenge
+
     def _consume_timestamp_nonce_challenge(self, challenge_id):
         challenge = self.pending_timestamp_nonce_challenge
         self.consumed_timestamp_nonce_challenge_ids.add(challenge_id)
         self.consumed_timestamp_nonce_values.add(challenge.policy_timestamp_nonce)
         self.consumed_timestamp_nonce_values.add(challenge.custody_timestamp_nonce)
+        if challenge.nested_signature_bundle_timestamp_nonce is not None:
+            self.consumed_timestamp_nonce_values.add(
+                challenge.nested_signature_bundle_timestamp_nonce
+            )
 
     def compare_and_advance(
         self,
@@ -211,6 +241,17 @@ class SyntheticTrustProvider:
                 policy_envelope_sha256,
                 self.snapshot.trusted_time_latest_utc,
             )
+        if (
+            type(external_evidence_advance) is ExternalEvidenceAdvanceV2
+            and timestamp_nonce_challenge_id is None
+        ):
+            return DeploymentTrustCommit(
+                TrustStateOutcome.CONFLICT,
+                self.snapshot.state_generation,
+                policy_sequence,
+                policy_envelope_sha256,
+                self.snapshot.trusted_time_latest_utc,
+            )
         if timestamp_nonce_challenge_id is not None:
             challenge = self.pending_timestamp_nonce_challenge
             if (
@@ -222,6 +263,16 @@ class SyntheticTrustProvider:
                 or challenge.challenge_id in self.consumed_timestamp_nonce_challenge_ids
                 or challenge.policy_timestamp_nonce in self.consumed_timestamp_nonce_values
                 or challenge.custody_timestamp_nonce in self.consumed_timestamp_nonce_values
+                or (
+                    type(external_evidence_advance) is ExternalEvidenceAdvanceV2
+                    and (
+                        challenge.nested_signature_bundle_timestamp_nonce is None
+                        or challenge.nested_signature_bundle_timestamp_nonce
+                        != external_evidence_advance.nested_signature_bundle_timestamp_nonce
+                        or challenge.nested_signature_bundle_timestamp_nonce
+                        in self.consumed_timestamp_nonce_values
+                    )
+                )
                 or challenge.state_generation != expected_state_generation
                 or challenge.state_generation != self.snapshot.state_generation
                 or challenge.root_generation != self.snapshot.root_generation
@@ -454,7 +505,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 return_value=None,
             ),
             self.assertRaisesRegex(
-                ValueError,
+                TrustProviderUnavailable,
                 "V2 external evidence advance requires a provider-issued timestamp nonce challenge",
             ),
         ):
@@ -467,6 +518,60 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             )
 
         self.assertEqual(commit_calls, [])
+        self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
+
+    def test_v2_application_rejects_nested_nonce_mismatch_before_cas(self):
+        self.snapshot = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+        )
+        self.provider.snapshot = self.snapshot
+        challenge = TimestampNonceChallengeV1(
+            challenge_id="synthetic-v2-nonce-challenge-app-mismatch",
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            state_backend_id=self.snapshot.state_backend_id,
+            policy_timestamp_nonce=201,
+            custody_timestamp_nonce=202,
+            nested_signature_bundle_timestamp_nonce=203,
+            state_generation=self.snapshot.state_generation,
+            root_generation=self.snapshot.root_generation,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+            issued_at_utc=NOW - timedelta(seconds=1),
+            expires_at_utc=NOW + timedelta(seconds=10),
+        )
+        self.provider.pending_timestamp_nonce_challenge = challenge
+        advance = object.__new__(ExternalEvidenceAdvanceV2)
+        object.__setattr__(advance, "raw_receipt_bytes", self.receipt_bytes)
+        object.__setattr__(advance, "raw_policy_envelope_bytes", self.policy_bytes)
+        object.__setattr__(advance, "nested_signature_bundle_timestamp_nonce", 204)
+
+        with (
+            patch(
+                "origen.deployment_trust_provider_v1._external_evidence_advance_copy",
+                return_value=advance,
+            ),
+            patch(
+                "origen.deployment_trust_provider_v1._validated_external_evidence_watermark",
+                return_value=None,
+            ),
+            self.assertRaisesRegex(
+                ValueError,
+                "V2 nested signature bundle timestamp nonce or provider challenge binding is invalid",
+            ),
+        ):
+            _inspect_receipt_with_deployment_trust_provider_snapshot(
+                self.receipt_bytes,
+                self.policy_bytes,
+                provider=self.provider,
+                provider_snapshot=self.snapshot,
+                external_evidence_advance=advance,
+            )
+
+        self.assertEqual(self.provider.commit_count, 0)
+        self.assertEqual(self.provider.snapshot.state_generation, 7)
         self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
         self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
 
