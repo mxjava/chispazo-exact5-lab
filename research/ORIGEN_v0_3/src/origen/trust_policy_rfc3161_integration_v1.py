@@ -150,6 +150,7 @@ def inspect_signed_root_attestation_chain_with_output_seal_timestamps(
 
     seen_events = set()
     seen_tokens = set()
+    seen_serials = set()
     inspections = []
     close_at = datetime.fromisoformat(
         receipt.target.draw_close_at_utc[:-1] + "+00:00"
@@ -210,6 +211,15 @@ def inspect_signed_root_attestation_chain_with_output_seal_timestamps(
             verification_time=root_chain.verification_time_utc,
             expected_nonce=evidence.expected_nonce,
         )
+        # Both receipt proofs are already constrained to this one signed TSA
+        # authority. RFC 3161 serial numbers must be unique within that TSA,
+        # even when token bytes, nonces, imprints, and genTime values differ.
+        if timestamp.serial_number in seen_serials:
+            raise ValueError(
+                "output-seal timestamp evidence contains duplicate RFC3161 serial "
+                "for the authorized TSA authority"
+            )
+        seen_serials.add(timestamp.serial_number)
         if timestamp.policy_oid not in authority.policy_oids:
             raise ValueError("RFC3161 policy OID is not authorized for this TSA authority")
         if not (
