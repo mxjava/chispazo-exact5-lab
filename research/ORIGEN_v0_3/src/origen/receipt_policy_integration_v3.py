@@ -17,6 +17,7 @@ from .physical_evidence_verifier_v2 import (
 )
 from .trust_policy_envelope_v3 import (
     VerifiedTrustPolicyV3,
+    _require_verified_trust_policy_v3,
     verify_signed_trust_policy_v3,
 )
 from .trust_verifier_v1 import (
@@ -74,8 +75,7 @@ def verify_receipt_role_authorization_v3(
     receipt-inclusive timestamp composition so the composition cannot verify
     only Ed25519 validity while silently skipping the signed role matrix.
     """
-    if type(policy) is not VerifiedTrustPolicyV3:
-        raise TypeError("policy must be an exact VerifiedTrustPolicyV3")
+    policy = _require_verified_trust_policy_v3(policy)
     if type(receipt) is not CryptographicallyVerifiedReceipt:
         raise TypeError("receipt must be an exact CryptographicallyVerifiedReceipt")
     if policy.policy_domain != CLASSIC_PHYSICAL_POLICY_DOMAIN:
