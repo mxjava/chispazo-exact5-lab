@@ -239,14 +239,13 @@ class TestDetachedReceiptAttestationTimestampEnvelopeV1(unittest.TestCase):
             receipt["receipt_attestation"]["signed_at_utc"].replace("Z", "+00:00")
         )
         fixture = _fixture(
-            accuracy={"seconds": 1},
-            detached_authority_valid_from_utc=_stamp(
-                signed_at - timedelta(milliseconds=500)
+            accuracy={"micros": 1},
+            verification_time=signed_at + timedelta(minutes=11),
+            authority_valid_from_utc=_stamp(
+                signed_at - timedelta(minutes=8)
             ),
         )
-        envelope = _make_envelope(
-            fixture, authority_id="tsa-detached", accuracy={"seconds": 1}
-        )
+        envelope = _make_envelope(fixture, accuracy={"seconds": 600})
         with self.assertRaisesRegex(
             ValueError,
             "RFC3161 accuracy interval is outside TSA authority policy validity interval",
@@ -260,14 +259,13 @@ class TestDetachedReceiptAttestationTimestampEnvelopeV1(unittest.TestCase):
             receipt["receipt_attestation"]["signed_at_utc"].replace("Z", "+00:00")
         )
         fixture = _fixture(
-            accuracy={"seconds": 1},
-            detached_authority_valid_from_utc=_stamp(
-                signed_at - timedelta(seconds=1)
+            accuracy={"micros": 1},
+            verification_time=signed_at + timedelta(minutes=11),
+            authority_valid_from_utc=_stamp(
+                signed_at - timedelta(minutes=10)
             ),
         )
-        envelope = _make_envelope(
-            fixture, authority_id="tsa-detached", accuracy={"seconds": 1}
-        )
+        envelope = _make_envelope(fixture, accuracy={"seconds": 600})
         result = _inspect(fixture, envelope)
         self.assertEqual(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
 
