@@ -93,6 +93,7 @@ class SyntheticTrustProvider:
 
     def __init__(self, snapshot):
         self.snapshot = snapshot
+        self._commit_lock = threading.Lock()
         self.read_count = 0
         self.commit_count = 0
         self.last_commit_arguments = None
@@ -148,7 +149,20 @@ class SyntheticTrustProvider:
                 challenge.nested_signature_bundle_timestamp_nonce
             )
 
-    def compare_and_advance(
+    def _before_atomic_commit(self):
+        """No-op seam for deterministic concurrency tests."""
+        return None
+
+    def compare_and_advance(self, **kwargs):
+        # This observation only synchronizes contenders; it never authorizes
+        # a commit. The authoritative generation comparison and all mutations
+        # happen together under the provider lock below.
+        if kwargs.get("expected_state_generation") == self.snapshot.state_generation:
+            self._before_atomic_commit()
+        with self._commit_lock:
+            return self._compare_and_advance_locked(**kwargs)
+
+    def _compare_and_advance_locked(
         self,
         *,
         expected_state_generation,
@@ -1196,15 +1210,12 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
     def test_concurrent_cas_calls_with_same_generation_have_one_winner(self):
         barrier = threading.Barrier(2)
-        original_verify = _verify_clock_sample_attestation
         original_compare = self.provider.compare_and_advance
         commits = []
         commits_lock = threading.Lock()
 
-        def synchronized_verify(snapshot):
-            result = original_verify(snapshot)
+        def synchronize_before_atomic_commit():
             barrier.wait(timeout=10)
-            return result
 
         def capture_compare(**kwargs):
             result = original_compare(**kwargs)
@@ -1212,19 +1223,22 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 commits.append(result)
             return result
 
+        # Both calls observe the same expected generation before either can
+        # enter the serialized compare-and-advance section.
+        self.provider._before_atomic_commit = synchronize_before_atomic_commit
         self.provider.compare_and_advance = capture_compare
-        with patch(
-            f"{__name__}._verify_clock_sample_attestation",
-            side_effect=synchronized_verify,
-        ):
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                futures = [executor.submit(self.inspect) for _ in range(2)]
-                for future in futures:
-                    try:
-                        future.result(timeout=15)
-                    except Exception:
-                        pass
+        successes = []
+        rejections = []
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(self.inspect) for _ in range(2)]
+            for future in futures:
+                try:
+                    successes.append(future.result(timeout=15))
+                except TrustStateRejected as exc:
+                    rejections.append(exc)
 
+        self.assertEqual(len(successes), 1)
+        self.assertEqual(len(rejections), 1)
         self.assertEqual(len(commits), 2)
         self.assertCountEqual(
             [commit.outcome for commit in commits],
@@ -1234,8 +1248,16 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             self.provider.snapshot.state_generation,
             self.snapshot.state_generation + 1,
         )
+        self.assertEqual(
+            self.provider.snapshot.accepted_policy_sequence,
+            POLICY_SEQUENCE,
+        )
+        self.assertEqual(
+            self.provider.snapshot.accepted_policy_envelope_sha256,
+            hashlib.sha256(self.policy_bytes).hexdigest(),
+        )
+        self.assertEqual(self.provider.snapshot.trusted_time_latest_utc, NOW)
         self.assertEqual(self.provider.commit_count, 2)
-
 
     def test_provider_read_failure_fails_closed(self):
         self.provider.fail_read = True
