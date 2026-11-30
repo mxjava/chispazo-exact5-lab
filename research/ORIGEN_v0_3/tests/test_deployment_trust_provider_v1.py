@@ -214,6 +214,22 @@ class SyntheticTrustProvider:
                 policy_envelope_sha256,
                 self.snapshot.trusted_time_latest_utc,
             )
+        # The expected digest authenticates one sample; it does not authorize
+        # independent caller substitutions for the time or uncertainty fields.
+        if (
+            type(accepted_at_utc) is not type(self.snapshot.trusted_time_utc)
+            or accepted_at_utc.tzinfo is not timezone.utc
+            or accepted_at_utc != self.snapshot.trusted_time_utc
+            or type(clock_uncertainty_ms) is not int
+            or clock_uncertainty_ms != self.snapshot.clock_uncertainty_ms
+        ):
+            return DeploymentTrustCommit(
+                TrustStateOutcome.CONFLICT,
+                self.snapshot.state_generation,
+                policy_sequence,
+                policy_envelope_sha256,
+                self.snapshot.trusted_time_latest_utc,
+            )
         if (
             self.commit_time_utc is not None
             and self.commit_time_utc > self.snapshot.clock_sample_valid_until_utc
