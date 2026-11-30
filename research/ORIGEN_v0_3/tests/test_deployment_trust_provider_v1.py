@@ -171,6 +171,7 @@ class SyntheticTrustProvider:
             )
             or challenge.issued_at_utc > earliest
             or challenge.issued_at_utc > current_time
+            or challenge.expires_at_utc > self.snapshot.clock_sample_valid_until_utc
             or latest >= challenge.expires_at_utc
             or current_time >= challenge.expires_at_utc
         ):
@@ -352,6 +353,7 @@ class SyntheticTrustProvider:
                 or challenge.physical_trust_context_sha256 != self.snapshot.physical_trust_context_sha256
                 or challenge.issued_at_utc
                 > accepted_at_utc - timedelta(milliseconds=clock_uncertainty_ms)
+                or challenge.expires_at_utc > self.snapshot.clock_sample_valid_until_utc
                 or accepted_at_utc + timedelta(milliseconds=clock_uncertainty_ms)
                 >= challenge.expires_at_utc
                 or (self.commit_time_utc or accepted_at_utc) >= challenge.expires_at_utc
