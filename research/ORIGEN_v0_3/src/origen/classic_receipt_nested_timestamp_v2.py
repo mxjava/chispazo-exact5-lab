@@ -324,6 +324,30 @@ def verify_classic_receipt_nested_timestamp_v2(
     if receipt_upper >= policy.expires_at_utc:
         raise ValueError("receipt-inclusive timestamp interval crosses signed policy expiry")
 
+    # A non-revoked receipt key may be historically expired at verification
+    # time after an authorized rollover. The current verification clock is not
+    # a substitute for the signed key interval: bind the exact receipt bytes to
+    # the independently verified RFC3161 interval and require that complete
+    # interval to fit within the historical key's signed validity window.
+    receipt_signer_keys = tuple(
+        key for key in policy.policy.issuer_keys
+        if key.issuer_id == verified_receipt.verified_issuer_id
+        and key.key_id == verified_receipt.verified_key_id
+    )
+    if len(receipt_signer_keys) != 1:
+        raise RuntimeError(
+            "verified receipt issuer/key does not resolve to exactly one signed policy key"
+        )
+    receipt_signer_key = receipt_signer_keys[0]
+    if receipt_upper > receipt_signer_key.valid_until_utc:
+        raise ValueError(
+            "receipt timestamp accuracy upper bound exceeds receipt signer key expiry"
+        )
+    if receipt_lower < receipt_signer_key.valid_from_utc:
+        raise ValueError(
+            "receipt timestamp accuracy lower bound precedes receipt signer key activation"
+        )
+
     signed_at_text = verified_receipt.receipt.attestation.signed_at_utc
     if type(signed_at_text) is not str or not signed_at_text.endswith("Z"):
         raise ValueError("receipt attestation signed_at_utc must be canonical UTC")
