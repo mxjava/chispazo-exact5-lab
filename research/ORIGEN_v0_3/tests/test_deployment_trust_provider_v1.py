@@ -1548,5 +1548,45 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             )
 
 
+    def test_provider_cas_rejects_candidate_time_not_bound_to_signed_clock_sample(self):
+        # The provider must not trust caller-supplied accepted_at/uncertainty
+        # independently of the exact signed clock sample whose digest it checks.
+        cases = (
+            ("caller_time_substitution", NOW + timedelta(seconds=1), 0),
+            ("caller_uncertainty_substitution", NOW, 1),
+        )
+        for label, accepted_at, uncertainty_ms in cases:
+            with self.subTest(case=label):
+                provider = SyntheticTrustProvider(self.snapshot)
+                commit = provider.compare_and_advance(
+                    expected_state_generation=self.snapshot.state_generation,
+                    expected_trust_configuration_sha256=_trust_configuration_sha256(self.snapshot),
+                    expected_clock_sample_sha256=_clock_sample_sha256(self.snapshot),
+                    policy_domain=self.snapshot.policy_domain,
+                    root_key_id=self.snapshot.root_key_id,
+                    root_generation=self.snapshot.root_generation,
+                    policy_sequence=POLICY_SEQUENCE,
+                    policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
+                    accepted_at_utc=accepted_at,
+                    clock_uncertainty_ms=uncertainty_ms,
+                    expected_external_evidence_watermark_sha256=(
+                        _accepted_external_evidence_watermark_sha256(None)
+                    ),
+                )
+                self.assertIs(commit.outcome, TrustStateOutcome.CONFLICT)
+                self.assertEqual(
+                    provider.snapshot.state_generation,
+                    self.snapshot.state_generation,
+                )
+                self.assertEqual(
+                    provider.snapshot.accepted_policy_sequence,
+                    self.snapshot.accepted_policy_sequence,
+                )
+                self.assertEqual(
+                    provider.snapshot.trusted_time_latest_utc,
+                    self.snapshot.trusted_time_latest_utc,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
