@@ -602,6 +602,12 @@ evidence watermark, or any consumed-nonce set. A successful V2 commit consumes
 the policy, custody, and nested-signature-bundle nonces together. V1 retains
 its two-nonce behavior and existing request envelope.
 
-This application check is not proof of provider authenticity or atomicity.
-The test provider is synthetic; a deployed provider must implement and
-independently verify these invariants in durable authoritative storage.
+The application structural preflight also parses the canonical CMS/TSTInfo
+DER and requires the nonce inside the exact nested token bytes to equal the
+V2 advance field before the CAS callback. This is only a consistency check: it
+does not authenticate the CMS signature, message imprint, TSA path, revocation,
+or institutional trust. The provider must independently re-verify the exact
+nested RFC 3161 token, its imprint and nonce from DER inside the same
+authoritative CAS transaction; equality of the V2 integer field alone is not
+proof. The test provider is synthetic, and these invariants still require
+durable authoritative storage.
