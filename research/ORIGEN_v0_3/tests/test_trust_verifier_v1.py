@@ -129,10 +129,41 @@ class TestTrustVerifierV1(unittest.TestCase):
     def test_key_outside_validity_interval_is_rejected(self):
         raw, public_bytes, _ = signed_receipt()
         too_early = datetime(2025, 12, 31, tzinfo=timezone.utc)
-        with self.assertRaisesRegex(ValueError, "outside its policy validity"):
+        with self.assertRaisesRegex(ValueError, "after verification time"):
             verify_receipt_attestation(
                 raw, policy(public_bytes), verification_time=too_early
             )
+
+    def test_historical_receipt_remains_verifiable_after_nonrevoked_key_expiry(self):
+        raw, public_bytes, _ = signed_receipt()
+        # The receipt was signed at 03:05 UTC. This key was authorized through
+        # 03:06 UTC, then rotated out; the current verification occurs days later.
+        historical_expiry = datetime(2026, 11, 23, 3, 6, tzinfo=timezone.utc)
+        historical_policy = TrustPolicy(
+            policy_version="policy-2026-11",
+            issuer_keys=(
+                TrustedIssuerKey(
+                    issuer_id="independent-verifier",
+                    key_id="verifier-key-1",
+                    public_key_bytes=public_bytes,
+                    valid_from_utc=VALID_FROM,
+                    valid_until_utc=historical_expiry,
+                    revoked=False,
+                ),
+            ),
+        )
+        later_verification = datetime(2026, 11, 28, 4, 0, tzinfo=timezone.utc)
+
+        result = verify_receipt_attestation(
+            raw,
+            historical_policy,
+            verification_time=later_verification,
+        )
+
+        self.assertEqual(result.verified_issuer_id, "independent-verifier")
+        self.assertEqual(result.verified_key_id, "verifier-key-1")
+        self.assertEqual(result.receipt.attestation.signed_at_utc, "2026-11-23T03:05:00Z")
+        self.assertEqual(result.verified_at_utc, later_verification)
 
     def test_inverted_key_validity_interval_is_rejected(self):
         raw, public_bytes, _ = signed_receipt()

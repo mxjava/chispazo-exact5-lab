@@ -19,7 +19,11 @@ from origen.receipt_policy_integration_v3 import (
     RECEIPT_ATTESTER_ROLE,
 )
 from origen.trust_policy_envelope_v3 import VerifiedTrustPolicyV3
-from origen.trust_verifier_v1 import TrustPolicy, _build_verified_receipt
+from origen.trust_verifier_v1 import (
+    TrustPolicy,
+    TrustedIssuerKey,
+    _build_verified_receipt,
+)
 from origen.rfc3161_tsa_verifier_v1 import RFC3161Inspection
 
 
@@ -110,7 +114,19 @@ def make_case():
         attestation=SimpleNamespace(signed_at_utc="2026-11-28T20:55:00Z"),
     )
     policy = VerifiedTrustPolicyV3(
-        policy=TrustPolicy(policy_version="v1", issuer_keys=()),
+        policy=TrustPolicy(
+            policy_version="v1",
+            issuer_keys=(
+                TrustedIssuerKey(
+                    issuer_id="synthetic-receipt-issuer",
+                    key_id="synthetic-receipt-key",
+                    public_key_bytes=b"i" * 32,
+                    valid_from_utc=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    valid_until_utc=datetime(2027, 1, 1, tzinfo=timezone.utc),
+                    revoked=False,
+                ),
+            ),
+        ),
         policy_domain=CLASSIC_PHYSICAL_POLICY_DOMAIN,
         policy_sequence=7,
         root_key_id="synthetic-root",

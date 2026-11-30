@@ -200,8 +200,12 @@ def verify_receipt_attestation(
     issuer_id, key_id, public_key_bytes, valid_from, valid_until, revoked = matches[0]
     if revoked:
         raise ValueError("receipt issuer key is revoked")
-    if not (valid_from <= verified_at <= valid_until):
-        raise ValueError("receipt issuer key is outside its policy validity interval")
+    # Delegated-key validity is evaluated at the receipt's signed_at claim,
+    # not at the later verification time. This preserves non-revoked historical
+    # keys after legitimate rotation/expiry. signed_at is only a signed claim:
+    # any composition that relies on historical validity must independently
+    # timestamp the exact receipt bytes and bound that timestamp's accuracy
+    # upper endpoint by valid_until before treating the time as established.
     signed_at = datetime.fromisoformat(
         receipt.attestation.signed_at_utc.replace("Z", "+00:00")
     ).astimezone(timezone.utc)
