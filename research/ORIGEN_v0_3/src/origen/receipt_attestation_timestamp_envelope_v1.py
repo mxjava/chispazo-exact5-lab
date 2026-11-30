@@ -273,9 +273,16 @@ def inspect_signed_root_attestation_chain_with_detached_receipt_timestamp(
     if timestamp.accuracy_microseconds is None:
         raise ValueError("detached receipt RFC 3161 accuracy is absent")
     close_at = datetime.fromisoformat(receipt.target.draw_close_at_utc[:-1] + "+00:00")
-    upper_time_bound = timestamp.gen_time_utc + timedelta(
-        microseconds=timestamp.accuracy_microseconds
-    )
+    accuracy_delta = timedelta(microseconds=timestamp.accuracy_microseconds)
+    lower_time_bound = timestamp.gen_time_utc - accuracy_delta
+    upper_time_bound = timestamp.gen_time_utc + accuracy_delta
+    if (
+        lower_time_bound < authority.valid_from_utc
+        or upper_time_bound > authority.valid_until_utc
+    ):
+        raise ValueError(
+            "RFC3161 accuracy interval is outside TSA authority policy validity interval"
+        )
     if upper_time_bound >= close_at:
         raise ValueError("detached receipt RFC 3161 genTime plus accuracy is not strictly before Classic close")
 
