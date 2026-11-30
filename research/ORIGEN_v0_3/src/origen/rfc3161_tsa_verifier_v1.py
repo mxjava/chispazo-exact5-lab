@@ -245,6 +245,48 @@ def _validate_canonical_tst_info_and_rounding_slack(
     return 1 if len(fraction) > 6 else 0
 
 
+
+def extract_rfc3161_nonce_from_token_der(token_der: bytes) -> int:
+    """Extract the nonce from canonical RFC 3161 DER without authenticating it.
+
+    This structural helper is suitable only for rejecting mismatched request
+    fields before a provider CAS. It does not verify the CMS signature, message
+    imprint, TSA path, revocation, or trust anchor; the provider must do all of
+    those checks independently inside its authoritative transaction.
+    """
+    if type(token_der) is not bytes or not 1 <= len(token_der) <= MAX_TOKEN_BYTES:
+        raise ValueError("timestamp token must be exact DER bytes within size limit")
+    try:
+        content_info = cms.ContentInfo.load(token_der, strict=True)
+        if content_info["content_type"].native != "signed_data":
+            raise ValueError("timestamp token CMS content type must be signed_data")
+        signed_data = content_info["content"]
+        if len(signed_data["signer_infos"]) != 1:
+            raise ValueError("timestamp token must contain exactly one CMS signer")
+        encap = signed_data["encap_content_info"]
+        if encap["content_type"].native != "tst_info":
+            raise ValueError("timestamp token encapsulated content must be TSTInfo")
+        content = encap["content"]
+        if content.native is None:
+            raise ValueError("timestamp token must contain encapsulated TSTInfo bytes")
+        tst_bytes = bytes(content)
+        # Preserve exact GeneralizedTime DER; asn1crypto's datetime conversion
+        # can round sub-microsecond fractions when the outer CMS is re-encoded.
+        content._parsed = None
+        if content_info.dump(force=True) != token_der:
+            raise ValueError("timestamp token must use canonical DER encoding")
+        tst_info = tsp.TSTInfo.load(tst_bytes, strict=True)
+        _validate_canonical_tst_info_and_rounding_slack(tst_info, tst_bytes)
+        nonce = tst_info["nonce"].native
+    except (ValueError, TypeError, KeyError) as exc:
+        if isinstance(exc, ValueError) and str(exc).startswith("timestamp token"):
+            raise
+        raise ValueError("timestamp token does not contain canonical TSTInfo DER") from exc
+    if type(nonce) is not int or not 1 <= nonce <= (1 << 63) - 1:
+        raise ValueError("RFC3161 TSTInfo nonce must be an exact positive signed-64-bit integer")
+    return nonce
+
+
 def _reject_unsupported_path_extensions(
     cert: x509.Certificate, label: str
 ) -> None:
