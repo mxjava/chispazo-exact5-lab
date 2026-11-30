@@ -897,18 +897,6 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             {401, 402},
         )
 
-        replay = commit_challenge()
-        self.assertIs(replay.outcome, TrustStateOutcome.CONFLICT)
-        self.assertEqual(replay.state_generation, self.snapshot.state_generation)
-        self.assertEqual(self.provider.snapshot.state_generation, self.snapshot.state_generation)
-        self.assertEqual(
-            self.provider.consumed_timestamp_nonce_challenge_ids,
-            {challenge.challenge_id},
-        )
-        self.assertEqual(
-            self.provider.consumed_timestamp_nonce_values,
-            {401, 402},
-        )
         with self.assertRaisesRegex(
             OSError, "stale, expired, or already-consumed"
         ):
@@ -923,6 +911,19 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, 1)
         self.assertEqual(
             self.provider.consumed_timestamp_nonce_values, {401, 402}
+        )
+
+        replay = commit_challenge()
+        self.assertIs(replay.outcome, TrustStateOutcome.CONFLICT)
+        self.assertEqual(replay.state_generation, self.snapshot.state_generation)
+        self.assertEqual(self.provider.snapshot.state_generation, self.snapshot.state_generation)
+        self.assertEqual(
+            self.provider.consumed_timestamp_nonce_challenge_ids,
+            {challenge.challenge_id},
+        )
+        self.assertEqual(
+            self.provider.consumed_timestamp_nonce_values,
+            {401, 402},
         )
 
     def test_read_timestamp_nonce_challenge_rejects_expired_pending_challenge(self):
@@ -981,7 +982,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             expires_at_utc=NOW + timedelta(seconds=10),
         )
         with self.assertRaisesRegex(
-            OSError, "stale, expired, or already-consumed"
+            OSError, "snapshot binding changed"
         ):
             self.provider.read_timestamp_nonce_challenge(
                 policy_domain=CLASSIC_POLICY_DOMAIN,
