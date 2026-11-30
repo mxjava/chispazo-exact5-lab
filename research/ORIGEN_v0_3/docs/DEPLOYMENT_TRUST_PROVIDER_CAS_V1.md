@@ -503,6 +503,12 @@ advance candidate. All witness batches must expose one exact registry sequence
 and one exact registry-byte digest. The candidate binds the old and new checkpoint
 sizes, roots and byte digests plus the registry identity/version/digest.
 
+The application-side advance copier also rejects duplicate exact witness-statement
+byte strings before the provider boundary. This prevents one byte-identical
+statement from occupying multiple quorum slots; it does not establish distinct
+registered witness identities. The provider must still authenticate every
+statement and enforce quorum over distinct, authorized witness identities.
+
 The linearizable provider CAS must, in the same transaction as policy sequence,
 trusted-time watermark and nonce consumption:
 
