@@ -267,6 +267,21 @@ def inspect_signed_root_attestation_chain_with_detached_receipt_timestamp(
     ):
         raise ValueError("detached receipt RFC 3161 genTime is outside the TSA authority policy validity interval")
 
+    same_tsa = (
+        envelope.authority_id == combined.timestamp_authority_id
+        or any(
+            item.tsa_certificate_sha256 == timestamp.tsa_certificate_sha256
+            for item in combined.output_seal_timestamps
+        )
+    )
+    if same_tsa and any(
+        item.serial_number == timestamp.serial_number
+        for item in combined.output_seal_timestamps
+    ):
+        raise ValueError(
+            "detached receipt RFC3161 timestamp reuses a serial number within the same TSA"
+        )
+
     signed_at = datetime.fromisoformat(receipt.attestation.signed_at_utc[:-1] + "+00:00")
     if timestamp.gen_time_utc != signed_at:
         raise ValueError("detached receipt RFC 3161 genTime does not match signed_at_utc")
