@@ -923,6 +923,38 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 expected_physical_trust_context_sha256="c" * 64,
             )
 
+    def test_read_timestamp_nonce_challenge_rejects_stale_snapshot_binding(self):
+        self.snapshot = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+        )
+        self.provider.snapshot = self.snapshot
+        self.provider.pending_timestamp_nonce_challenge = TimestampNonceChallengeV1(
+            challenge_id="synthetic-stale-snapshot-read-challenge",
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            state_backend_id=self.snapshot.state_backend_id,
+            policy_timestamp_nonce=601,
+            custody_timestamp_nonce=602,
+            state_generation=self.snapshot.state_generation - 1,
+            root_generation=self.snapshot.root_generation,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+            issued_at_utc=NOW - timedelta(seconds=1),
+            expires_at_utc=NOW + timedelta(seconds=10),
+        )
+        with self.assertRaisesRegex(
+            OSError, "stale, expired, or already-consumed"
+        ):
+            self.provider.read_timestamp_nonce_challenge(
+                policy_domain=CLASSIC_POLICY_DOMAIN,
+                expected_state_backend_id=self.snapshot.state_backend_id,
+                expected_state_generation=self.snapshot.state_generation,
+                expected_root_generation=self.snapshot.root_generation,
+                expected_physical_trust_context_generation=1,
+                expected_physical_trust_context_sha256="c" * 64,
+            )
+
     def test_persisted_watermark_backend_mismatch_is_rejected_by_watermark_validator(self):
         watermark = ExternalEvidenceWatermarkV1(
             policy_domain=CLASSIC_POLICY_DOMAIN,
