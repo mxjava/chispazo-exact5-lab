@@ -145,6 +145,103 @@ def _valid_for_accuracy_interval(
         )
 
 
+def _read_der_tlv(encoded: bytes, offset: int):
+    if type(encoded) is not bytes or offset < 0 or offset + 2 > len(encoded):
+        raise ValueError("malformed DER value")
+    tag = encoded[offset]
+    if tag & 0x1F == 0x1F:
+        raise ValueError("high-tag-number DER values are unsupported in TSTInfo")
+    first_length = encoded[offset + 1]
+    if first_length < 0x80:
+        content_length = first_length
+        content_offset = offset + 2
+    else:
+        length_octets = first_length & 0x7F
+        if (
+            length_octets == 0
+            or length_octets > 8
+            or offset + 2 + length_octets > len(encoded)
+        ):
+            raise ValueError("malformed DER length")
+        length_bytes = encoded[offset + 2:offset + 2 + length_octets]
+        if length_bytes[0] == 0:
+            raise ValueError("DER length is not minimally encoded")
+        content_length = int.from_bytes(length_bytes, "big")
+        if (
+            content_length < 0x80
+            or length_octets != (content_length.bit_length() + 7) // 8
+        ):
+            raise ValueError("DER length is not minimally encoded")
+        content_offset = offset + 2 + length_octets
+    end = content_offset + content_length
+    if end > len(encoded):
+        raise ValueError("truncated DER value")
+    return tag, content_offset, end
+
+
+def _der_tlv_content(encoded: bytes, expected_tag: int) -> bytes:
+    tag, content_offset, end = _read_der_tlv(encoded, 0)
+    if tag != expected_tag or end != len(encoded):
+        raise ValueError("DER value has an unexpected tag or trailing bytes")
+    return encoded[content_offset:end]
+
+
+def _split_der_children(contents: bytes) -> tuple[bytes, ...]:
+    children = []
+    offset = 0
+    while offset < len(contents):
+        _, _, end = _read_der_tlv(contents, offset)
+        children.append(contents[offset:end])
+        offset = end
+    return tuple(children)
+
+
+def _validate_canonical_tst_info_and_rounding_slack(
+    tst_info: tsp.TSTInfo,
+    original_tst_info_bytes: bytes,
+) -> int:
+    """Validate DER while preserving valid GeneralizedTime precision beyond 1 us.
+
+    asn1crypto converts GeneralizedTime to datetime at microsecond precision and
+    rounds longer fractions when force-encoding. Compare every other TSTInfo
+    child against that canonical encoding, but validate and preserve the exact
+    GeneralizedTime DER separately. Return a conservative 1-us rounding margin
+    when the encoded fraction contains significant digits beyond microseconds.
+    """
+    if type(original_tst_info_bytes) is not bytes or tst_info.dump() != original_tst_info_bytes:
+        raise ValueError("TSTInfo must use canonical DER encoding")
+    _, content_offset, end = _read_der_tlv(original_tst_info_bytes, 0)
+    if original_tst_info_bytes[0] != 0x30 or end != len(original_tst_info_bytes):
+        raise ValueError("TSTInfo must use canonical DER encoding")
+    original_contents = original_tst_info_bytes[content_offset:end]
+    original_children = _split_der_children(original_contents)
+    if len(original_children) < 5 or original_children[4][0] != 0x18:
+        raise ValueError("TSTInfo genTime must be GeneralizedTime")
+
+    gen_time_content = _der_tlv_content(original_children[4], 0x18)
+    match = re.fullmatch(rb"[0-9]{14}(?:\.([0-9]+))?Z", gen_time_content)
+    if match is None:
+        raise ValueError("TSTInfo genTime must use canonical DER GeneralizedTime")
+    fraction = match.group(1) or b""
+    if fraction and fraction.endswith(b"0"):
+        raise ValueError("TSTInfo genTime fractional seconds must omit trailing zeroes")
+
+    canonical_tst_info_bytes = tst_info.dump(force=True)
+    canonical_contents = _der_tlv_content(canonical_tst_info_bytes, 0x30)
+    canonical_children = _split_der_children(canonical_contents)
+    if len(original_children) != len(canonical_children):
+        raise ValueError("TSTInfo must use canonical DER encoding")
+    for index, (original_child, canonical_child) in enumerate(
+        zip(original_children, canonical_children)
+    ):
+        if index != 4 and original_child != canonical_child:
+            raise ValueError("TSTInfo must use canonical DER encoding")
+
+    # The caller receives the canonicalized datetime, so widen its effective
+    # accuracy by one microsecond whenever ASN.1 precision was rounded.
+    return 1 if len(fraction) > 6 else 0
+
+
 def _reject_unsupported_path_extensions(
     cert: x509.Certificate, label: str
 ) -> None:
@@ -516,8 +613,6 @@ def verify_rfc3161_timestamp_token(
 
     try:
         content_info = cms.ContentInfo.load(token_der, strict=True)
-        if content_info.dump(force=True) != token_der:
-            raise ValueError("timestamp token must use canonical DER encoding")
         if content_info["content_type"].native != "signed_data":
             raise ValueError("timestamp token CMS content type must be signed_data")
         signed_data = content_info["content"]
@@ -527,10 +622,17 @@ def verify_rfc3161_timestamp_token(
         content = encap["content"]
         if content.native is None:
             raise ValueError("timestamp token must contain encapsulated TSTInfo bytes")
-        tst_bytes = content.parsed.dump()
+        # Keep the encapsulated TSTInfo opaque while canonicalizing the outer
+        # CMS structure. Otherwise asn1crypto rounds sub-microsecond genTime
+        # before the exact embedded bytes can be inspected.
+        tst_bytes = bytes(content)
+        content._parsed = None
+        if content_info.dump(force=True) != token_der:
+            raise ValueError("timestamp token must use canonical DER encoding")
         tst_info = tsp.TSTInfo.load(tst_bytes, strict=True)
-        if tst_info.dump(force=True) != tst_bytes:
-            raise ValueError("TSTInfo must use canonical DER encoding")
+        gen_time_rounding_slack_microseconds = (
+            _validate_canonical_tst_info_and_rounding_slack(tst_info, tst_bytes)
+        )
         signer_infos = signed_data["signer_infos"]
         cert_choices = signed_data["certificates"]
     except (ValueError, TypeError, KeyError) as exc:
@@ -653,15 +755,22 @@ def verify_rfc3161_timestamp_token(
             raise ValueError("RFC3161 accuracy micros must be 1..999 when present")
         millis = 0 if millis_value is None else millis_value
         micros = 0 if micros_value is None else micros_value
-        accuracy_microseconds = seconds * 1_000_000 + millis * 1_000 + micros
+        declared_accuracy_microseconds = seconds * 1_000_000 + millis * 1_000 + micros
+        # Include the conservative ASN.1 GeneralizedTime conversion margin.
+        # This field is the effective radius consumed by downstream checks.
+        accuracy_microseconds = (
+            declared_accuracy_microseconds + gen_time_rounding_slack_microseconds
+        )
         # The complete uncertainty interval must not extend beyond the
         # verifier's observation time. Checking genTime alone can accept a
         # token whose claimed accuracy still permits a future timestamp.
         accuracy_delta = timedelta(microseconds=accuracy_microseconds)
     else:
-        # RFC 3161 permits omission of Accuracy; an omitted field contributes
-        # zero stated uncertainty, so the interval collapses to genTime.
-        accuracy_delta = timedelta(0)
+        # RFC 3161 permits omission of Accuracy. Preserve the unknown marker
+        # for downstream consumers, but still account for local datetime
+        # conversion precision while checking this certificate chain.
+        accuracy_microseconds = None
+        accuracy_delta = timedelta(microseconds=gen_time_rounding_slack_microseconds)
 
     try:
         accuracy_lower_bound = gen_time - accuracy_delta
