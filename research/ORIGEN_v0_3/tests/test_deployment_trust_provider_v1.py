@@ -2658,10 +2658,19 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         generation_before = self.provider.snapshot.state_generation
         commits_before = self.provider.commit_count
+        original_compare_and_advance = self.provider.compare_and_advance
+        cas_calls = 0
 
-        with self.assertRaisesRegex(ValueError, "not authorized by the signed V3 policy"):
+        def counted_compare_and_advance(**kwargs):
+            nonlocal cas_calls
+            cas_calls += 1
+            return original_compare_and_advance(**kwargs)
+
+        self.provider.compare_and_advance = counted_compare_and_advance
+        with self.assertRaisesRegex(ValueError, "role/artifact authorization"):
             self.inspect(signed_policy_envelope_bytes=unauthorized_policy_bytes)
 
+        self.assertEqual(cas_calls, 0)
         self.assertEqual(self.provider.commit_count, commits_before)
         self.assertEqual(self.provider.snapshot.state_generation, generation_before)
         self.assertEqual(self.provider.operation_commits, {})
