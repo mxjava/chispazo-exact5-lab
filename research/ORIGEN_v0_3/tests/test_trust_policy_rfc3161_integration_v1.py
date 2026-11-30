@@ -465,5 +465,16 @@ class TestSignedRootRFC3161OutputSealIntegrationV1(unittest.TestCase):
         ):
             _inspect(fixture)
 
+    def test_rfc3161_accuracy_interval_at_signed_tsa_authority_start_is_accepted(self):
+        fixture = _fixture(
+            accuracy={"seconds": 1},
+            authority_valid_from_utc=_stamp(
+                SEAL_TIMES[0] - timedelta(seconds=1)
+            ),
+        )
+        result = _inspect(fixture)
+        self.assertEqual(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+
+
 if __name__ == "__main__":
     unittest.main()
