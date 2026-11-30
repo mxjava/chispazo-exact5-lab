@@ -138,7 +138,7 @@ class TestDetachedReceiptAttestationTimestampEnvelopeV1(unittest.TestCase):
             accuracy={"seconds": 1},
             serial_number=424242,
         )
-        with self.assertRaisesRegex(ValueError, "duplicate RFC3161 serial"):
+        with self.assertRaisesRegex(ValueError, "reuses a serial number within the same TSA"):
             _inspect(fixture, envelope)
 
     def test_receipt_digest_must_bind_exact_original_bytes(self):
