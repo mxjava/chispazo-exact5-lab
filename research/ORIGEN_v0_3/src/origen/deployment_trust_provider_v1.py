@@ -274,6 +274,39 @@ class DeploymentTrustProvider(Protocol):
         """
         ...
 
+    def issue_timestamp_nonce_challenge(
+        self,
+        *,
+        expected_state_generation: int,
+        expected_trust_configuration_sha256: str,
+        expected_clock_sample_sha256: str,
+        policy_domain: str,
+        expected_state_backend_id: str,
+        expected_root_generation: int,
+        expected_physical_trust_context_generation: int,
+        expected_physical_trust_context_sha256: str,
+        earliest_trusted_time_utc: datetime,
+        latest_trusted_time_utc: datetime,
+        clock_sample_valid_until_utc: datetime,
+        include_nested_signature_bundle_timestamp_nonce: bool,
+    ) -> TimestampNonceChallengeV1:
+        """Atomically issue and persist a fresh challenge for one exact snapshot.
+
+        Recheck the generation, trust-configuration digest, signed clock-sample
+        digest/lease, policy domain, backend, root generation and physical
+        context inside the same provider transaction that creates the pending
+        challenge. Generate two independent unpredictable nonces, plus a third
+        when requested for V2, and ensure none has been issued or consumed
+        before. The issue instant must be no later than earliest trusted time;
+        expiry must be after latest trusted time and no later than the signed
+        clock-sample lease. Serialize issuance with challenge reads and CAS.
+        Do not overwrite a live pending challenge: return that exact challenge
+        idempotently only when every binding and the nonce-count request match,
+        otherwise reject. Persist before returning, but do not advance the
+        policy/time trust-state generation merely for issuing a challenge.
+        """
+        ...
+
     def compare_and_advance(
         self,
         *,
@@ -1556,6 +1589,164 @@ def _inspect_receipt_with_deployment_trust_provider_using_provider(
         timestamp_nonce_challenge_sha256=timestamp_nonce_challenge_sha256,
         external_evidence_advance=external_evidence_advance,
     )
+
+
+def issue_timestamp_nonce_challenge(
+    *,
+    include_nested_signature_bundle_timestamp_nonce: bool = False,
+) -> TimestampNonceChallengeV1:
+    """Request one persisted challenge from the deployment-owned provider.
+
+    No provider, root, clock, generation, or nonce is caller-injectable. The
+    public bootstrap remains fail-closed until an independently provisioned
+    deployment provider implements the issuance contract.
+    """
+    if type(include_nested_signature_bundle_timestamp_nonce) is not bool:
+        raise ValueError(
+            "include_nested_signature_bundle_timestamp_nonce must be an exact boolean"
+        )
+
+    from .deployment_trust_provider_bootstrap import _load_deployment_trust_provider
+
+    try:
+        provider = _load_deployment_trust_provider()
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "deployment trust provider bootstrap could not be loaded"
+        ) from exc
+    if provider is None:
+        raise TrustProviderUnavailable(
+            "deployment trust provider is not out-of-band provisioned"
+        )
+
+    issue = getattr(provider, "issue_timestamp_nonce_challenge", None)
+    read_snapshot = getattr(provider, "read_snapshot", None)
+    read_challenge = getattr(provider, "read_timestamp_nonce_challenge", None)
+    if not callable(issue):
+        raise TrustProviderUnavailable(
+            "deployment trust provider does not implement issue_timestamp_nonce_challenge"
+        )
+    if not callable(read_snapshot) or not callable(read_challenge):
+        raise TrustProviderUnavailable(
+            "deployment trust provider lacks the required snapshot/challenge read methods"
+        )
+
+    try:
+        snapshot = _snapshot_copy(
+            read_snapshot(policy_domain=CLASSIC_POLICY_DOMAIN)
+        )
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "deployment trust snapshot could not be read for nonce challenge issuance"
+        ) from exc
+
+    if (
+        snapshot.physical_trust_context_generation is None
+        or snapshot.physical_trust_context_sha256 is None
+    ):
+        raise TrustStateRejected(
+            "timestamp nonce challenge issuance requires a provider-bound physical trust context"
+        )
+
+    earliest, latest = _time_window(snapshot)
+    if (
+        latest > snapshot.clock_sample_valid_until_utc
+        or (
+            snapshot.trusted_time_latest_utc is not None
+            and earliest < snapshot.trusted_time_latest_utc
+        )
+    ):
+        raise TrustStateRejected(
+            "timestamp nonce challenge issuance clock interval is stale or exceeds its signed lease"
+        )
+
+    issue_arguments = {
+        "expected_state_generation": snapshot.state_generation,
+        "expected_trust_configuration_sha256": _trust_configuration_sha256(snapshot),
+        "expected_clock_sample_sha256": _clock_sample_sha256(snapshot),
+        "policy_domain": CLASSIC_POLICY_DOMAIN,
+        "expected_state_backend_id": snapshot.state_backend_id,
+        "expected_root_generation": snapshot.root_generation,
+        "expected_physical_trust_context_generation": (
+            snapshot.physical_trust_context_generation
+        ),
+        "expected_physical_trust_context_sha256": (
+            snapshot.physical_trust_context_sha256
+        ),
+        "earliest_trusted_time_utc": earliest,
+        "latest_trusted_time_utc": latest,
+        "clock_sample_valid_until_utc": snapshot.clock_sample_valid_until_utc,
+        "include_nested_signature_bundle_timestamp_nonce": (
+            include_nested_signature_bundle_timestamp_nonce
+        ),
+    }
+    try:
+        supplied = issue(**issue_arguments)
+    except TrustStateRejected:
+        raise
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "deployment provider could not issue a timestamp nonce challenge"
+        ) from exc
+
+    try:
+        challenge = copy_timestamp_nonce_challenge(supplied)
+    except Exception as exc:
+        raise TrustStateRejected(
+            "deployment provider returned a malformed timestamp nonce challenge"
+        ) from exc
+
+    if (
+        challenge.policy_domain != CLASSIC_POLICY_DOMAIN
+        or challenge.state_backend_id != snapshot.state_backend_id
+        or challenge.state_generation != snapshot.state_generation
+        or challenge.root_generation != snapshot.root_generation
+        or challenge.physical_trust_context_generation
+        != snapshot.physical_trust_context_generation
+        or challenge.physical_trust_context_sha256
+        != snapshot.physical_trust_context_sha256
+        or challenge.issued_at_utc > earliest
+        or latest >= challenge.expires_at_utc
+        or challenge.expires_at_utc > snapshot.clock_sample_valid_until_utc
+        or (
+            challenge.nested_signature_bundle_timestamp_nonce is not None
+        ) != include_nested_signature_bundle_timestamp_nonce
+    ):
+        raise TrustStateRejected(
+            "provider-issued timestamp nonce challenge does not bind the exact current snapshot and clock window"
+        )
+
+    try:
+        persisted = copy_timestamp_nonce_challenge(
+            read_challenge(
+                policy_domain=CLASSIC_POLICY_DOMAIN,
+                expected_state_backend_id=snapshot.state_backend_id,
+                expected_state_generation=snapshot.state_generation,
+                expected_root_generation=snapshot.root_generation,
+                expected_physical_trust_context_generation=(
+                    snapshot.physical_trust_context_generation
+                ),
+                expected_physical_trust_context_sha256=(
+                    snapshot.physical_trust_context_sha256
+                ),
+            )
+        )
+    except TrustStateRejected:
+        raise
+    except Exception as exc:
+        raise TrustProviderUnavailable(
+            "issued timestamp nonce challenge was not readable from provider state"
+        ) from exc
+
+    if persisted != challenge:
+        raise TrustStateRejected(
+            "provider did not persist the exact timestamp nonce challenge it returned"
+        )
+
+    # Compute the canonical digest here as a final schema/canonicalization check;
+    # callers can recompute the same value when submitting the later CAS.
+    timestamp_nonce_challenge_digest(challenge)
+    return challenge
 
 
 def inspect_receipt_with_deployment_trust_provider(
