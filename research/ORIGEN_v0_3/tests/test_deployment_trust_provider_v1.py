@@ -123,63 +123,64 @@ class SyntheticTrustProvider:
         expected_physical_trust_context_generation,
         expected_physical_trust_context_sha256,
     ):
-        challenge = self.pending_timestamp_nonce_challenge
-        if challenge is None:
-            raise OSError("no provider-issued timestamp nonce challenge is pending")
-        if type(challenge) is not TimestampNonceChallengeV1:
-            raise OSError("provider timestamp nonce challenge has an invalid exact type")
-        if (
-            policy_domain != self.snapshot.policy_domain
-            or expected_state_backend_id != self.snapshot.state_backend_id
-            or expected_state_generation != self.snapshot.state_generation
-            or expected_root_generation != self.snapshot.root_generation
-            or expected_physical_trust_context_generation
-            != self.snapshot.physical_trust_context_generation
-            or expected_physical_trust_context_sha256
-            != self.snapshot.physical_trust_context_sha256
-            or challenge.policy_domain != policy_domain
-            or challenge.state_backend_id != expected_state_backend_id
-            or challenge.state_generation != expected_state_generation
-            or challenge.root_generation != expected_root_generation
-            or challenge.physical_trust_context_generation
-            != expected_physical_trust_context_generation
-            or challenge.physical_trust_context_sha256
-            != expected_physical_trust_context_sha256
-        ):
-            raise OSError("provider timestamp nonce challenge snapshot binding changed")
-
-        current_time = self.commit_time_utc or self.snapshot.trusted_time_utc
-        uncertainty_ms = self.snapshot.clock_uncertainty_ms
-        if type(uncertainty_ms) is not int or uncertainty_ms < 0:
-            raise OSError("provider timestamp nonce challenge clock uncertainty is invalid")
-        try:
-            earliest = self.snapshot.trusted_time_utc - timedelta(milliseconds=uncertainty_ms)
-            latest = self.snapshot.trusted_time_utc + timedelta(milliseconds=uncertainty_ms)
-        except OverflowError as exc:
-            raise OSError("provider timestamp nonce challenge clock interval is invalid") from exc
-        challenge_nonces = (
-            challenge.policy_timestamp_nonce,
-            challenge.custody_timestamp_nonce,
-        )
-        if challenge.nested_signature_bundle_timestamp_nonce is not None:
-            challenge_nonces += (challenge.nested_signature_bundle_timestamp_nonce,)
-        if (
-            challenge.challenge_id in self.consumed_timestamp_nonce_challenge_ids
-            or any(
-                nonce in self.consumed_timestamp_nonce_values
-                for nonce in challenge_nonces
+        with self._commit_lock:
+            challenge = self.pending_timestamp_nonce_challenge
+            if challenge is None:
+                raise OSError("no provider-issued timestamp nonce challenge is pending")
+            if type(challenge) is not TimestampNonceChallengeV1:
+                raise OSError("provider timestamp nonce challenge has an invalid exact type")
+            if (
+                policy_domain != self.snapshot.policy_domain
+                or expected_state_backend_id != self.snapshot.state_backend_id
+                or expected_state_generation != self.snapshot.state_generation
+                or expected_root_generation != self.snapshot.root_generation
+                or expected_physical_trust_context_generation
+                != self.snapshot.physical_trust_context_generation
+                or expected_physical_trust_context_sha256
+                != self.snapshot.physical_trust_context_sha256
+                or challenge.policy_domain != policy_domain
+                or challenge.state_backend_id != expected_state_backend_id
+                or challenge.state_generation != expected_state_generation
+                or challenge.root_generation != expected_root_generation
+                or challenge.physical_trust_context_generation
+                != expected_physical_trust_context_generation
+                or challenge.physical_trust_context_sha256
+                != expected_physical_trust_context_sha256
+            ):
+                raise OSError("provider timestamp nonce challenge snapshot binding changed")
+    
+            current_time = self.commit_time_utc or self.snapshot.trusted_time_utc
+            uncertainty_ms = self.snapshot.clock_uncertainty_ms
+            if type(uncertainty_ms) is not int or uncertainty_ms < 0:
+                raise OSError("provider timestamp nonce challenge clock uncertainty is invalid")
+            try:
+                earliest = self.snapshot.trusted_time_utc - timedelta(milliseconds=uncertainty_ms)
+                latest = self.snapshot.trusted_time_utc + timedelta(milliseconds=uncertainty_ms)
+            except OverflowError as exc:
+                raise OSError("provider timestamp nonce challenge clock interval is invalid") from exc
+            challenge_nonces = (
+                challenge.policy_timestamp_nonce,
+                challenge.custody_timestamp_nonce,
             )
-            or challenge.issued_at_utc > earliest
-            or challenge.issued_at_utc > current_time
-            or challenge.expires_at_utc > self.snapshot.clock_sample_valid_until_utc
-            or latest >= challenge.expires_at_utc
-            or current_time >= challenge.expires_at_utc
-        ):
-            raise OSError(
-                "provider timestamp nonce challenge is stale, expired, or already-consumed"
-            )
-        return challenge
-
+            if challenge.nested_signature_bundle_timestamp_nonce is not None:
+                challenge_nonces += (challenge.nested_signature_bundle_timestamp_nonce,)
+            if (
+                challenge.challenge_id in self.consumed_timestamp_nonce_challenge_ids
+                or any(
+                    nonce in self.consumed_timestamp_nonce_values
+                    for nonce in challenge_nonces
+                )
+                or challenge.issued_at_utc > earliest
+                or challenge.issued_at_utc > current_time
+                or challenge.expires_at_utc > self.snapshot.clock_sample_valid_until_utc
+                or latest >= challenge.expires_at_utc
+                or current_time >= challenge.expires_at_utc
+            ):
+                raise OSError(
+                    "provider timestamp nonce challenge is stale, expired, or already-consumed"
+                )
+            return challenge
+    
     def _consume_timestamp_nonce_challenge(self, challenge_id, *, consume_nested=False):
         challenge = self.pending_timestamp_nonce_challenge
         self.consumed_timestamp_nonce_challenge_ids.add(challenge_id)
@@ -2080,6 +2081,114 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                     self.snapshot.trusted_time_latest_utc,
                 )
 
+
+
+    def test_read_timestamp_nonce_challenge_waits_for_concurrent_cas_and_rechecks_generation(self):
+        snapshot = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+        )
+        self.provider.snapshot = snapshot
+        challenge = TimestampNonceChallengeV1(
+            challenge_id="synthetic-read-racing-cas",
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            state_backend_id=snapshot.state_backend_id,
+            policy_timestamp_nonce=1301,
+            custody_timestamp_nonce=1302,
+            state_generation=snapshot.state_generation,
+            root_generation=snapshot.root_generation,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+            issued_at_utc=NOW - timedelta(seconds=1),
+            expires_at_utc=NOW + timedelta(seconds=10),
+        )
+        self.provider.pending_timestamp_nonce_challenge = challenge
+
+        underlying_lock = self.provider._commit_lock
+        underlying_lock.acquire()
+
+        class ObservedLock:
+            def __init__(self, lock):
+                self.lock = lock
+                self.acquire_attempted = threading.Event()
+
+            def __enter__(self):
+                self.acquire_attempted.set()
+                self.lock.acquire()
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                self.lock.release()
+
+        observed_lock = ObservedLock(underlying_lock)
+        self.provider._commit_lock = observed_lock
+        started = threading.Event()
+        finished = threading.Event()
+        result = {}
+
+        def read_challenge():
+            started.set()
+            try:
+                result["challenge"] = self.provider.read_timestamp_nonce_challenge(
+                    policy_domain=CLASSIC_POLICY_DOMAIN,
+                    expected_state_backend_id=snapshot.state_backend_id,
+                    expected_state_generation=snapshot.state_generation,
+                    expected_root_generation=snapshot.root_generation,
+                    expected_physical_trust_context_generation=1,
+                    expected_physical_trust_context_sha256="c" * 64,
+                )
+            except BaseException as exc:
+                result["error"] = exc
+            finally:
+                finished.set()
+
+        worker = threading.Thread(target=read_challenge, daemon=True)
+        worker.start()
+        commit = None
+        try:
+            self.assertTrue(started.wait(timeout=2))
+            lock_attempted = observed_lock.acquire_attempted.wait(timeout=2)
+            finished_before_cas = finished.is_set()
+            # Execute the provider's actual CAS critical-section body while
+            # holding the same lock, simulating a concurrent generation winner.
+            commit = self.provider._compare_and_advance_locked(
+                expected_state_generation=snapshot.state_generation,
+                expected_trust_configuration_sha256=_trust_configuration_sha256(snapshot),
+                expected_clock_sample_sha256=_clock_sample_sha256(snapshot),
+                policy_domain=CLASSIC_POLICY_DOMAIN,
+                root_key_id=snapshot.root_key_id,
+                root_generation=snapshot.root_generation,
+                policy_sequence=POLICY_SEQUENCE,
+                policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
+                accepted_at_utc=NOW,
+                clock_uncertainty_ms=0,
+                expected_external_evidence_watermark_sha256=(
+                    _accepted_external_evidence_watermark_sha256(None)
+                ),
+            )
+        finally:
+            underlying_lock.release()
+            worker.join(timeout=2)
+
+        self.assertTrue(
+            lock_attempted,
+            "nonce-challenge read must acquire the same lock as provider CAS",
+        )
+        self.assertFalse(
+            finished_before_cas,
+            "nonce-challenge read must not return while a CAS holds the state lock",
+        )
+        self.assertFalse(worker.is_alive(), "nonce-challenge reader did not finish")
+        self.assertIs(commit.outcome, TrustStateOutcome.ADVANCED)
+        self.assertEqual(commit.state_generation, snapshot.state_generation + 1)
+        self.assertNotIn("challenge", result)
+        self.assertIsInstance(result.get("error"), OSError)
+        self.assertRegex(str(result["error"]), "snapshot binding changed")
+        self.assertEqual(self.provider.pending_timestamp_nonce_challenge, challenge)
+        self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
+        self.assertEqual(self.provider.commit_count, 1)
 
 if __name__ == "__main__":
     unittest.main()
