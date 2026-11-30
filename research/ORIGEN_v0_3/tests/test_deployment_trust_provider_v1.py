@@ -136,12 +136,12 @@ class SyntheticTrustProvider:
             raise OSError("provider timestamp nonce challenge snapshot binding changed")
         return challenge
 
-    def _consume_timestamp_nonce_challenge(self, challenge_id):
+    def _consume_timestamp_nonce_challenge(self, challenge_id, *, consume_nested=False):
         challenge = self.pending_timestamp_nonce_challenge
         self.consumed_timestamp_nonce_challenge_ids.add(challenge_id)
         self.consumed_timestamp_nonce_values.add(challenge.policy_timestamp_nonce)
         self.consumed_timestamp_nonce_values.add(challenge.custody_timestamp_nonce)
-        if challenge.nested_signature_bundle_timestamp_nonce is not None:
+        if consume_nested and challenge.nested_signature_bundle_timestamp_nonce is not None:
             self.consumed_timestamp_nonce_values.add(
                 challenge.nested_signature_bundle_timestamp_nonce
             )
@@ -351,7 +351,10 @@ class SyntheticTrustProvider:
         evidence_advanced = next_watermark != self.snapshot.accepted_external_evidence_watermark
 
         if timestamp_nonce_challenge_id is not None:
-            self._consume_timestamp_nonce_challenge(timestamp_nonce_challenge_id)
+            self._consume_timestamp_nonce_challenge(
+                timestamp_nonce_challenge_id,
+                consume_nested=type(external_evidence_advance) is ExternalEvidenceAdvanceV2,
+            )
 
         if not (policy_advanced or time_advanced or evidence_advanced):
             return DeploymentTrustCommit(
