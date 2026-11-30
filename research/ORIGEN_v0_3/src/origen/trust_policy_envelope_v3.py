@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from cryptography.exceptions import InvalidSignature
@@ -33,9 +33,17 @@ MAX_AUTHORIZATIONS_PER_KEY = 32
 MAX_ARTIFACT_TYPES_PER_AUTHORIZATION = 32
 
 
-@dataclass(frozen=True, slots=True)
+_VERIFIED_TRUST_POLICY_V3_MARKER = object()
+
+
+@dataclass(frozen=True, slots=True, init=False)
 class VerifiedTrustPolicyV3:
-    """V3 policy authenticated relative to caller-supplied deployment pins."""
+    """V3 policy authenticated relative to caller-supplied deployment pins.
+
+    The ordinary initializer is disabled to prevent accidental fabrication of
+    a verified result. The in-process marker is an API guard, not a security
+    boundary against arbitrary Python execution or object.__setattr__.
+    """
 
     policy: TrustPolicy
     policy_domain: str
@@ -47,6 +55,46 @@ class VerifiedTrustPolicyV3:
     expires_at_utc: datetime
     # (issuer_id, key_id, role, allowed artifact types), all from signed bytes.
     key_authorizations: tuple[tuple[str, str, str, tuple[str, ...]], ...]
+    _verification_marker: object = field(repr=False, compare=False)
+
+    def __init__(self, *args, **kwargs) -> None:
+        raise TypeError(
+            "VerifiedTrustPolicyV3 values are created only by verify_signed_trust_policy_v3"
+        )
+
+
+def _build_verified_trust_policy_v3(
+    *,
+    policy: TrustPolicy,
+    policy_domain: str,
+    policy_sequence: int,
+    root_key_id: str,
+    envelope_sha256: str,
+    issued_at_utc: datetime,
+    not_before_utc: datetime,
+    expires_at_utc: datetime,
+    key_authorizations: tuple[tuple[str, str, str, tuple[str, ...]], ...],
+) -> VerifiedTrustPolicyV3:
+    result = object.__new__(VerifiedTrustPolicyV3)
+    object.__setattr__(result, "policy", policy)
+    object.__setattr__(result, "policy_domain", policy_domain)
+    object.__setattr__(result, "policy_sequence", policy_sequence)
+    object.__setattr__(result, "root_key_id", root_key_id)
+    object.__setattr__(result, "envelope_sha256", envelope_sha256)
+    object.__setattr__(result, "issued_at_utc", issued_at_utc)
+    object.__setattr__(result, "not_before_utc", not_before_utc)
+    object.__setattr__(result, "expires_at_utc", expires_at_utc)
+    object.__setattr__(result, "key_authorizations", key_authorizations)
+    object.__setattr__(result, "_verification_marker", _VERIFIED_TRUST_POLICY_V3_MARKER)
+    return result
+
+
+def _require_verified_trust_policy_v3(value: object) -> VerifiedTrustPolicyV3:
+    if type(value) is not VerifiedTrustPolicyV3:
+        raise TypeError("policy must be an exact VerifiedTrustPolicyV3")
+    if getattr(value, "_verification_marker", None) is not _VERIFIED_TRUST_POLICY_V3_MARKER:
+        raise ValueError("policy was not created by verify_signed_trust_policy_v3")
+    return value
 
 
 def verify_signed_trust_policy_v3(
@@ -247,7 +295,7 @@ def verify_signed_trust_policy_v3(
     except (InvalidSignature, ValueError) as exc:
         raise ValueError("trust-policy root signature verification failed") from exc
 
-    return VerifiedTrustPolicyV3(
+    return _build_verified_trust_policy_v3(
         policy=TrustPolicy(policy_version=policy_version, issuer_keys=tuple(trusted_keys)),
         policy_domain=actual_domain,
         policy_sequence=sequence,
