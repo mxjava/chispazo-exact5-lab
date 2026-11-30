@@ -7,6 +7,7 @@ import json
 import unittest
 from dataclasses import replace
 from unittest.mock import patch
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 
 from cryptography.hazmat.primitives import serialization
@@ -35,10 +36,7 @@ from origen.physical_trust_context_v1 import (
     PhysicalTrustContextV1,
     physical_trust_context_sha256,
 )
-from origen.trust_policy_envelope_v3 import (
-    _build_verified_trust_policy_v3,
-    verify_signed_trust_policy_v3,
-)
+from origen.trust_policy_envelope_v3 import verify_signed_trust_policy_v3
 from origen.trust_verifier_v1 import verify_receipt_attestation
 from test_custody_ledger_witness_integration_v1 import _build_case
 from test_custody_receipt_verifier_v3 import (
@@ -700,16 +698,8 @@ class DeploymentEvidenceCompositionV1Tests(unittest.TestCase):
             keys[target_index],
             valid_until_utc=NOW + timedelta(milliseconds=1),
         )
-        narrowed_policy = _build_verified_trust_policy_v3(
+        narrowed_policy = SimpleNamespace(
             policy=replace(policy.policy, issuer_keys=tuple(keys)),
-            policy_domain=policy.policy_domain,
-            policy_sequence=policy.policy_sequence,
-            root_key_id=policy.root_key_id,
-            envelope_sha256=policy.envelope_sha256,
-            issued_at_utc=policy.issued_at_utc,
-            not_before_utc=policy.not_before_utc,
-            expires_at_utc=policy.expires_at_utc,
-            key_authorizations=policy.key_authorizations,
         )
 
         with self.assertRaisesRegex(ValueError, "uncertainty interval crosses a physical or custody signer key validity boundary"):
