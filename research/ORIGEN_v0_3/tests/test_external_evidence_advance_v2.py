@@ -17,6 +17,7 @@ from origen.timestamp_nonce_challenge_v1 import (
     timestamp_nonce_challenge_sha256,
 )
 from test_transparency_ledger_bundle_verifier_v2 import build_v2_case
+from test_rfc3161_tsa_verifier_v1 import _token, _verify
 
 
 def sha(raw: bytes) -> str:
@@ -128,6 +129,37 @@ class ExternalEvidenceAdvanceV2Tests(unittest.TestCase):
 
         with self.assertRaisesRegex(
             ValueError, "does not commit to the exact RFC 3161 token"
+        ):
+            _external_evidence_advance_copy(altered)
+
+    def test_v2_advance_rejects_valid_der_token_with_nonce_different_from_declared_field(self):
+        advance = valid_advance()
+        token_nonce = advance.nested_signature_bundle_timestamp_nonce + 1
+        token_der, root_der = _token(
+            data=advance.raw_timestamp_bundle_bytes,
+            nonce=token_nonce,
+        )
+        # Prove the replacement is a valid synthetic CMS/RFC3161 token over
+        # the exact V2 bundle; its nonce alone differs from the advance field.
+        verified = _verify(
+            token_der,
+            root_der,
+            data=advance.raw_timestamp_bundle_bytes,
+            expected_nonce=token_nonce,
+        )
+        self.assertTrue(verified.nonce_verified)
+
+        ledger_entry = json.loads(advance.raw_ledger_entry_bytes.decode("utf-8"))
+        ledger_entry["timestamp_token_sha256"] = sha(token_der)
+        altered = replace(
+            advance,
+            raw_nested_signature_bundle_timestamp_token_der=token_der,
+            raw_ledger_entry_bytes=canonical(ledger_entry),
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "RFC 3161 token nonce does not match the V2 declared nonce",
         ):
             _external_evidence_advance_copy(altered)
 

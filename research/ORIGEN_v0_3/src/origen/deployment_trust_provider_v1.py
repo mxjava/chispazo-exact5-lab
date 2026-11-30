@@ -435,8 +435,9 @@ def _validate_external_evidence_advance_v2_bundle(
 ) -> None:
     """Check exact V2 sidecar/leaf byte binding before a provider CAS.
 
-    This is structural preflight only. It does not verify Ed25519 signatures,
-    the RFC 3161 token, TSA identity, checkpoint signature, Merkle inclusion,
+    This is structural preflight only. It checks the canonical DER TSTInfo nonce
+    against the declared V2 nonce, but does not authenticate the CMS signature,
+    message imprint, TSA identity, checkpoint signature, Merkle inclusion,
     consistency, revocation, or institutional trust. The provider must repeat
     all cryptographic verification with its own provisioned context.
     """
@@ -469,7 +470,6 @@ def _validate_external_evidence_advance_v2_bundle(
     token_sha256 = hashlib.sha256(
         copied.raw_nested_signature_bundle_timestamp_token_der
     ).hexdigest()
-
     entry = _load_canonical_object(
         copied.raw_ledger_entry_bytes,
         maximum=65_536,
@@ -516,6 +516,16 @@ def _validate_external_evidence_advance_v2_bundle(
         entry["timestamp_token_sha256"], "timestamp_token_sha256"
     ) != token_sha256:
         raise ValueError("V2 ledger entry does not commit to the exact RFC 3161 token")
+
+    from .rfc3161_tsa_verifier_v1 import extract_rfc3161_nonce_from_token_der
+
+    token_nonce = extract_rfc3161_nonce_from_token_der(
+        copied.raw_nested_signature_bundle_timestamp_token_der
+    )
+    if token_nonce != copied.nested_signature_bundle_timestamp_nonce:
+        raise ValueError(
+            "RFC 3161 token nonce does not match the V2 declared nonce"
+        )
     proof_sha256 = hashlib.sha256(copied.raw_inclusion_proof_bytes).hexdigest()
     if proof_sha256 != manifest.ledger_anchor.inclusion_proof_sha256:
         raise ValueError("V2 manifest does not bind the exact inclusion-proof bytes")
