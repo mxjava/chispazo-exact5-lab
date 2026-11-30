@@ -65,6 +65,8 @@ def _signed_policy_pair(
     tsa_policy_revoked=False,
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
+    authority_valid_from_utc=POLICY_NOT_BEFORE,
+    authority_valid_until_utc=POLICY_EXPIRES,
 ):
     root_private = Ed25519PrivateKey.generate()
     root_public = root_private.public_key().public_bytes(
@@ -107,8 +109,8 @@ def _signed_policy_pair(
             "authority_id": policy_authority_id,
             "root_certificate_sha256": hashlib.sha256(tsa_root_der).hexdigest(),
             "policy_oids": list(policy_oids),
-            "valid_from_utc": POLICY_NOT_BEFORE,
-            "valid_until_utc": POLICY_EXPIRES,
+            "valid_from_utc": authority_valid_from_utc,
+            "valid_until_utc": authority_valid_until_utc,
             "revoked": tsa_policy_revoked,
         }],
         "signature": {"algorithm": "ed25519", "signature_b64": ""},
@@ -199,6 +201,8 @@ def _fixture(
     tsa_policy_revoked=False,
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
+    authority_valid_from_utc=POLICY_NOT_BEFORE,
+    authority_valid_until_utc=POLICY_EXPIRES,
 ):
     token_data_overrides = token_data_overrides or {}
     token_times = token_times or SEAL_TIMES
@@ -272,6 +276,8 @@ def _fixture(
         tsa_policy_revoked=tsa_policy_revoked,
         tsa_policy_sequence=tsa_policy_sequence,
         bound_policy_digest_override=bound_policy_digest_override,
+        authority_valid_from_utc=authority_valid_from_utc,
+        authority_valid_until_utc=authority_valid_until_utc,
     )
     return {
         "receipt_bytes": receipt_bytes,
@@ -446,6 +452,38 @@ class TestSignedRootRFC3161OutputSealIntegrationV1(unittest.TestCase):
             verification_time=CLOSE + timedelta(seconds=10),
         )
         with self.assertRaisesRegex(ValueError, "not strictly before"):
+            _inspect(fixture)
+
+
+    def test_rfc3161_accuracy_lower_bound_must_fit_signed_tsa_authority_validity(self):
+        fixture = _fixture(
+            accuracy={"seconds": 1},
+            authority_valid_from_utc=_stamp(
+                SEAL_TIMES[0] - timedelta(milliseconds=500)
+            ),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "RFC3161 accuracy interval is outside TSA authority policy validity interval",
+        ):
+            _inspect(fixture)
+
+    def test_rfc3161_accuracy_upper_bound_must_fit_signed_tsa_authority_validity(self):
+        token_times = (
+            SEAL_TIMES[0],
+            SEAL_TIMES[0] + timedelta(seconds=1),
+        )
+        fixture = _fixture(
+            accuracy={"seconds": 1},
+            token_times=token_times,
+            authority_valid_until_utc=_stamp(
+                token_times[1] + timedelta(milliseconds=500)
+            ),
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "RFC3161 accuracy interval is outside TSA authority policy validity interval",
+        ):
             _inspect(fixture)
 
 
