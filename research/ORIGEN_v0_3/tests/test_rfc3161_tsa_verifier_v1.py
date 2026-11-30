@@ -450,6 +450,19 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
         self.assertEqual(result.revocation_status, "NOT_CHECKED")
         self.assertEqual(result.provenance_status, "BLOCKED_PROVENANCE")
 
+    def test_ec_256_bit_signer_intermediate_and_root_remain_supported(self):
+        token, root_der = _token(
+            include_intermediate=True,
+            root_key_kind="ec",
+            root_key_size=256,
+            intermediate_key_kind="ec",
+            intermediate_key_size=256,
+            tsa_key_kind="ec",
+            tsa_key_size=256,
+        )
+        result = _verify(token, root_der)
+        self.assertEqual(result.provenance_status, "BLOCKED_PROVENANCE")
+
     def test_rsa_tsa_signer_below_2048_bits_is_rejected(self):
         token, root_der = _token(tsa_key_size=1024)
         with self.assertRaisesRegex(ValueError, "RSA public key must be at least 2048 bits"):
