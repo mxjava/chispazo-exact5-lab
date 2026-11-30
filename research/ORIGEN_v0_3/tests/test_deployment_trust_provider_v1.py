@@ -929,6 +929,60 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             {401, 402},
         )
 
+    def test_read_timestamp_nonce_challenge_rejects_challenge_outside_full_clock_uncertainty_window(self):
+        cases = (
+            (
+                "issued-after-earliest",
+                NOW - timedelta(milliseconds=5),
+                NOW + timedelta(seconds=10),
+            ),
+            (
+                "expires-before-latest",
+                NOW - timedelta(seconds=10),
+                NOW + timedelta(milliseconds=5),
+            ),
+        )
+        for label, issued_at, expires_at in cases:
+            with self.subTest(boundary=label):
+                base_snapshot = replace(
+                    self.snapshot,
+                    physical_trust_context_generation=1,
+                    physical_trust_context_sha256="c" * 64,
+                    clock_uncertainty_ms=10,
+                )
+                snapshot = self.with_signed_sample(base_snapshot)
+                provider = SyntheticTrustProvider(snapshot)
+                challenge = TimestampNonceChallengeV1(
+                    challenge_id=f"synthetic-read-{label}-challenge",
+                    policy_domain=CLASSIC_POLICY_DOMAIN,
+                    state_backend_id=snapshot.state_backend_id,
+                    policy_timestamp_nonce=901 if label == "issued-after-earliest" else 1001,
+                    custody_timestamp_nonce=902 if label == "issued-after-earliest" else 1002,
+                    state_generation=snapshot.state_generation,
+                    root_generation=snapshot.root_generation,
+                    physical_trust_context_generation=1,
+                    physical_trust_context_sha256="c" * 64,
+                    issued_at_utc=issued_at,
+                    expires_at_utc=expires_at,
+                )
+                provider.pending_timestamp_nonce_challenge = challenge
+
+                with self.assertRaisesRegex(
+                    OSError, "stale, expired, or already-consumed"
+                ):
+                    provider.read_timestamp_nonce_challenge(
+                        policy_domain=CLASSIC_POLICY_DOMAIN,
+                        expected_state_backend_id=snapshot.state_backend_id,
+                        expected_state_generation=snapshot.state_generation,
+                        expected_root_generation=snapshot.root_generation,
+                        expected_physical_trust_context_generation=1,
+                        expected_physical_trust_context_sha256="c" * 64,
+                    )
+
+                self.assertEqual(provider.commit_count, 0)
+                self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+                self.assertEqual(provider.consumed_timestamp_nonce_values, set())
+
     def test_read_timestamp_nonce_challenge_rejects_expired_pending_challenge(self):
         self.snapshot = replace(
             self.snapshot,
