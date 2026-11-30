@@ -69,8 +69,11 @@ def _hash_algorithm(name: object):
 
 def _require_public_key_strength(public_key, label: str) -> None:
     """Enforce this RFC3161 profile's minimum strength for RSA and EC keys."""
-    if isinstance(public_key, rsa.RSAPublicKey) and public_key.key_size < 2048:
-        raise ValueError(f"{label} RSA public key must be at least 2048 bits")
+    if isinstance(public_key, rsa.RSAPublicKey):
+        if public_key.key_size < 2048:
+            raise ValueError(f"{label} RSA public key must be at least 2048 bits")
+        if public_key.public_numbers().e < 65537:
+            raise ValueError(f"{label} RSA public exponent must be at least 65537")
     if isinstance(public_key, ec.EllipticCurvePublicKey) and public_key.key_size < 256:
         raise ValueError(f"{label} EC public key must be at least 256 bits")
 
