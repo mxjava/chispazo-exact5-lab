@@ -198,7 +198,7 @@ def verify_physical_evidence_signatures(
         expected_root_key_id=expected_root_key_id,
         expected_policy_domain=expected_policy_domain,
         minimum_policy_sequence=minimum_policy_sequence,
-        verification_time=verification_time,
+        verification_time=verified_at,
     )
     if type(verified_policy) is not VerifiedTrustPolicyV2:
         raise TypeError("policy verifier returned an unexpected result type")

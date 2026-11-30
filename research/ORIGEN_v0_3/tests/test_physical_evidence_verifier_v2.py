@@ -5,7 +5,7 @@ import copy
 import hashlib
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -257,6 +257,33 @@ class PhysicalEvidenceSignatureVerifierV2Tests(unittest.TestCase):
             "policy domain does not match externally expected deployment domain",
         ):
             inspect(data, expected_policy_domain=DE_LAS_TRES_DOMAIN)
+
+    def test_policy_verification_uses_the_single_normalized_clock_instant(self):
+        data = fixture()
+
+        class StatefulTimezone(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                self.calls += 1
+                return timedelta(0) if self.calls == 1 else timedelta(hours=1)
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "stateful-test-clock"
+
+        clock_zone = StatefulTimezone()
+        supplied_time = datetime(2026, 11, 24, 0, 30, tzinfo=clock_zone)
+        result = inspect(data, verification_time=supplied_time)
+
+        self.assertEqual(clock_zone.calls, 1)
+        self.assertEqual(
+            result.verification_time_utc,
+            datetime(2026, 11, 24, 0, 30, tzinfo=timezone.utc),
+        )
 
     def test_role_and_provenance_are_never_promoted(self):
         data = fixture()
