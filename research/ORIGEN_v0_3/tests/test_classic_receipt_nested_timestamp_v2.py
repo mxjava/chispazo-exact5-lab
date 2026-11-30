@@ -18,7 +18,6 @@ from origen.receipt_policy_integration_v3 import (
     RECEIPT_ATTESTATION_ARTIFACT_TYPE,
     RECEIPT_ATTESTER_ROLE,
 )
-from origen.trust_policy_envelope_v3 import _build_verified_trust_policy_v3
 from origen.trust_verifier_v1 import (
     TrustPolicy,
     TrustedIssuerKey,
@@ -113,7 +112,7 @@ def make_case():
         ),
         attestation=SimpleNamespace(signed_at_utc="2026-11-28T20:55:00Z"),
     )
-    policy = _build_verified_trust_policy_v3(
+    policy = SimpleNamespace(
         policy=TrustPolicy(
             policy_version="v1",
             issuer_keys=(
@@ -452,6 +451,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest", return_value=manifest),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3", return_value=policy),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation", return_value=verified_receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3"),
             patch("origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1", return_value=NESTED_BUNDLE),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_rfc3161_timestamp_token", side_effect=early_timestamp),
@@ -487,6 +487,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest", return_value=manifest),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3", return_value=policy),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation", return_value=verified_receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3"),
             patch("origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1", return_value=NESTED_BUNDLE),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_rfc3161_timestamp_token", side_effect=after_close),
@@ -515,6 +516,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest", return_value=manifest),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3", return_value=policy),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation", return_value=verified_receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3"),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1") as nested_verify,
             patch("origen.classic_receipt_nested_timestamp_v2.verify_independent_provenance") as gate,
         ):
@@ -539,6 +541,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest", return_value=manifest),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3", return_value=policy),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation", return_value=verified_receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3"),
             patch("origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1", return_value=NESTED_BUNDLE),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
             patch(
@@ -585,6 +588,7 @@ class ClassicReceiptNestedTimestampV2Tests(unittest.TestCase):
             patch("origen.classic_receipt_nested_timestamp_v2.parse_unverified_physical_manifest", return_value=manifest),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_signed_trust_policy_v3", return_value=policy),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_attestation", return_value=verified_receipt),
+            patch("origen.classic_receipt_nested_timestamp_v2.verify_receipt_role_authorization_v3"),
             patch("origen.classic_receipt_nested_timestamp_v2.canonical_nested_signature_bundle_timestamp_payload_v1", return_value=NESTED_BUNDLE),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_nested_signature_bundle_timestamp_v1", return_value=nested),
             patch("origen.classic_receipt_nested_timestamp_v2.verify_rfc3161_timestamp_token", side_effect=receipt_timestamp_after_claim),
