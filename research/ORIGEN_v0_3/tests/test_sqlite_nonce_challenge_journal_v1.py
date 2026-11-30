@@ -232,5 +232,39 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
             )
 
 
+    def test_rejected_nonce_reuse_rolls_back_shared_provider_cas_and_journal_changes(self):
+        original = _challenge()
+        with self.journal.transaction() as tx:
+            tx.connection.execute(
+                "CREATE TABLE provider_state (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            tx.connection.execute(
+                "INSERT INTO provider_state (id, generation) VALUES (1, 7)"
+            )
+            tx.issue(original, provider_binding_sha256=BINDING)
+
+        replay = _challenge(
+            challenge_id="replay",
+            backend="backend-b",
+            policy_nonce=original.policy_timestamp_nonce,
+            custody_nonce=5002,
+        )
+        with self.assertRaises(NonceReuseError):
+            with self.journal.transaction() as tx:
+                tx.connection.execute(
+                    "UPDATE provider_state SET generation=8 WHERE id=1"
+                )
+                tx.issue(replay, provider_binding_sha256=BINDING)
+
+        with self.journal.transaction() as tx:
+            generation = tx.connection.execute(
+                "SELECT generation FROM provider_state WHERE id=1"
+            ).fetchone()[0]
+            self.assertEqual(generation, 7)
+            self.assertEqual(_read(tx, original), original)
+            with self.assertRaises(NonceChallengeNotFound):
+                _read(tx, replay)
+
+
 if __name__ == "__main__":
     unittest.main()
