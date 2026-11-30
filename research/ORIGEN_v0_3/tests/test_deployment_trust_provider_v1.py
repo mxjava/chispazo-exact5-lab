@@ -149,6 +149,14 @@ class SyntheticTrustProvider:
             raise OSError("provider timestamp nonce challenge snapshot binding changed")
 
         current_time = self.commit_time_utc or self.snapshot.trusted_time_utc
+        uncertainty_ms = self.snapshot.clock_uncertainty_ms
+        if type(uncertainty_ms) is not int or uncertainty_ms < 0:
+            raise OSError("provider timestamp nonce challenge clock uncertainty is invalid")
+        try:
+            earliest = self.snapshot.trusted_time_utc - timedelta(milliseconds=uncertainty_ms)
+            latest = self.snapshot.trusted_time_utc + timedelta(milliseconds=uncertainty_ms)
+        except OverflowError as exc:
+            raise OSError("provider timestamp nonce challenge clock interval is invalid") from exc
         challenge_nonces = (
             challenge.policy_timestamp_nonce,
             challenge.custody_timestamp_nonce,
@@ -161,7 +169,9 @@ class SyntheticTrustProvider:
                 nonce in self.consumed_timestamp_nonce_values
                 for nonce in challenge_nonces
             )
+            or challenge.issued_at_utc > earliest
             or challenge.issued_at_utc > current_time
+            or latest >= challenge.expires_at_utc
             or current_time >= challenge.expires_at_utc
         ):
             raise OSError(
