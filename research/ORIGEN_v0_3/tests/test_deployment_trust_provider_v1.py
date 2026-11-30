@@ -726,6 +726,55 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             {111, 112, 113},
         )
 
+    def test_v1_policy_commit_keeps_two_nonce_consumption_with_optional_third(self):
+        self.snapshot = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+        )
+        self.provider.snapshot = self.snapshot
+        challenge = TimestampNonceChallengeV1(
+            challenge_id="synthetic-v1-two-nonce-compatibility",
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            state_backend_id=self.snapshot.state_backend_id,
+            policy_timestamp_nonce=301,
+            custody_timestamp_nonce=302,
+            nested_signature_bundle_timestamp_nonce=303,
+            state_generation=self.snapshot.state_generation,
+            root_generation=self.snapshot.root_generation,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+            issued_at_utc=NOW - timedelta(seconds=1),
+            expires_at_utc=NOW + timedelta(seconds=10),
+        )
+        self.provider.pending_timestamp_nonce_challenge = challenge
+
+        result = self.provider.compare_and_advance(
+            expected_state_generation=self.snapshot.state_generation,
+            expected_trust_configuration_sha256=_trust_configuration_sha256(self.snapshot),
+            expected_clock_sample_sha256=_clock_sample_sha256(self.snapshot),
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            root_key_id=self.snapshot.root_key_id,
+            root_generation=self.snapshot.root_generation,
+            policy_sequence=POLICY_SEQUENCE,
+            policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
+            accepted_at_utc=NOW,
+            clock_uncertainty_ms=0,
+            expected_external_evidence_watermark_sha256=(
+                _accepted_external_evidence_watermark_sha256(None)
+            ),
+            timestamp_nonce_challenge_id=challenge.challenge_id,
+            timestamp_nonce_challenge_sha256=compute_timestamp_nonce_challenge_sha256(
+                challenge
+            ),
+        )
+
+        self.assertIs(result.outcome, TrustStateOutcome.ADVANCED)
+        self.assertEqual(
+            self.provider.consumed_timestamp_nonce_values,
+            {301, 302},
+        )
+
     def test_persisted_watermark_backend_mismatch_is_rejected_by_watermark_validator(self):
         watermark = ExternalEvidenceWatermarkV1(
             policy_domain=CLASSIC_POLICY_DOMAIN,
