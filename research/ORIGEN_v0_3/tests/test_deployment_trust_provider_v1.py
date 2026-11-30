@@ -340,7 +340,10 @@ class SyntheticTrustProvider:
                 or challenge.root_generation != self.snapshot.root_generation
                 or challenge.physical_trust_context_generation != self.snapshot.physical_trust_context_generation
                 or challenge.physical_trust_context_sha256 != self.snapshot.physical_trust_context_sha256
-                or challenge.issued_at_utc > accepted_at_utc
+                or challenge.issued_at_utc
+                > accepted_at_utc - timedelta(milliseconds=clock_uncertainty_ms)
+                or accepted_at_utc + timedelta(milliseconds=clock_uncertainty_ms)
+                >= challenge.expires_at_utc
                 or (self.commit_time_utc or accepted_at_utc) >= challenge.expires_at_utc
             ):
                 return DeploymentTrustCommit(
