@@ -1,0 +1,226 @@
+{
+  "snapshot_id": "V265_PRIMARY_SOURCE_DELTA_20261130",
+  "consulted_at_local": "2026-11-30T08:47:09-06:00",
+  "consulted_at_utc": "2026-11-30T14:47:09Z",
+  "product": "Chispazo Clásico",
+  "contest": {
+    "contest": 12404,
+    "date": "2026-11-29",
+    "modality": "CHISPAZO_CLASICO",
+    "modality_basis": "explicit heading in official daily mask PDF",
+    "scheduled_slot_local": "21:00",
+    "scheduled_slot_basis": "official Chispazo product page",
+    "actual_close_timestamp": "NOT_CAPTURED",
+    "actual_weighing_timestamp": "NOT_CAPTURED",
+    "actual_draw_start_timestamp": "NOT_CAPTURED",
+    "actual_draw_end_timestamp": "NOT_CAPTURED",
+    "result_published": [
+      6,
+      9,
+      18,
+      19,
+      24
+    ],
+    "result_source_class": "OFFICIAL_PUBLIC_RESULT_INFORMATIONAL_NOT_ACTA"
+  },
+  "legal_classification": {
+    "regulation_url": "https://www.loterianacional.gob.mx/Documentos/Legal/ReglamentoJuegos/Reglamento-Chispazo.pdf",
+    "last_reform": "2012-03-07",
+    "article_8": "Only result entered in the Acta under Article 15 is official; website and result mask are informational.",
+    "article_15": "After ceremony and winner identification, an Acta records background, results and incidents, subscribed by the SEGOB inspector and officials referenced in Article 9.",
+    "signed_acta_status": "NOT_CAPTURED",
+    "mask_is_acta": false
+  },
+  "sources": [
+    {
+      "id": "normateca_index",
+      "url": "https://loterianacional.gob.mx/Normateca/Sustantivas?id=2",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "OFFICIAL_CURRENT_NORMATIVE_INDEX",
+      "scope": "SGVO-PRO-05 row, revision 39, last update 2026-03-20",
+      "response": "Parsed HTML available; HTTP status code not exposed by retrieval interface",
+      "http_status": "NOT_EXPOSED",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "sgvo_pro_05_rev39",
+      "url": "https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "PRIMARY_PUBLISHED_NORMATIVE_DOCUMENT",
+      "scope": "Procedure for electronic draws, 38 pages, revision 39, DN-07 version 09, published 2026-03-20",
+      "response": "PDF text representation available; Content-Type application/pdf; HTTP status code not exposed; direct binary download failed DNS resolution",
+      "http_status": "NOT_EXPOSED",
+      "direct_download_error": "Temporary failure in name resolution",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "chispazo_regulation",
+      "url": "https://www.loterianacional.gob.mx/Documentos/Legal/ReglamentoJuegos/Reglamento-Chispazo.pdf",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "PRIMARY_PUBLISHED_REGULATION",
+      "scope": "23-page Chispazo regulation, last reform published 2012-03-07; Articles 8, 9 and 15 reviewed",
+      "response": "PDF text representation available; HTTP status code not exposed; no binary capture",
+      "http_status": "NOT_EXPOSED",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "chispazo_product",
+      "url": "https://loterianacional.gob.mx/Chispazo/Chispazo",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "OFFICIAL_PRODUCT_AND_SCHEDULE_PAGE",
+      "scope": "De las Tres 15:00; Clásico 21:00; schedule only",
+      "response": "Parsed HTML available; HTTP status code not exposed",
+      "http_status": "NOT_EXPOSED",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "chispazo_results",
+      "url": "https://www.loterianacional.gob.mx/Chispazo/Resultados",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "OFFICIAL_PUBLIC_RESULTS_PAGE",
+      "scope": "Latest visible contest 12404, dated 2026-11-29, result 06 09 18 19 24; next draw date 2026-11-30",
+      "response": "Parsed HTML available; HTTP status code not exposed",
+      "http_status": "NOT_EXPOSED",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "mask_2026_11_29",
+      "url": "https://www.loterianacional.gob.mx/Documentos/juegos/Concursosysorteos/Mascarillas/resultados%202026-11-29.pdf?v=29112026224414",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "OFFICIAL_DAILY_RESULT_MASK_NOT_SIGNED_ACTA",
+      "scope": "Explicitly labels 12403 as Chispazo De las Tres and 12404 as Chispazo Clásico; 12404 result 06 09 18 19 24",
+      "response": "PDF text representation available; Content-Type application/pdf; HTTP status code not exposed; direct binary download failed DNS resolution",
+      "http_status": "NOT_EXPOSED",
+      "direct_download_error": "Temporary failure in name resolution",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "mask_index",
+      "url": "https://loterianacional.gob.mx/Mascarillas/Mascarillas",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "OFFICIAL_MASK_INDEX",
+      "scope": "Ten visible date links from 2026-11-28 through 2026-11-19; direct 2026-11-29 mask located separately through search and opened by URL",
+      "response": "Parsed HTML available; HTTP status code not exposed",
+      "http_status": "NOT_EXPOSED",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "transparency_access",
+      "url": "https://www.loterianacional.gob.mx/Transparencia/SolicitudesAccesoInformacion",
+      "consulted_at_local": "2026-11-30T08:47:09-06:00",
+      "source_type": "OFFICIAL_ACCESS_TO_INFORMATION_CHANNEL",
+      "scope": "Official access request route; no request submitted",
+      "response": "Parsed HTML available; HTTP status code not exposed",
+      "http_status": "NOT_EXPOSED",
+      "raw_bytes": "NOT_CAPTURED",
+      "size_bytes": null,
+      "sha256": null
+    }
+  ],
+  "required_draw_records": {
+    "signed_acta_article_15": "NOT_CAPTURED",
+    "inspector_commission_letter": "NOT_CAPTURED",
+    "clsbr140_winners_report": "NOT_CAPTURED",
+    "clsbr140_electronic_signature": "NOT_CAPTURED",
+    "sical_sales_close_summary": "NOT_CAPTURED",
+    "cs11_signed_winning_numbers": "NOT_CAPTURED",
+    "post_draw_summary": "NOT_CAPTURED",
+    "weighing_strip_all_attempts": "NOT_CAPTURED",
+    "sical_selection_winners_discrepancy_screens_if_any": "NOT_CAPTURED",
+    "cs09_incident_log": "NOT_CAPTURED",
+    "cs12_room_attendance": "NOT_CAPTURED",
+    "cs14_director_general_guard_change_if_any": "NOT_CAPTURED",
+    "access_cleaning_maintenance_logs": "NOT_CAPTURED",
+    "original_continuous_video_from_weighing_through_draw": "NOT_CAPTURED",
+    "edited_video_acta_attachment": "NOT_CAPTURED",
+    "weekly_dvd_and_delivery_officio": "NOT_CAPTURED",
+    "clier195": "NOT_CAPTURED",
+    "clskr170": "NOT_CAPTURED",
+    "clsar110": "NOT_CAPTURED",
+    "participation_cancellation_files": "NOT_CAPTURED",
+    "participation_cancellation_electronic_signatures": "NOT_CAPTURED",
+    "inspector_handoff_and_oic_safe_deposit_receipt": "NOT_CAPTURED",
+    "safe_opening_extraction_access_ledger": "NOT_CAPTURED",
+    "mjf_and_signature": "NOT_CAPTURED",
+    "rfid_tag_to_asset_number_mapping_and_read_logs": "NOT_CAPTURED",
+    "sphere_load_order_and_individual_extraction_timestamps": "NOT_CAPTURED",
+    "scale_calibration_and_equipment_maintenance_records": "NOT_CAPTURED"
+  },
+  "bounded_negative_searches": [
+    {
+      "query": "site:loterianacional.gob.mx \"SORTEO NO. 12404\" \"Acta de Sorteo\"",
+      "result": "No matching public record surfaced"
+    },
+    {
+      "query": "site:loterianacional.gob.mx \"12404\" \"CS-11\" OR \"Tira de Pesaje\" OR \"Relación de Ganadores\"",
+      "result": "No matching draw-level primary record surfaced"
+    },
+    {
+      "query": "site:loterianacional.gob.mx \"Chispazo Clásico\" \"30/11/2026\" resultados",
+      "result": "No 2026-11-30 draw result surfaced at consultation time; official result page still showed 12404 and next draw date 2026-11-30"
+    },
+    {
+      "query": "site:youtube.com Lotería Nacional Chispazo Clásico 29 noviembre 2026 sorteo 12404",
+      "result": "No matching 12404 video surfaced; results included older verified-channel videos for contests 12252 and 12258"
+    }
+  ],
+  "mask_index_discrepancy": "The visible mask index listed dates through 2026-11-28 while the official 2026-11-29 PDF was separately found and opened. This is not evidence of nonexistence or nonpublication.",
+  "prospective_custody_counter": {
+    "qualified_classic_draws": 0,
+    "candidate_latest_draw": 12404,
+    "candidate_counted": false,
+    "exclusion_reasons": [
+      "No two frozen pre-close Exact5 score outputs located in prospective ledger",
+      "No independent seals",
+      "No authenticated timestamps",
+      "No clean independently verified hashes",
+      "No independent custody record"
+    ],
+    "de_las_tres_included": false,
+    "ledger_scope": "Repository data/prospective-ledger contains protocol README only and no per-draw entries"
+  },
+  "v265_review": {
+    "evaluator_blob_sha1": "0010b5f07c6cbfcb78201180fbe758d68e61b031",
+    "template_blob_sha1": "0b7e1a05fcabf24d2390c7bd7c6b4c45fab5dbf0",
+    "source_sha256_recomputed_from_original_bytes": false,
+    "source_signature_or_certificate_verified": false,
+    "trusted_timestamp_or_institutional_ledger_verified": false,
+    "custody_event_entities_ingested": false,
+    "per_sphere_weights_fields_present_in_template": true,
+    "rfid_verified_flag_present": true,
+    "rfid_tag_to_number_authenticated_mapping_present": false,
+    "per_ball_load_or_extraction_timestamps_present": false,
+    "acta_and_annex_linked_evidence_entities_present": false,
+    "no_predictive_analysis_run": true
+  },
+  "hashes": {
+    "canonical_history_git_blob_sha1": "2f5ff5bfbd779fe505736398e417b7211955958e",
+    "canonical_history_main_and_research_branch_equal": true,
+    "mask_2026_11_29_source_sha256": "NOT_CAPTURED",
+    "sgvo_pro_05_source_sha256": "NOT_CAPTURED",
+    "chispazo_regulation_source_sha256": "NOT_CAPTURED"
+  },
+  "preservation": {
+    "main_written": false,
+    "merge_or_promotion": false,
+    "v294_modified": false,
+    "canonical_history_modified": false,
+    "transparency_request_submitted": false,
+    "email_or_third_party_contact_sent": false
+  },
+  "production_status": "BLOCKED / RESEARCH_ONLY_NO_EDGE"
+}
