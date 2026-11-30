@@ -132,6 +132,26 @@ class ExternalEvidenceAdvanceV2Tests(unittest.TestCase):
         ):
             _external_evidence_advance_copy(altered)
 
+    def test_v2_advance_rejects_duplicate_exact_witness_statement_bytes(self):
+        advance = valid_advance()
+        repeated_statement = advance.raw_witness_statement_bytes[0]
+        altered = replace(
+            advance,
+            raw_witness_statement_bytes=(repeated_statement, repeated_statement),
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "duplicate exact witness statement bytes",
+        ):
+            _external_evidence_advance_copy(altered)
+
+        # The immutable source object is not changed by rejection.
+        self.assertEqual(
+            advance.raw_witness_statement_bytes,
+            (b"synthetic-witness-a", b"synthetic-witness-b"),
+        )
+
     def test_v2_advance_rejects_valid_der_token_with_nonce_different_from_declared_field(self):
         advance = valid_advance()
         token_nonce = advance.nested_signature_bundle_timestamp_nonce + 1
