@@ -580,14 +580,17 @@ The timestamp challenge contract now supports an optional third nonce. When pres
 
 ## 16. V2 nested timestamp nonce is bound to the provider challenge
 
-When the application submits an exact `ExternalEvidenceAdvanceV2`, it must
-read the pending `TimestampNonceChallengeV1` from the same provider using the
-same snapshot's policy domain, backend ID, state generation, root generation,
-and physical-trust-context generation/digest. It must copy and revalidate the
-challenge, require its optional nested-signature-bundle nonce to be present and
-exactly equal to `nested_signature_bundle_timestamp_nonce` in the V2 advance,
-and require the complete trusted-time uncertainty interval to fall within the
-challenge issue/expiry interval. If the caller also supplies a challenge ID or
+Before requesting the nested RFC 3161 timestamp, the evidence producer
+must obtain the pending `TimestampNonceChallengeV1` from the provider and use
+its nested-signature-bundle nonce in the timestamp request. When the application
+submits an exact `ExternalEvidenceAdvanceV2`, it must re-read that pending
+challenge from the same provider using the same snapshot's policy domain,
+backend ID, state generation, root generation, and physical-trust-context
+generation/digest. It must copy and revalidate the challenge, require its
+optional nested-signature-bundle nonce to be present and exactly equal to
+`nested_signature_bundle_timestamp_nonce` in the V2 advance, and require the
+complete trusted-time uncertainty interval to fall within the challenge
+issue/expiry interval. If the caller also supplies a challenge ID or
 digest, both must equal the provider-returned challenge. Missing, stale,
 mis-scoped, or mismatched challenges fail before compare-and-advance.
 
