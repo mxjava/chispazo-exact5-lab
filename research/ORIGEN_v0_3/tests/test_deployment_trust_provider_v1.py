@@ -126,6 +126,8 @@ class SyntheticTrustProvider:
         challenge = self.pending_timestamp_nonce_challenge
         if challenge is None:
             raise OSError("no provider-issued timestamp nonce challenge is pending")
+        if type(challenge) is not TimestampNonceChallengeV1:
+            raise OSError("provider timestamp nonce challenge has an invalid exact type")
         if (
             policy_domain != self.snapshot.policy_domain
             or expected_state_backend_id != self.snapshot.state_backend_id
@@ -135,8 +137,36 @@ class SyntheticTrustProvider:
             != self.snapshot.physical_trust_context_generation
             or expected_physical_trust_context_sha256
             != self.snapshot.physical_trust_context_sha256
+            or challenge.policy_domain != policy_domain
+            or challenge.state_backend_id != expected_state_backend_id
+            or challenge.state_generation != expected_state_generation
+            or challenge.root_generation != expected_root_generation
+            or challenge.physical_trust_context_generation
+            != expected_physical_trust_context_generation
+            or challenge.physical_trust_context_sha256
+            != expected_physical_trust_context_sha256
         ):
             raise OSError("provider timestamp nonce challenge snapshot binding changed")
+
+        current_time = self.commit_time_utc or self.snapshot.trusted_time_utc
+        challenge_nonces = (
+            challenge.policy_timestamp_nonce,
+            challenge.custody_timestamp_nonce,
+        )
+        if challenge.nested_signature_bundle_timestamp_nonce is not None:
+            challenge_nonces += (challenge.nested_signature_bundle_timestamp_nonce,)
+        if (
+            challenge.challenge_id in self.consumed_timestamp_nonce_challenge_ids
+            or any(
+                nonce in self.consumed_timestamp_nonce_values
+                for nonce in challenge_nonces
+            )
+            or challenge.issued_at_utc > current_time
+            or current_time >= challenge.expires_at_utc
+        ):
+            raise OSError(
+                "provider timestamp nonce challenge is stale, expired, or already-consumed"
+            )
         return challenge
 
     def _consume_timestamp_nonce_challenge(self, challenge_id, *, consume_nested=False):
@@ -890,6 +920,10 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 expected_physical_trust_context_generation=1,
                 expected_physical_trust_context_sha256="c" * 64,
             )
+        self.assertEqual(self.provider.commit_count, 1)
+        self.assertEqual(
+            self.provider.consumed_timestamp_nonce_values, {401, 402}
+        )
 
     def test_read_timestamp_nonce_challenge_rejects_expired_pending_challenge(self):
         self.snapshot = replace(
@@ -922,6 +956,9 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 expected_physical_trust_context_generation=1,
                 expected_physical_trust_context_sha256="c" * 64,
             )
+        self.assertEqual(self.provider.commit_count, 0)
+        self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
 
     def test_read_timestamp_nonce_challenge_rejects_stale_snapshot_binding(self):
         self.snapshot = replace(
@@ -954,6 +991,9 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 expected_physical_trust_context_generation=1,
                 expected_physical_trust_context_sha256="c" * 64,
             )
+        self.assertEqual(self.provider.commit_count, 0)
+        self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
 
     def test_persisted_watermark_backend_mismatch_is_rejected_by_watermark_validator(self):
         watermark = ExternalEvidenceWatermarkV1(
