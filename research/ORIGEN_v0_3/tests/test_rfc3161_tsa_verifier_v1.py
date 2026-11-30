@@ -167,6 +167,7 @@ def _token(
     name_constraints_on=None,
     certificate_policies_on=None,
     gen_time=GEN_TIME,
+    gen_time_text=None,
     include_signing_certificate=True,
     signing_certificate_version="v2",
     signing_certificate_hash=None,
@@ -219,7 +220,11 @@ def _token(
             "hashed_message": hashlib.sha256(data).digest(),
         },
         "serial_number": 777,
-        "gen_time": gen_time,
+        "gen_time": (
+            tsp.GeneralizedTime(gen_time_text)
+            if gen_time_text is not None
+            else gen_time
+        ),
         "nonce": nonce,
         "accuracy": accuracy,
     }
@@ -600,6 +605,21 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
         token, root_der = _token()
         with self.assertRaises(ValueError):
             _verify(token + b"\x00", root_der)
+
+    def test_submicrosecond_gen_time_precision_is_not_rounded_into_certificate_validity(self):
+        # The actual RFC3161 genTime is 0.4 microseconds before 05:55:02.
+        # With a two-second accuracy interval, its true lower bound is
+        # 0.4 microseconds before the signer's notBefore (05:55:00).
+        # asn1crypto's datetime conversion rounds genTime to microseconds;
+        # the current verifier can therefore see an apparently exact boundary.
+        token, root_der = _token(
+            gen_time=GEN_TIME + timedelta(seconds=2),
+            gen_time_text="20261125055501.9999996Z",
+            accuracy={"seconds": 2},
+            tsa_not_valid_before=GEN_TIME,
+        )
+        with self.assertRaisesRegex(ValueError, "precision"):
+            _verify(token, root_der)
 
     def test_accuracy_interval_must_fit_tsa_signer_not_before(self):
         token, root_der = _token(
