@@ -5,7 +5,9 @@ import base64
 import json
 import hashlib
 import inspect
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 from unittest.mock import patch
 from dataclasses import replace
@@ -1191,6 +1193,49 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         with self.assertRaisesRegex(TrustStateRejected, "compare-and-advance rejected"):
             self.inspect()
         self.assertEqual(self.provider.commit_count, 1)
+
+    def test_concurrent_cas_calls_with_same_generation_have_one_winner(self):
+        barrier = threading.Barrier(2)
+        original_verify = _verify_clock_sample_attestation
+        original_compare = self.provider.compare_and_advance
+        commits = []
+        commits_lock = threading.Lock()
+
+        def synchronized_verify(snapshot):
+            result = original_verify(snapshot)
+            barrier.wait(timeout=10)
+            return result
+
+        def capture_compare(**kwargs):
+            result = original_compare(**kwargs)
+            with commits_lock:
+                commits.append(result)
+            return result
+
+        self.provider.compare_and_advance = capture_compare
+        with patch(
+            f"{__name__}._verify_clock_sample_attestation",
+            side_effect=synchronized_verify,
+        ):
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                futures = [executor.submit(self.inspect) for _ in range(2)]
+                for future in futures:
+                    try:
+                        future.result(timeout=15)
+                    except Exception:
+                        pass
+
+        self.assertEqual(len(commits), 2)
+        self.assertCountEqual(
+            [commit.outcome for commit in commits],
+            [TrustStateOutcome.ADVANCED, TrustStateOutcome.CONFLICT],
+        )
+        self.assertEqual(
+            self.provider.snapshot.state_generation,
+            self.snapshot.state_generation + 1,
+        )
+        self.assertEqual(self.provider.commit_count, 2)
+
 
     def test_provider_read_failure_fails_closed(self):
         self.provider.fail_read = True
