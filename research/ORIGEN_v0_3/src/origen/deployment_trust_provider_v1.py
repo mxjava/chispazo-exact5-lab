@@ -206,7 +206,10 @@ class DeploymentTrustProvider(Protocol):
     time (accepted_at_utc - clock_uncertainty) must not precede the stored
     trusted_time_latest_utc. The expected clock-sample digest must be
     recomputed against the authoritative current source sample inside the
-    transaction; reject a changed sample or an expired sample lease. For a
+    transaction; reject a changed sample or an expired sample lease. The
+        accepted_at_utc and clock_uncertainty_ms arguments must exactly equal
+        the sampled_at_utc and uncertainty_ms claims in that same authenticated
+        current sample; the sample digest alone does not bind caller arguments. For a
     higher sequence, persist the candidate sequence, digest, and latest time. For the same sequence and digest, persist
     a later disjoint time watermark with one generation increment and return
     TIME_ADVANCED; if the watermark is unchanged, return IDEMPOTENT without a
