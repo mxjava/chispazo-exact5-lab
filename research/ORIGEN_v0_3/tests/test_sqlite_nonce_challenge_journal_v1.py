@@ -1,0 +1,270 @@
+"""Adversarial persistence tests for the research-only SQLite nonce journal."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from origen.timestamp_nonce_challenge_v1 import (
+    TimestampNonceChallengeV1,
+    timestamp_nonce_challenge_sha256,
+)
+from origen.sqlite_nonce_challenge_journal_v1 import (
+    NonceChallengeConflict,
+    NonceChallengeExpired,
+    NonceChallengeNotFound,
+    NonceReuseError,
+    SQLiteTimestampNonceChallengeJournalV1,
+)
+
+UTC = timezone.utc
+NOW = datetime(2026, 11, 30, 18, 0, tzinfo=UTC)
+BINDING = "b" * 64
+CONTEXT = "a" * 64
+
+
+def _challenge(
+    *,
+    challenge_id="challenge-1",
+    backend="backend-a",
+    state_generation=7,
+    context_digest=CONTEXT,
+    policy_nonce=1001,
+    custody_nonce=1002,
+    nested_nonce=None,
+    issued_at=NOW,
+    expires_at=NOW + timedelta(seconds=30),
+):
+    return TimestampNonceChallengeV1(
+        challenge_id=challenge_id,
+        policy_domain="origen.chispazo.classic.provenance",
+        state_backend_id=backend,
+        policy_timestamp_nonce=policy_nonce,
+        custody_timestamp_nonce=custody_nonce,
+        state_generation=state_generation,
+        root_generation=3,
+        physical_trust_context_generation=5,
+        physical_trust_context_sha256=context_digest,
+        issued_at_utc=issued_at,
+        expires_at_utc=expires_at,
+        nested_signature_bundle_timestamp_nonce=nested_nonce,
+    )
+
+
+def _read(tx, challenge, *, binding=BINDING, now=NOW):
+    return tx.read(
+        policy_domain=challenge.policy_domain,
+        state_backend_id=challenge.state_backend_id,
+        expected_state_generation=challenge.state_generation,
+        expected_root_generation=challenge.root_generation,
+        expected_physical_trust_context_generation=(
+            challenge.physical_trust_context_generation
+        ),
+        expected_physical_trust_context_sha256=(
+            challenge.physical_trust_context_sha256
+        ),
+        expected_provider_binding_sha256=binding,
+        now_utc=now,
+    )
+
+
+def _consume(tx, challenge, *, binding=BINDING, now=NOW):
+    return tx.consume(
+        challenge_id=challenge.challenge_id,
+        expected_challenge_sha256=timestamp_nonce_challenge_sha256(challenge),
+        policy_domain=challenge.policy_domain,
+        state_backend_id=challenge.state_backend_id,
+        expected_state_generation=challenge.state_generation,
+        expected_root_generation=challenge.root_generation,
+        expected_physical_trust_context_generation=(
+            challenge.physical_trust_context_generation
+        ),
+        expected_physical_trust_context_sha256=(
+            challenge.physical_trust_context_sha256
+        ),
+        expected_provider_binding_sha256=binding,
+        consumed_at_utc=now,
+    )
+
+
+class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "nonce-journal.sqlite3"
+        self.journal = SQLiteTimestampNonceChallengeJournalV1(self.path)
+
+    def test_exact_challenge_survives_close_and_reopen(self):
+        challenge = _challenge(nested_nonce=1003)
+        with self.journal.transaction() as tx:
+            issued = tx.issue(challenge, provider_binding_sha256=BINDING)
+        self.assertEqual(issued, challenge)
+
+        reopened = SQLiteTimestampNonceChallengeJournalV1(self.path)
+        with reopened.transaction() as tx:
+            loaded = _read(tx, challenge)
+        self.assertEqual(loaded, challenge)
+        self.assertEqual(
+            timestamp_nonce_challenge_sha256(loaded),
+            timestamp_nonce_challenge_sha256(challenge),
+        )
+
+    def test_same_snapshot_reissue_returns_original_exact_challenge(self):
+        original = _challenge(challenge_id="original", nested_nonce=1003)
+        retry_candidate = _challenge(
+            challenge_id="discarded-candidate",
+            policy_nonce=2001,
+            custody_nonce=2002,
+            nested_nonce=2003,
+            issued_at=NOW + timedelta(seconds=1),
+            expires_at=NOW + timedelta(seconds=31),
+        )
+        with self.journal.transaction() as tx:
+            first = tx.issue(original, provider_binding_sha256=BINDING)
+        with self.journal.transaction() as tx:
+            second = tx.issue(retry_candidate, provider_binding_sha256=BINDING)
+        self.assertEqual(first, original)
+        self.assertEqual(second, original)
+        with self.journal.transaction() as tx:
+            self.assertEqual(_read(tx, original), original)
+
+    def test_conflicting_live_challenge_rejects_without_replacing_or_reserving_nonces(self):
+        original = _challenge()
+        conflicting = _challenge(
+            challenge_id="conflicting",
+            state_generation=8,
+            policy_nonce=3001,
+            custody_nonce=3002,
+        )
+        with self.journal.transaction() as tx:
+            tx.issue(original, provider_binding_sha256=BINDING)
+
+        with self.assertRaises(NonceChallengeConflict):
+            with self.journal.transaction() as tx:
+                tx.issue(conflicting, provider_binding_sha256=BINDING)
+
+        with self.journal.transaction() as tx:
+            self.assertEqual(_read(tx, original), original)
+            # A rejected candidate must not reserve either of its nonce values.
+            available = _challenge(
+                challenge_id="other-scope",
+                backend="backend-b",
+                policy_nonce=3001,
+                custody_nonce=3002,
+            )
+            self.assertEqual(
+                tx.issue(available, provider_binding_sha256=BINDING),
+                available,
+            )
+
+    def test_consumed_nonce_cannot_be_reissued_after_restart(self):
+        challenge = _challenge()
+        with self.journal.transaction() as tx:
+            tx.issue(challenge, provider_binding_sha256=BINDING)
+            self.assertEqual(_consume(tx, challenge), challenge)
+
+        reopened = SQLiteTimestampNonceChallengeJournalV1(self.path)
+        replay = _challenge(
+            challenge_id="replay",
+            backend="backend-b",
+            policy_nonce=challenge.policy_timestamp_nonce,
+            custody_nonce=4002,
+        )
+        with self.assertRaises(NonceReuseError):
+            with reopened.transaction() as tx:
+                tx.issue(replay, provider_binding_sha256=BINDING)
+
+        with reopened.transaction() as tx:
+            with self.assertRaises(NonceChallengeNotFound):
+                _read(tx, replay)
+
+    def test_expired_read_and_consume_reject_without_mutating_pending_record(self):
+        challenge = _challenge(expires_at=NOW + timedelta(seconds=2))
+        with self.journal.transaction() as tx:
+            tx.issue(challenge, provider_binding_sha256=BINDING)
+
+        late = NOW + timedelta(seconds=3)
+        with self.assertRaises(NonceChallengeExpired):
+            with self.journal.transaction() as tx:
+                _read(tx, challenge, now=late)
+        with self.assertRaises(NonceChallengeExpired):
+            with self.journal.transaction() as tx:
+                _consume(tx, challenge, now=late)
+
+        with self.journal.transaction() as tx:
+            self.assertEqual(_read(tx, challenge, now=NOW + timedelta(seconds=1)), challenge)
+
+    def test_two_connections_cannot_consume_one_challenge_twice(self):
+        challenge = _challenge()
+        with self.journal.transaction() as tx:
+            tx.issue(challenge, provider_binding_sha256=BINDING)
+
+        def consume_once():
+            store = SQLiteTimestampNonceChallengeJournalV1(self.path)
+            try:
+                with store.transaction() as tx:
+                    _consume(tx, challenge)
+                return "consumed"
+            except NonceChallengeConflict:
+                return "conflict"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _: consume_once(), range(2)))
+        self.assertCountEqual(outcomes, ["consumed", "conflict"])
+
+    def test_transaction_rollback_leaves_no_challenge_or_nonce_reservation(self):
+        challenge = _challenge()
+        with self.assertRaisesRegex(RuntimeError, "abort provider transaction"):
+            with self.journal.transaction() as tx:
+                tx.issue(challenge, provider_binding_sha256=BINDING)
+                raise RuntimeError("abort provider transaction")
+
+        with self.assertRaises(NonceChallengeNotFound):
+            with self.journal.transaction() as tx:
+                _read(tx, challenge)
+
+        with self.journal.transaction() as tx:
+            self.assertEqual(
+                tx.issue(challenge, provider_binding_sha256=BINDING),
+                challenge,
+            )
+
+
+    def test_rejected_nonce_reuse_rolls_back_shared_provider_cas_and_journal_changes(self):
+        original = _challenge()
+        with self.journal.transaction() as tx:
+            tx.connection.execute(
+                "CREATE TABLE provider_state (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            tx.connection.execute(
+                "INSERT INTO provider_state (id, generation) VALUES (1, 7)"
+            )
+            tx.issue(original, provider_binding_sha256=BINDING)
+
+        replay = _challenge(
+            challenge_id="replay",
+            backend="backend-b",
+            policy_nonce=original.policy_timestamp_nonce,
+            custody_nonce=5002,
+        )
+        with self.assertRaises(NonceReuseError):
+            with self.journal.transaction() as tx:
+                tx.connection.execute(
+                    "UPDATE provider_state SET generation=8 WHERE id=1"
+                )
+                tx.issue(replay, provider_binding_sha256=BINDING)
+
+        with self.journal.transaction() as tx:
+            generation = tx.connection.execute(
+                "SELECT generation FROM provider_state WHERE id=1"
+            ).fetchone()[0]
+            self.assertEqual(generation, 7)
+            self.assertEqual(_read(tx, original), original)
+            with self.assertRaises(NonceChallengeNotFound):
+                _read(tx, replay)
+
+
+if __name__ == "__main__":
+    unittest.main()
