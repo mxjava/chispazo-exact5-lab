@@ -120,7 +120,7 @@ def _signed_policy_pair(
 
 def _timestamp_token(
     data, root, tsa, tsa_key, *, nonce, gen_time, accuracy,
-    policy_oid=ALLOWED_TSA_OID,
+    policy_oid=ALLOWED_TSA_OID, serial_number=None,
 ):
     tst_info = tsp.TSTInfo({
         "version": "v1",
@@ -129,7 +129,7 @@ def _timestamp_token(
             "hash_algorithm": {"algorithm": "sha256"},
             "hashed_message": hashlib.sha256(data).digest(),
         },
-        "serial_number": 1000 + nonce,
+        "serial_number": 1000 + nonce if serial_number is None else serial_number,
         "gen_time": gen_time,
         "accuracy": accuracy,
         "nonce": nonce,
@@ -197,6 +197,7 @@ def _fixture(
     policy_authority_id="tsa-test",
     policy_oids=(ALLOWED_TSA_OID,),
     token_policy_oids=None,
+    token_serial_numbers=None,
     tsa_policy_revoked=False,
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
@@ -206,6 +207,7 @@ def _fixture(
     token_times = token_times or SEAL_TIMES
     declared_times = declared_times or token_times
     token_policy_oids = token_policy_oids or (ALLOWED_TSA_OID, ALLOWED_TSA_OID)
+    token_serial_numbers = token_serial_numbers or (None, None)
 
     issuer_private = Ed25519PrivateKey.generate()
     issuer_public = issuer_private.public_key().public_bytes(
@@ -250,6 +252,7 @@ def _fixture(
             gen_time=token_gen_time,
             accuracy=accuracy,
             policy_oid=token_policy_oids[index],
+            serial_number=token_serial_numbers[index],
         )
         proof_digest = hashlib.sha256(token).hexdigest()
         proof["proof_sha256"] = proof_digest
@@ -360,6 +363,21 @@ class TestSignedRootRFC3161OutputSealIntegrationV1(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "duplicate event IDs"):
             _inspect(fixture, output_seal_timestamp_evidence=(first, duplicate))
+
+    def test_same_tsa_cannot_reuse_rfc3161_serial_across_output_seals(self):
+        fixture = _fixture(
+            accuracy={"seconds": 1},
+            token_serial_numbers=(424242, 424242),
+        )
+        first, second = fixture["evidence"]
+        self.assertNotEqual(first.expected_nonce, second.expected_nonce)
+        self.assertNotEqual(
+            first.token_der,
+            second.token_der,
+            "the two timestamp tokens must remain distinct",
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate RFC3161 serial"):
+            _inspect(fixture)
 
     def test_receipt_authority_must_be_present_in_root_signed_tsa_policy(self):
         fixture = _fixture(policy_authority_id="different-authority")
