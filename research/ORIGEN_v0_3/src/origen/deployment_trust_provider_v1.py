@@ -686,6 +686,12 @@ def _external_evidence_advance_copy(
         if type(statement) is not bytes or not statement:
             raise ValueError("each raw witness statement must be non-empty exact bytes")
         total_bytes += len(statement)
+    if len(set(copied.raw_witness_statement_bytes)) != len(
+        copied.raw_witness_statement_bytes
+    ):
+        raise ValueError(
+            "raw_witness_statement_bytes contains duplicate exact witness statement bytes"
+        )
 
     for field, pairs in (
         ("raw_artifact_bytes_by_sha256", copied.raw_artifact_bytes_by_sha256),

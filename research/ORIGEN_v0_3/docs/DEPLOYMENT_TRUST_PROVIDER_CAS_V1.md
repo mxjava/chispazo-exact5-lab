@@ -503,6 +503,15 @@ advance candidate. All witness batches must expose one exact registry sequence
 and one exact registry-byte digest. The candidate binds the old and new checkpoint
 sizes, roots and byte digests plus the registry identity/version/digest.
 
+The full-evidence composition preserves overlapping witness batches for
+split-view comparison, then flattens their signed statements into the CAS
+envelope with exact-byte duplicates removed in first-seen order. Distinct
+statement bytes remain available for equivocation checks. The advance copier
+rejects a caller-supplied envelope that repeats exact statement bytes. This is
+not proof of distinct registered witness identities: the provider must still
+authenticate every statement and enforce quorum over distinct, authorized
+witness identities.
+
 The linearizable provider CAS must, in the same transaction as policy sequence,
 trusted-time watermark and nonce consumption:
 
