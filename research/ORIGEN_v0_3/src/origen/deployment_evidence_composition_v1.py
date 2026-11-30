@@ -516,11 +516,14 @@ def _inspect_custody_ledger_witness_with_deployment_provider_v1_using_provider(
         raw_new_checkpoint_bytes=raw_new_checkpoint_bytes,
         raw_consistency_proof_bytes=raw_consistency_proof_bytes,
         raw_registry_bytes=witness_observation_batches[0].raw_registry_bytes,
-        raw_witness_statement_bytes=tuple(
+        # Overlapping witness batches may repeat the exact same signed
+        # statement. Preserve first-seen order while carrying each exact byte
+        # string once; distinct statements (including conflicting views) remain.
+        raw_witness_statement_bytes=tuple(dict.fromkeys(
             statement
             for batch in witness_observation_batches
             for statement in batch.raw_witness_statement_bytes
-        ),
+        )),
         receipt_sha256=hashlib.sha256(original_receipt_bytes).hexdigest(),
         policy_envelope_sha256=policy_digest,
         raw_receipt_bytes=original_receipt_bytes,
