@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import secrets
 import json
 import hashlib
 import inspect
@@ -180,7 +181,77 @@ class SyntheticTrustProvider:
                     "provider timestamp nonce challenge is stale, expired, or already-consumed"
                 )
             return challenge
-    
+
+    def issue_timestamp_nonce_challenge(
+        self,
+        *,
+        expected_state_generation,
+        expected_trust_configuration_sha256,
+        expected_clock_sample_sha256,
+        policy_domain,
+        expected_state_backend_id,
+        expected_root_generation,
+        expected_physical_trust_context_generation,
+        expected_physical_trust_context_sha256,
+        earliest_trusted_time_utc,
+        latest_trusted_time_utc,
+        clock_sample_valid_until_utc,
+        include_nested_signature_bundle_timestamp_nonce,
+    ):
+        with self._commit_lock:
+            snapshot = self.snapshot
+            if (
+                expected_state_generation != snapshot.state_generation
+                or expected_trust_configuration_sha256 != _trust_configuration_sha256(snapshot)
+                or expected_clock_sample_sha256 != _clock_sample_sha256(snapshot)
+                or policy_domain != snapshot.policy_domain
+                or expected_state_backend_id != snapshot.state_backend_id
+                or expected_root_generation != snapshot.root_generation
+                or expected_physical_trust_context_generation
+                != snapshot.physical_trust_context_generation
+                or expected_physical_trust_context_sha256
+                != snapshot.physical_trust_context_sha256
+                or clock_sample_valid_until_utc != snapshot.clock_sample_valid_until_utc
+            ):
+                raise OSError("challenge issuance snapshot changed")
+            if type(include_nested_signature_bundle_timestamp_nonce) is not bool:
+                raise OSError("nested nonce request flag must be an exact boolean")
+            if self.pending_timestamp_nonce_challenge is not None:
+                raise OSError("a timestamp nonce challenge is already pending")
+            if (
+                type(earliest_trusted_time_utc) is not type(snapshot.trusted_time_utc)
+                or type(latest_trusted_time_utc) is not type(snapshot.trusted_time_utc)
+                or earliest_trusted_time_utc > latest_trusted_time_utc
+                or latest_trusted_time_utc >= clock_sample_valid_until_utc
+            ):
+                raise OSError("challenge issuance clock interval is invalid")
+
+            nonces = set()
+            while len(nonces) < (3 if include_nested_signature_bundle_timestamp_nonce else 2):
+                nonces.add(secrets.randbelow((1 << 63) - 1) + 1)
+            values = iter(sorted(nonces))
+            issued = TimestampNonceChallengeV1(
+                challenge_id="synthetic-issued-" + secrets.token_hex(12),
+                policy_domain=policy_domain,
+                state_backend_id=expected_state_backend_id,
+                policy_timestamp_nonce=next(values),
+                custody_timestamp_nonce=next(values),
+                state_generation=expected_state_generation,
+                root_generation=expected_root_generation,
+                physical_trust_context_generation=expected_physical_trust_context_generation,
+                physical_trust_context_sha256=expected_physical_trust_context_sha256,
+                issued_at_utc=earliest_trusted_time_utc,
+                expires_at_utc=min(
+                    latest_trusted_time_utc + timedelta(seconds=10),
+                    clock_sample_valid_until_utc,
+                ),
+                nested_signature_bundle_timestamp_nonce=(
+                    next(values) if include_nested_signature_bundle_timestamp_nonce else None
+                ),
+            )
+            self.pending_timestamp_nonce_challenge = issued
+            return issued
+
     def _consume_timestamp_nonce_challenge(self, challenge_id, *, consume_nested=False):
         challenge = self.pending_timestamp_nonce_challenge
         self.consumed_timestamp_nonce_challenge_ids.add(challenge_id)
@@ -556,6 +627,104 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         }
         args.update(overrides)
         return _inspect_receipt_with_deployment_trust_provider_using_provider(**args)
+
+    def test_public_nonce_challenge_issuance_fails_closed_without_bootstrap_provider(self):
+        from origen import deployment_trust_provider_v1 as provider_module
+
+        issue = getattr(provider_module, "issue_timestamp_nonce_challenge", None)
+        self.assertTrue(callable(issue), "public nonce-challenge issuance API is missing")
+        with patch(
+            "origen.deployment_trust_provider_bootstrap._load_deployment_trust_provider",
+            return_value=None,
+        ):
+            with self.assertRaisesRegex(
+                TrustProviderUnavailable,
+                "not out-of-band provisioned",
+            ):
+                issue()
+
+    def test_public_nonce_challenge_issuance_uses_signed_snapshot_and_persists_without_cas(self):
+        from origen import deployment_trust_provider_v1 as provider_module
+
+        issue = getattr(provider_module, "issue_timestamp_nonce_challenge", None)
+        self.assertTrue(callable(issue), "public nonce-challenge issuance API is missing")
+        base = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+            clock_uncertainty_ms=10,
+        )
+        snapshot = self.with_signed_sample(base)
+        self.provider.snapshot = snapshot
+
+        with patch(
+            "origen.deployment_trust_provider_bootstrap._load_deployment_trust_provider",
+            return_value=self.provider,
+        ):
+            challenge = issue(
+                include_nested_signature_bundle_timestamp_nonce=True
+            )
+
+        earliest = snapshot.trusted_time_utc - timedelta(milliseconds=10)
+        latest = snapshot.trusted_time_utc + timedelta(milliseconds=10)
+        self.assertEqual(challenge, self.provider.pending_timestamp_nonce_challenge)
+        self.assertEqual(challenge.policy_domain, snapshot.policy_domain)
+        self.assertEqual(challenge.state_backend_id, snapshot.state_backend_id)
+        self.assertEqual(challenge.state_generation, snapshot.state_generation)
+        self.assertEqual(challenge.root_generation, snapshot.root_generation)
+        self.assertEqual(
+            challenge.physical_trust_context_generation,
+            snapshot.physical_trust_context_generation,
+        )
+        self.assertEqual(
+            challenge.physical_trust_context_sha256,
+            snapshot.physical_trust_context_sha256,
+        )
+        self.assertLessEqual(challenge.issued_at_utc, earliest)
+        self.assertLess(latest, challenge.expires_at_utc)
+        self.assertLessEqual(
+            challenge.expires_at_utc,
+            snapshot.clock_sample_valid_until_utc,
+        )
+        self.assertIsNotNone(
+            challenge.nested_signature_bundle_timestamp_nonce
+        )
+        self.assertEqual(
+            len({
+                challenge.policy_timestamp_nonce,
+                challenge.custody_timestamp_nonce,
+                challenge.nested_signature_bundle_timestamp_nonce,
+            }),
+            3,
+        )
+        digest = compute_timestamp_nonce_challenge_sha256(challenge)
+        self.assertEqual(len(digest), 64)
+        self.assertEqual(self.provider.commit_count, 0)
+        self.assertEqual(self.provider.snapshot.state_generation, snapshot.state_generation)
+        self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
+
+    def test_public_nonce_challenge_issuance_rejects_provider_without_issue_method(self):
+        from origen import deployment_trust_provider_v1 as provider_module
+
+        issue = getattr(provider_module, "issue_timestamp_nonce_challenge", None)
+        self.assertTrue(callable(issue), "public nonce-challenge issuance API is missing")
+        read_only_provider = type(
+            "ReadOnlyProvider",
+            (),
+            {"read_snapshot": self.provider.read_snapshot},
+        )()
+        with patch(
+            "origen.deployment_trust_provider_bootstrap._load_deployment_trust_provider",
+            return_value=read_only_provider,
+        ):
+            with self.assertRaisesRegex(
+                TrustProviderUnavailable,
+                "issue_timestamp_nonce_challenge",
+            ):
+                issue()
+        self.assertEqual(self.provider.commit_count, 0)
+        self.assertIsNone(self.provider.pending_timestamp_nonce_challenge)
 
     def test_v2_external_evidence_advance_requires_provider_nonce_challenge_before_cas(self):
         self.snapshot = replace(
