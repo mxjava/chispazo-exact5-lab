@@ -67,7 +67,16 @@ def _hash_algorithm(name: object):
     return _SHA[name]()
 
 
+def _require_public_key_strength(public_key, label: str) -> None:
+    """Enforce this RFC3161 profile's minimum strength for RSA and EC keys."""
+    if isinstance(public_key, rsa.RSAPublicKey) and public_key.key_size < 2048:
+        raise ValueError(f"{label} RSA public key must be at least 2048 bits")
+    if isinstance(public_key, ec.EllipticCurvePublicKey) and public_key.key_size < 256:
+        raise ValueError(f"{label} EC public key must be at least 256 bits")
+
+
 def _verify_signature(public_key, signature: bytes, payload: bytes, algorithm, digest):
+    _require_public_key_strength(public_key, "TSA signer")
     try:
         if isinstance(public_key, rsa.RSAPublicKey):
             if algorithm != "rsassa_pkcs1v15":
@@ -92,6 +101,7 @@ def _verify_signature(public_key, signature: bytes, payload: bytes, algorithm, d
 
 
 def _verify_certificate_signature(cert: x509.Certificate, issuer_key) -> None:
+    _require_public_key_strength(issuer_key, "certificate issuer")
     params = cert.signature_algorithm_parameters
     digest = cert.signature_hash_algorithm
     if digest is not None and digest.name not in _SHA:
