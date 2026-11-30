@@ -36,6 +36,9 @@ from test_receipt_policy_integration_v3 import (
 )
 from test_rfc3161_tsa_verifier_v1 import _certs
 from test_trust_verifier_v1 import sign_document
+from unittest.mock import patch
+
+from origen.independent_trust_adapter import ProvenanceStatus
 
 TSA_POLICY_OID = "1.2.3.4.5"
 NESTED_NONCE = 71001
@@ -81,7 +84,12 @@ def _receipt_for_updated_manifest(raw_receipt, raw_manifest):
     return sign_document(document, private_key), public_key_bytes
 
 
-def _policy_with_receipt_and_physical_signers(physical, receipt_public_key_bytes):
+def _policy_with_receipt_and_physical_signers(
+    physical,
+    receipt_public_key_bytes,
+    *,
+    receipt_key_valid_until_utc="2027-01-01T00:00:00Z",
+):
     artifact_types = {
         item["sha256"]: item["artifact_type"]
         for item in physical["document"]["artifacts"]
@@ -120,6 +128,7 @@ def _policy_with_receipt_and_physical_signers(physical, receipt_public_key_bytes
         })
     return signed_v3_policy(
         receipt_public_key_bytes,
+        issuer_key_valid_until_utc=receipt_key_valid_until_utc,
         additional_issuer_keys=additional_keys,
     )
 
@@ -206,6 +215,98 @@ def _signed_token_with_shared_tsa(
 
 
 class ClassicReceiptNestedTimestampV2SerialUniquenessTests(unittest.TestCase):
+    def _verify_historical_receipt_key_case(self, *, key_valid_until_utc: str):
+        physical, raw_receipt, _ = real_signed_case()
+        _resign_physical_manifest_v3(physical)
+        raw_receipt, receipt_public_key_bytes = _receipt_for_updated_manifest(
+            raw_receipt,
+            physical["raw_manifest_bytes"],
+        )
+        policy_bytes, root_public_key_bytes = _policy_with_receipt_and_physical_signers(
+            physical,
+            receipt_public_key_bytes,
+            receipt_key_valid_until_utc=key_valid_until_utc,
+        )
+        nested_bundle = canonical_nested_signature_bundle_timestamp_payload_v1(
+            physical["raw_manifest_bytes"],
+            policy_bytes,
+            physical["artifact_bytes_by_sha256"],
+            physical["signature_bytes_by_sha256"],
+        )
+
+        root, tsa, tsa_key = _certs(gen_time=NESTED_GEN_TIME)
+        root_der = root.public_bytes(serialization.Encoding.DER)
+        nested_token = _signed_token_with_shared_tsa(
+            nested_bundle,
+            root=root,
+            tsa=tsa,
+            tsa_key=tsa_key,
+            gen_time=NESTED_GEN_TIME,
+            nonce=NESTED_NONCE,
+            serial_number=91001,
+        )
+        receipt_bundle = canonical_classic_receipt_nested_timestamp_payload_v2(
+            raw_receipt,
+            nested_bundle,
+            nested_token,
+            manifest_sha256=hashlib.sha256(
+                physical["raw_manifest_bytes"]
+            ).hexdigest(),
+            policy_envelope_sha256=hashlib.sha256(policy_bytes).hexdigest(),
+        )
+        receipt_token = _signed_token_with_shared_tsa(
+            receipt_bundle,
+            root=root,
+            tsa=tsa,
+            tsa_key=tsa_key,
+            gen_time=RECEIPT_GEN_TIME,
+            nonce=RECEIPT_NONCE,
+            serial_number=91002,
+        )
+        return (
+            raw_receipt,
+            verify_classic_receipt_nested_timestamp_v2(
+                raw_receipt,
+                physical["raw_manifest_bytes"],
+                policy_bytes,
+                physical["artifact_bytes_by_sha256"],
+                physical["signature_bytes_by_sha256"],
+                nested_token,
+                receipt_token,
+                pinned_root_public_key_bytes=root_public_key_bytes,
+                expected_root_key_id=ROOT_KEY_ID,
+                minimum_policy_sequence=POLICY_SEQUENCE,
+                pinned_tsa_root_certificate_der=root_der,
+                expected_tsa_root_sha256=hashlib.sha256(root_der).hexdigest(),
+                expected_tsa_policy_oid=TSA_POLICY_OID,
+                expected_nested_nonce=NESTED_NONCE,
+                expected_receipt_nonce=RECEIPT_NONCE,
+                verification_time=VERIFICATION_TIME,
+            )
+        )
+
+    def test_historical_receipt_key_rotation_is_accepted_when_timestamp_fits_validity(self):
+        raw_receipt, result = self._verify_historical_receipt_key_case(
+            key_valid_until_utc="2026-11-23T02:56:01Z",
+        )
+        self.assertEqual(result.receipt_sha256, hashlib.sha256(raw_receipt).hexdigest())
+        self.assertTrue(result.receipt_existence_preclose_verified)
+        self.assertEqual(result.status, "RECEIPT_AND_NESTED_EVIDENCE_TIMESTAMPED_NOT_AUTHENTICATED")
+
+    def test_receipt_timestamp_accuracy_upper_bound_must_not_cross_historical_key_expiry(self):
+        with patch(
+            "origen.classic_receipt_nested_timestamp_v2.verify_independent_provenance",
+            return_value=ProvenanceStatus.BLOCKED_PROVENANCE,
+        ) as public_gate:
+            with self.assertRaisesRegex(
+                ValueError,
+                "receipt timestamp accuracy upper bound exceeds receipt signer key expiry",
+            ):
+                self._verify_historical_receipt_key_case(
+                    key_valid_until_utc="2026-11-23T02:56:00Z",
+                )
+        public_gate.assert_not_called()
+
     def test_two_real_tokens_from_same_tsa_must_not_reuse_serial_number(self):
         physical, raw_receipt, _ = real_signed_case()
         _resign_physical_manifest_v3(physical)
