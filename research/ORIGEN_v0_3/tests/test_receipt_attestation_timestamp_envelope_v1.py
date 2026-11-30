@@ -36,6 +36,7 @@ def _make_envelope(
     token_gen_time=None,
     accuracy=None,
     policy_oid=ALLOWED_TSA_OID,
+    serial_number=None,
 ):
     receipt = json.loads(fixture["receipt_bytes"].decode("utf-8"))
     signature_bytes = base64.b64decode(
@@ -53,6 +54,7 @@ def _make_envelope(
         gen_time=signed_at if token_gen_time is None else token_gen_time,
         accuracy=accuracy,
         policy_oid=policy_oid,
+        serial_number=serial_number,
     )
     document = {
         "schema_version": SCHEMA_VERSION,
@@ -125,6 +127,19 @@ class TestDetachedReceiptAttestationTimestampEnvelopeV1(unittest.TestCase):
             "RECEIPT_ATTESTATION_RFC3161_TIMESTAMP_TOKEN_NOT_VERIFIED",
             result.root_and_output_seals.root_chain.remaining_blockers,
         )
+
+    def test_detached_receipt_timestamp_cannot_reuse_output_seal_serial_under_same_tsa(self):
+        fixture = _fixture(
+            accuracy={"seconds": 1},
+            token_serial_numbers=(424242, 424243),
+        )
+        envelope = _make_envelope(
+            fixture,
+            accuracy={"seconds": 1},
+            serial_number=424242,
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate RFC3161 serial"):
+            _inspect(fixture, envelope)
 
     def test_receipt_digest_must_bind_exact_original_bytes(self):
         fixture = _fixture(accuracy={"seconds": 1})
