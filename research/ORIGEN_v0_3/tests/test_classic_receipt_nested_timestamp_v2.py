@@ -18,7 +18,6 @@ from origen.receipt_policy_integration_v3 import (
     RECEIPT_ATTESTATION_ARTIFACT_TYPE,
     RECEIPT_ATTESTER_ROLE,
 )
-from origen.trust_policy_envelope_v3 import _build_verified_trust_policy_v3
 from origen.trust_verifier_v1 import (
     TrustPolicy,
     TrustedIssuerKey,
@@ -113,7 +112,7 @@ def make_case():
         ),
         attestation=SimpleNamespace(signed_at_utc="2026-11-28T20:55:00Z"),
     )
-    policy = _build_verified_trust_policy_v3(
+    policy = SimpleNamespace(
         policy=TrustPolicy(
             policy_version="v1",
             issuer_keys=(
