@@ -577,3 +577,28 @@ The timestamp challenge contract now supports an optional third nonce. When pres
 **Boundary:** this preflight is structural byte-binding only. It does not cryptographically verify the RFC 3161 token, TSA chain, policy OID, nested signatures, checkpoint signature, Merkle inclusion, consistency proof, revocation or institutional trust. The production provider must independently re-verify all exact V2 bytes against its own provisioned policy-TSA/log roots, nonce challenge, trusted clock and revocation/quorum state inside the CAS transaction. The repository still ships no production provider.
 
 `SQLiteReferenceExternalEvidenceCASV1` intentionally remains V1-only and rejects the V2 subtype: it is a local monotonic-watermark fixture and does not perform the required cryptographic re-verification. V1 callers and their byte envelope remain unchanged. The V2 composition has not yet been wired into the custody/ledger/witness provider entry point; production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
+
+## 16. V2 nested timestamp nonce is bound to the provider challenge
+
+When the application submits an exact `ExternalEvidenceAdvanceV2`, it must
+read the pending `TimestampNonceChallengeV1` from the same provider using the
+same snapshot's policy domain, backend ID, state generation, root generation,
+and physical-trust-context generation/digest. It must copy and revalidate the
+challenge, require its optional nested-signature-bundle nonce to be present and
+exactly equal to `nested_signature_bundle_timestamp_nonce` in the V2 advance,
+and require the complete trusted-time uncertainty interval to fall within the
+challenge issue/expiry interval. If the caller also supplies a challenge ID or
+digest, both must equal the provider-returned challenge. Missing, stale,
+mis-scoped, or mismatched challenges fail before compare-and-advance.
+
+The provider CAS must repeat the V2 nonce equality check against its
+authoritative pending challenge inside the same linearizable transaction. A
+V2 advance without both challenge ID and digest, or with a missing/mismatched
+third nonce, returns conflict without changing the state generation, accepted
+evidence watermark, or any consumed-nonce set. A successful V2 commit consumes
+the policy, custody, and nested-signature-bundle nonces together. V1 retains
+its two-nonce behavior and existing request envelope.
+
+This application check is not proof of provider authenticity or atomicity.
+The test provider is synthetic; a deployed provider must implement and
+independently verify these invariants in durable authoritative storage.
