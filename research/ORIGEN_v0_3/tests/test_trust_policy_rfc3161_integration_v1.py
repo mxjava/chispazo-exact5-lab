@@ -66,6 +66,7 @@ def _signed_policy_pair(
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
     authority_valid_from_utc=POLICY_NOT_BEFORE,
+    detached_authority_valid_from_utc=None,
 ):
     root_private = Ed25519PrivateKey.generate()
     root_public = root_private.public_key().public_bytes(
@@ -104,14 +105,28 @@ def _signed_policy_pair(
         "issued_at_utc": POLICY_ISSUED,
         "not_before_utc": POLICY_NOT_BEFORE,
         "expires_at_utc": POLICY_EXPIRES,
-        "authorities": [{
-            "authority_id": policy_authority_id,
-            "root_certificate_sha256": hashlib.sha256(tsa_root_der).hexdigest(),
-            "policy_oids": list(policy_oids),
-            "valid_from_utc": authority_valid_from_utc,
-            "valid_until_utc": POLICY_EXPIRES,
-            "revoked": tsa_policy_revoked,
-        }],
+        "authorities": [
+            {
+                "authority_id": policy_authority_id,
+                "root_certificate_sha256": hashlib.sha256(tsa_root_der).hexdigest(),
+                "policy_oids": list(policy_oids),
+                "valid_from_utc": authority_valid_from_utc,
+                "valid_until_utc": POLICY_EXPIRES,
+                "revoked": tsa_policy_revoked,
+            },
+            *(
+                [{
+                    "authority_id": "tsa-detached",
+                    "root_certificate_sha256": hashlib.sha256(tsa_root_der).hexdigest(),
+                    "policy_oids": list(policy_oids),
+                    "valid_from_utc": detached_authority_valid_from_utc,
+                    "valid_until_utc": POLICY_EXPIRES,
+                    "revoked": False,
+                }]
+                if detached_authority_valid_from_utc is not None
+                else []
+            ),
+        ],
         "signature": {"algorithm": "ed25519", "signature_b64": ""},
     }
     tsa_policy_bytes = _sign_envelope(tsa_policy, root_private)
@@ -201,6 +216,7 @@ def _fixture(
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
     authority_valid_from_utc=POLICY_NOT_BEFORE,
+    detached_authority_valid_from_utc=None,
 ):
     token_data_overrides = token_data_overrides or {}
     token_times = token_times or SEAL_TIMES
@@ -275,6 +291,7 @@ def _fixture(
         tsa_policy_sequence=tsa_policy_sequence,
         bound_policy_digest_override=bound_policy_digest_override,
         authority_valid_from_utc=authority_valid_from_utc,
+        detached_authority_valid_from_utc=detached_authority_valid_from_utc,
     )
     return {
         "receipt_bytes": receipt_bytes,
