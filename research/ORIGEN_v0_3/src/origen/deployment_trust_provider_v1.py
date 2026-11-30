@@ -290,7 +290,9 @@ class DeploymentTrustProvider(Protocol):
         and consume both policy/custody nonce values in this same linearizable
         transaction. For an ExternalEvidenceAdvanceV2, it must additionally
         require the challenge's nested-signature-bundle nonce to equal the
-        advance's exact nonce and consume all three nonce values atomically.
+        advance's exact nonce, independently verify that the raw nested RFC 3161
+        token contains that same nonce, and consume all three nonce values
+        atomically. The caller-supplied integer is not proof of token contents.
         It must reject a missing/mismatched V2 challenge, cross-backend/domain
         challenge use, and challenge or nonce reuse. It must compare
         expected_external_evidence_watermark_sha256
