@@ -149,6 +149,14 @@ class SyntheticTrustProvider:
             raise OSError("provider timestamp nonce challenge snapshot binding changed")
 
         current_time = self.commit_time_utc or self.snapshot.trusted_time_utc
+        uncertainty_ms = self.snapshot.clock_uncertainty_ms
+        if type(uncertainty_ms) is not int or uncertainty_ms < 0:
+            raise OSError("provider timestamp nonce challenge clock uncertainty is invalid")
+        try:
+            earliest = self.snapshot.trusted_time_utc - timedelta(milliseconds=uncertainty_ms)
+            latest = self.snapshot.trusted_time_utc + timedelta(milliseconds=uncertainty_ms)
+        except OverflowError as exc:
+            raise OSError("provider timestamp nonce challenge clock interval is invalid") from exc
         challenge_nonces = (
             challenge.policy_timestamp_nonce,
             challenge.custody_timestamp_nonce,
@@ -161,7 +169,9 @@ class SyntheticTrustProvider:
                 nonce in self.consumed_timestamp_nonce_values
                 for nonce in challenge_nonces
             )
+            or challenge.issued_at_utc > earliest
             or challenge.issued_at_utc > current_time
+            or latest >= challenge.expires_at_utc
             or current_time >= challenge.expires_at_utc
         ):
             raise OSError(
@@ -340,7 +350,10 @@ class SyntheticTrustProvider:
                 or challenge.root_generation != self.snapshot.root_generation
                 or challenge.physical_trust_context_generation != self.snapshot.physical_trust_context_generation
                 or challenge.physical_trust_context_sha256 != self.snapshot.physical_trust_context_sha256
-                or challenge.issued_at_utc > accepted_at_utc
+                or challenge.issued_at_utc
+                > accepted_at_utc - timedelta(milliseconds=clock_uncertainty_ms)
+                or accepted_at_utc + timedelta(milliseconds=clock_uncertainty_ms)
+                >= challenge.expires_at_utc
                 or (self.commit_time_utc or accepted_at_utc) >= challenge.expires_at_utc
             ):
                 return DeploymentTrustCommit(
@@ -926,6 +939,60 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             {401, 402},
         )
 
+    def test_read_timestamp_nonce_challenge_rejects_challenge_outside_full_clock_uncertainty_window(self):
+        cases = (
+            (
+                "issued-after-earliest",
+                NOW - timedelta(milliseconds=5),
+                NOW + timedelta(seconds=10),
+            ),
+            (
+                "expires-before-latest",
+                NOW - timedelta(seconds=10),
+                NOW + timedelta(milliseconds=5),
+            ),
+        )
+        for label, issued_at, expires_at in cases:
+            with self.subTest(boundary=label):
+                base_snapshot = replace(
+                    self.snapshot,
+                    physical_trust_context_generation=1,
+                    physical_trust_context_sha256="c" * 64,
+                    clock_uncertainty_ms=10,
+                )
+                snapshot = self.with_signed_sample(base_snapshot)
+                provider = SyntheticTrustProvider(snapshot)
+                challenge = TimestampNonceChallengeV1(
+                    challenge_id=f"synthetic-read-{label}-challenge",
+                    policy_domain=CLASSIC_POLICY_DOMAIN,
+                    state_backend_id=snapshot.state_backend_id,
+                    policy_timestamp_nonce=901 if label == "issued-after-earliest" else 1001,
+                    custody_timestamp_nonce=902 if label == "issued-after-earliest" else 1002,
+                    state_generation=snapshot.state_generation,
+                    root_generation=snapshot.root_generation,
+                    physical_trust_context_generation=1,
+                    physical_trust_context_sha256="c" * 64,
+                    issued_at_utc=issued_at,
+                    expires_at_utc=expires_at,
+                )
+                provider.pending_timestamp_nonce_challenge = challenge
+
+                with self.assertRaisesRegex(
+                    OSError, "stale, expired, or already-consumed"
+                ):
+                    provider.read_timestamp_nonce_challenge(
+                        policy_domain=CLASSIC_POLICY_DOMAIN,
+                        expected_state_backend_id=snapshot.state_backend_id,
+                        expected_state_generation=snapshot.state_generation,
+                        expected_root_generation=snapshot.root_generation,
+                        expected_physical_trust_context_generation=1,
+                        expected_physical_trust_context_sha256="c" * 64,
+                    )
+
+                self.assertEqual(provider.commit_count, 0)
+                self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+                self.assertEqual(provider.consumed_timestamp_nonce_values, set())
+
     def test_read_timestamp_nonce_challenge_rejects_expired_pending_challenge(self):
         self.snapshot = replace(
             self.snapshot,
@@ -995,6 +1062,71 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.commit_count, 0)
         self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
         self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
+
+    def test_compare_and_advance_rejects_challenge_outside_full_clock_uncertainty_window(self):
+        cases = (
+            (
+                "issued-after-earliest",
+                NOW - timedelta(milliseconds=5),
+                NOW + timedelta(seconds=10),
+            ),
+            (
+                "expires-before-latest",
+                NOW - timedelta(seconds=10),
+                NOW + timedelta(milliseconds=5),
+            ),
+        )
+        for label, issued_at, expires_at in cases:
+            with self.subTest(boundary=label):
+                base_snapshot = replace(
+                    self.snapshot,
+                    physical_trust_context_generation=1,
+                    physical_trust_context_sha256="c" * 64,
+                    clock_uncertainty_ms=10,
+                )
+                snapshot = self.with_signed_sample(base_snapshot)
+                provider = SyntheticTrustProvider(snapshot)
+                challenge = TimestampNonceChallengeV1(
+                    challenge_id=f"synthetic-{label}-challenge",
+                    policy_domain=CLASSIC_POLICY_DOMAIN,
+                    state_backend_id=snapshot.state_backend_id,
+                    policy_timestamp_nonce=701 if label == "issued-after-earliest" else 801,
+                    custody_timestamp_nonce=702 if label == "issued-after-earliest" else 802,
+                    state_generation=snapshot.state_generation,
+                    root_generation=snapshot.root_generation,
+                    physical_trust_context_generation=1,
+                    physical_trust_context_sha256="c" * 64,
+                    issued_at_utc=issued_at,
+                    expires_at_utc=expires_at,
+                )
+                provider.pending_timestamp_nonce_challenge = challenge
+
+                result = provider.compare_and_advance(
+                    expected_state_generation=snapshot.state_generation,
+                    expected_trust_configuration_sha256=_trust_configuration_sha256(snapshot),
+                    expected_clock_sample_sha256=_clock_sample_sha256(snapshot),
+                    policy_domain=CLASSIC_POLICY_DOMAIN,
+                    root_key_id=snapshot.root_key_id,
+                    root_generation=snapshot.root_generation,
+                    policy_sequence=POLICY_SEQUENCE,
+                    policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
+                    accepted_at_utc=NOW,
+                    clock_uncertainty_ms=10,
+                    expected_external_evidence_watermark_sha256=(
+                        _accepted_external_evidence_watermark_sha256(None)
+                    ),
+                    timestamp_nonce_challenge_id=challenge.challenge_id,
+                    timestamp_nonce_challenge_sha256=compute_timestamp_nonce_challenge_sha256(
+                        challenge
+                    ),
+                )
+
+                self.assertIs(result.outcome, TrustStateOutcome.CONFLICT)
+                self.assertEqual(result.state_generation, snapshot.state_generation)
+                self.assertEqual(provider.snapshot, snapshot)
+                self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+                self.assertEqual(provider.consumed_timestamp_nonce_values, set())
+                self.assertEqual(provider.commit_count, 1)
 
     def test_persisted_watermark_backend_mismatch_is_rejected_by_watermark_validator(self):
         watermark = ExternalEvidenceWatermarkV1(
