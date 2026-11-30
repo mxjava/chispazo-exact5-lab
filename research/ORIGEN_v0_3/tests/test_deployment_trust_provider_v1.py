@@ -477,6 +477,12 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         return _inspect_receipt_with_deployment_trust_provider_using_provider(**args)
 
     def test_v2_external_evidence_advance_requires_provider_nonce_challenge_before_cas(self):
+        self.snapshot = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+        )
+        self.provider.snapshot = self.snapshot
         advance = object.__new__(ExternalEvidenceAdvanceV2)
         object.__setattr__(advance, "raw_receipt_bytes", self.receipt_bytes)
         object.__setattr__(advance, "raw_policy_envelope_bytes", self.policy_bytes)
