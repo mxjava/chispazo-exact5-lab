@@ -2640,6 +2640,42 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
 
 
 
+    def test_provider_rejects_receipt_without_signed_role_authorization_before_cas(self):
+        receipt_key_authorization_is_wrong = "PHYSICAL-RECORDS-SIGNER"
+        new_root_private = Ed25519PrivateKey.generate()
+        unauthorized_policy_bytes, new_root_public = signed_v3_policy(
+            self.receipt_public_key,
+            role=receipt_key_authorization_is_wrong,
+            additional_issuer_keys=(
+                self.clock_policy_key_entry(),
+                self.operation_receipt_policy_key_entry(),
+            ),
+            root_private=new_root_private,
+        )
+        self.provider.snapshot = replace(
+            self.provider.snapshot,
+            root_public_key_bytes=new_root_public,
+        )
+        generation_before = self.provider.snapshot.state_generation
+        commits_before = self.provider.commit_count
+        original_compare_and_advance = self.provider.compare_and_advance
+        cas_calls = 0
+
+        def counted_compare_and_advance(**kwargs):
+            nonlocal cas_calls
+            cas_calls += 1
+            return original_compare_and_advance(**kwargs)
+
+        self.provider.compare_and_advance = counted_compare_and_advance
+        with self.assertRaisesRegex(ValueError, "role/artifact authorization"):
+            self.inspect(signed_policy_envelope_bytes=unauthorized_policy_bytes)
+
+        self.assertEqual(cas_calls, 0)
+        self.assertEqual(self.provider.commit_count, commits_before)
+        self.assertEqual(self.provider.snapshot.state_generation, generation_before)
+        self.assertEqual(self.provider.operation_commits, {})
+        self.assertEqual(self.provider.operation_receipt_records, {})
+
     def test_durable_replay_rejects_receipt_provisioning_record_mismatch(self):
         first = self.inspect()
         operation_id = first.operation_id_sha256
