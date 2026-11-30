@@ -42,6 +42,7 @@ class OutputSealTimestampInspection:
     proof_sha256: str
     signature_sha256: str
     token_sha256: str
+    serial_number: int
     tsa_policy_oid: str
     gen_time_utc: datetime
     accuracy_microseconds: int
@@ -265,6 +266,7 @@ def inspect_signed_root_attestation_chain_with_output_seal_timestamps(
                 proof_sha256=token_sha256,
                 signature_sha256=signature_sha256,
                 token_sha256=timestamp.token_sha256,
+                serial_number=timestamp.serial_number,
                 tsa_policy_oid=timestamp.policy_oid,
                 gen_time_utc=timestamp.gen_time_utc,
                 accuracy_microseconds=timestamp.accuracy_microseconds,
