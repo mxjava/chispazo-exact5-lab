@@ -49,6 +49,7 @@ def signed_v3_policy(
     policy_domain=CLASSIC_PHYSICAL_POLICY_DOMAIN,
     root_private=None,
     issuer_key_id=ISSUER_KEY_ID,
+    issuer_key_valid_until_utc="2027-01-01T00:00:00Z",
     issued_at_utc="2026-11-22T00:00:00Z",
     not_before_utc="2026-11-22T00:00:00Z",
     expires_at_utc="2026-12-01T00:00:00Z",
@@ -72,7 +73,7 @@ def signed_v3_policy(
                 "key_id": issuer_key_id,
                 "public_key_b64": base64.b64encode(receipt_public_key_bytes).decode("ascii"),
                 "valid_from_utc": "2026-01-01T00:00:00Z",
-                "valid_until_utc": "2027-01-01T00:00:00Z",
+                "valid_until_utc": issuer_key_valid_until_utc,
                 "revoked": False,
                 "authorizations": [
                     {
