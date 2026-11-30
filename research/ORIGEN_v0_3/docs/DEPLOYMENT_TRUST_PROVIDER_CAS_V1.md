@@ -578,7 +578,7 @@ The timestamp challenge contract now supports an optional third nonce. When pres
 
 `SQLiteReferenceExternalEvidenceCASV1` intentionally remains V1-only and rejects the V2 subtype: it is a local monotonic-watermark fixture and does not perform the required cryptographic re-verification. V1 callers and their byte envelope remain unchanged. The V2 composition has not yet been wired into the custody/ledger/witness provider entry point; production remains `BLOCKED / RESEARCH_ONLY_NO_EDGE`.
 
-## 16. V2 nested timestamp nonce is bound to the provider challenge
+## 17. V2 nested timestamp nonce is bound to the provider challenge
 
 Before requesting the nested RFC 3161 timestamp, the evidence producer
 must obtain the pending `TimestampNonceChallengeV1` from the provider and use
