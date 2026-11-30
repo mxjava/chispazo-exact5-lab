@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from asn1crypto import cms, tsp, x509 as asn1_x509
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID, ObjectIdentifier
 
 from origen.rfc3161_tsa_verifier_v1 import verify_rfc3161_timestamp_token
@@ -19,6 +19,23 @@ DATA = b"synthetic physical evidence artifact"
 
 def _name(common_name):
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
+
+
+def _private_key(kind, size):
+    if kind == "rsa":
+        return rsa.generate_private_key(public_exponent=65537, key_size=size)
+    if kind == "ec":
+        curves = {
+            192: ec.SECP192R1,
+            224: ec.SECP224R1,
+            256: ec.SECP256R1,
+            384: ec.SECP384R1,
+            521: ec.SECP521R1,
+        }
+        if size not in curves:
+            raise ValueError("unsupported synthetic EC curve size")
+        return ec.generate_private_key(curves[size]())
+    raise ValueError("unsupported synthetic key kind")
 
 
 def _certs(
@@ -38,8 +55,14 @@ def _certs(
     include_intermediate=False,
     intermediate_not_valid_before=None,
     intermediate_not_valid_after=None,
+    root_key_kind="rsa",
+    root_key_size=2048,
+    intermediate_key_kind="rsa",
+    intermediate_key_size=2048,
+    tsa_key_kind="rsa",
+    tsa_key_size=2048,
 ):
-    root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    root_key = _private_key(root_key_kind, root_key_size)
     root_name = root_subject_name or _name("Synthetic TSA Root")
     root_builder = (
         x509.CertificateBuilder()
@@ -85,7 +108,7 @@ def _certs(
     tsa_issuer_key = root_key
     tsa_issuer_name = root.subject
     if include_intermediate:
-        intermediate_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        intermediate_key = _private_key(intermediate_key_kind, intermediate_key_size)
         intermediate = (
             x509.CertificateBuilder()
             .subject_name(_name("Synthetic TSA Intermediate"))
@@ -115,7 +138,7 @@ def _certs(
         tsa_issuer_key = intermediate_key
         tsa_issuer_name = intermediate.subject
 
-    tsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    tsa_key = _private_key(tsa_key_kind, tsa_key_size)
     tsa_builder = (
         x509.CertificateBuilder()
         .subject_name(_name("Synthetic TSA"))
@@ -188,6 +211,12 @@ def _token(
     include_intermediate=False,
     intermediate_not_valid_before=None,
     intermediate_not_valid_after=None,
+    root_key_kind="rsa",
+    root_key_size=2048,
+    intermediate_key_kind="rsa",
+    intermediate_key_size=2048,
+    tsa_key_kind="rsa",
+    tsa_key_size=2048,
 ):
     cert_values = _certs(
         critical_eku=critical_eku,
@@ -205,6 +234,12 @@ def _token(
         include_intermediate=include_intermediate,
         intermediate_not_valid_before=intermediate_not_valid_before,
         intermediate_not_valid_after=intermediate_not_valid_after,
+        root_key_kind=root_key_kind,
+        root_key_size=root_key_size,
+        intermediate_key_kind=intermediate_key_kind,
+        intermediate_key_size=intermediate_key_size,
+        tsa_key_kind=tsa_key_kind,
+        tsa_key_size=tsa_key_size,
     )
     if include_intermediate:
         root, tsa, tsa_key, intermediate = cert_values
@@ -334,7 +369,18 @@ def _token(
         }))
 
     attrs = cms.CMSAttributes(attrs_list)
-    signature = tsa_key.sign(attrs.untag().dump(), padding.PKCS1v15(), hashes.SHA256())
+    if isinstance(tsa_key, rsa.RSAPrivateKey):
+        signature = tsa_key.sign(
+            attrs.untag().dump(), padding.PKCS1v15(), hashes.SHA256()
+        )
+        signature_algorithm = "rsassa_pkcs1v15"
+    elif isinstance(tsa_key, ec.EllipticCurvePrivateKey):
+        signature = tsa_key.sign(
+            attrs.untag().dump(), ec.ECDSA(hashes.SHA256())
+        )
+        signature_algorithm = "ecdsa"
+    else:
+        raise ValueError("unsupported synthetic TSA signer key")
     if tamper_signature:
         signature = bytes([signature[0] ^ 1]) + signature[1:]
     signer = cms.SignerInfo({
@@ -347,7 +393,7 @@ def _token(
         },
         "digest_algorithm": {"algorithm": "sha256"},
         "signed_attrs": attrs,
-        "signature_algorithm": {"algorithm": "rsassa_pkcs1v15"},
+        "signature_algorithm": {"algorithm": signature_algorithm},
         "signature": signature,
     })
     encap = cms.EncapsulatedContentInfo({
@@ -403,6 +449,56 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
         self.assertEqual(result.verification_clock_source, "CALLER_SUPPLIED_UNAUTHENTICATED")
         self.assertEqual(result.revocation_status, "NOT_CHECKED")
         self.assertEqual(result.provenance_status, "BLOCKED_PROVENANCE")
+
+    def test_ec_256_bit_signer_intermediate_and_root_remain_supported(self):
+        token, root_der = _token(
+            include_intermediate=True,
+            root_key_kind="ec",
+            root_key_size=256,
+            intermediate_key_kind="ec",
+            intermediate_key_size=256,
+            tsa_key_kind="ec",
+            tsa_key_size=256,
+        )
+        result = _verify(token, root_der)
+        self.assertEqual(result.provenance_status, "BLOCKED_PROVENANCE")
+
+    def test_rsa_tsa_signer_below_2048_bits_is_rejected(self):
+        token, root_der = _token(tsa_key_size=1024)
+        with self.assertRaisesRegex(ValueError, "RSA public key must be at least 2048 bits"):
+            _verify(token, root_der)
+
+    def test_rsa_tsa_intermediate_below_2048_bits_is_rejected(self):
+        token, root_der = _token(
+            include_intermediate=True,
+            intermediate_key_size=1024,
+        )
+        with self.assertRaisesRegex(ValueError, "RSA public key must be at least 2048 bits"):
+            _verify(token, root_der)
+
+    def test_rsa_pinned_root_below_2048_bits_is_rejected(self):
+        token, root_der = _token(root_key_size=1024)
+        with self.assertRaisesRegex(ValueError, "RSA public key must be at least 2048 bits"):
+            _verify(token, root_der)
+
+    def test_ec_tsa_signer_below_256_bits_is_rejected(self):
+        token, root_der = _token(tsa_key_kind="ec", tsa_key_size=192)
+        with self.assertRaisesRegex(ValueError, "EC public key must be at least 256 bits"):
+            _verify(token, root_der)
+
+    def test_ec_tsa_intermediate_below_256_bits_is_rejected(self):
+        token, root_der = _token(
+            include_intermediate=True,
+            intermediate_key_kind="ec",
+            intermediate_key_size=192,
+        )
+        with self.assertRaisesRegex(ValueError, "EC public key must be at least 256 bits"):
+            _verify(token, root_der)
+
+    def test_ec_pinned_root_below_256_bits_is_rejected(self):
+        token, root_der = _token(root_key_kind="ec", root_key_size=192)
+        with self.assertRaisesRegex(ValueError, "EC public key must be at least 256 bits"):
+            _verify(token, root_der)
 
     def test_non_v1_tstinfo_version_is_rejected(self):
         token, root_der = _token(tst_version=2)
