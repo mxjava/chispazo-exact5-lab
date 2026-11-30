@@ -232,9 +232,18 @@ def inspect_signed_root_attestation_chain_with_output_seal_timestamps(
             raise ValueError(
                 "RFC3161 accuracy is absent; strict pre-close time bound cannot be established"
             )
-        upper_time_bound = timestamp.gen_time_utc + timedelta(
+        accuracy_delta = timedelta(
             microseconds=timestamp.accuracy_microseconds
         )
+        lower_time_bound = timestamp.gen_time_utc - accuracy_delta
+        upper_time_bound = timestamp.gen_time_utc + accuracy_delta
+        if (
+            lower_time_bound < authority.valid_from_utc
+            or upper_time_bound > authority.valid_until_utc
+        ):
+            raise ValueError(
+                "RFC3161 accuracy interval is outside TSA authority policy validity interval"
+            )
         if upper_time_bound >= close_at:
             raise ValueError(
                 "RFC3161 genTime plus accuracy is not strictly before the Classic draw close"
