@@ -698,15 +698,39 @@ class RFC3161TimestampVerifierTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _verify(token + b"\x00", root_der)
 
-    def test_submicrosecond_gen_time_cannot_round_inside_signer_certificate_validity(self):
-        # GeneralizedTime permits precision finer than datetime's microseconds.
-        # asn1crypto rounds .0000004 seconds down to the exact certificate
-        # notAfter second; a zero-accuracy token must not thereby pass.
+    def test_submicrosecond_gen_time_is_accepted_with_conservative_accuracy(self):
+        # RFC 3161 DER GeneralizedTime may carry precision finer than datetime's
+        # microseconds. Preserve it and widen the returned interval conservatively.
+        token, root_der = _token(
+            gen_time=GEN_TIME,
+            gen_time_der="20261125055500.1234567Z",
+            accuracy={"seconds": 0},
+        )
+        result = _verify(token, root_der)
+        self.assertEqual(result.accuracy_microseconds, 1)
+
+    def test_submicrosecond_gen_time_cannot_round_inside_signer_certificate_not_after(self):
+        # .0000004 seconds after notAfter rounds to the boundary in datetime.
+        # Parser slack must still reject it.
         token, root_der = _token(
             gen_time=GEN_TIME,
             gen_time_der="20261125055500.0000004Z",
             accuracy={"seconds": 0},
             tsa_not_valid_after=GEN_TIME,
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            "TSA signer certificate is not valid for full RFC3161 accuracy interval",
+        ):
+            _verify(token, root_der)
+
+    def test_submicrosecond_gen_time_cannot_round_inside_signer_certificate_not_before(self):
+        # .9999996 in the preceding second rounds up to notBefore.
+        token, root_der = _token(
+            gen_time=GEN_TIME,
+            gen_time_der="20261125055459.9999996Z",
+            accuracy={"seconds": 0},
+            tsa_not_valid_before=GEN_TIME,
         )
         with self.assertRaisesRegex(
             ValueError,
