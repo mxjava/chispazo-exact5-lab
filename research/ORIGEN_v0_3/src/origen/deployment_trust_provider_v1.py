@@ -28,7 +28,11 @@ from .independent_trust_adapter import (
     _verify_independent_provenance_with_explicit_context,
 )
 from .physical_trust_context_v1 import PhysicalTrustContextV1
-from .timestamp_nonce_challenge_v1 import TimestampNonceChallengeV1
+from .timestamp_nonce_challenge_v1 import (
+    TimestampNonceChallengeV1,
+    copy_timestamp_nonce_challenge,
+    timestamp_nonce_challenge_sha256 as timestamp_nonce_challenge_digest,
+)
 from .trust_policy_envelope_v1 import (
     MAX_POLICY_BYTES,
     MAX_POLICY_SEQUENCE,
@@ -283,9 +287,15 @@ class DeploymentTrustProvider(Protocol):
         When challenge fields are present, the backend must look up its own
         pending challenge, recompute the exact digest, verify the same policy
         domain, backend identity, state generation and trust configuration,
-        and consume both nonce values in this same linearizable transaction.
-        It must reject cross-backend/domain challenge use and challenge or
-        nonce reuse. It must compare expected_external_evidence_watermark_sha256
+        and consume both policy/custody nonce values in this same linearizable
+        transaction. For an ExternalEvidenceAdvanceV2, it must additionally
+        require the challenge's nested-signature-bundle nonce to equal the
+        advance's exact nonce, independently verify that the raw nested RFC 3161
+        token contains that same nonce, and consume all three nonce values
+        atomically. The caller-supplied integer is not proof of token contents.
+        It must reject a missing/mismatched V2 challenge, cross-backend/domain
+        challenge use, and challenge or nonce reuse. It must compare
+        expected_external_evidence_watermark_sha256
         with authoritative state and, when an advance is supplied, atomically
         require the exact old checkpoint to equal the accepted checkpoint,
         the new checkpoint to advance monotonically, and the registry sequence /
@@ -1336,6 +1346,67 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
     )
     if provenance is not ProvenanceStatus.BLOCKED_PROVENANCE:
         raise RuntimeError("independent provenance gate returned an unsupported non-blocked status")
+
+    if type(external_evidence_advance) is ExternalEvidenceAdvanceV2:
+        if (
+            snapshot.physical_trust_context_generation is None
+            or snapshot.physical_trust_context_sha256 is None
+        ):
+            raise ValueError(
+                "V2 external evidence advance requires a provider-bound physical trust context"
+            )
+        read_challenge = getattr(provider, "read_timestamp_nonce_challenge", None)
+        if not callable(read_challenge):
+            raise TrustProviderUnavailable(
+                "V2 external evidence advance requires a provider-issued timestamp nonce challenge"
+            )
+        try:
+            raw_challenge = read_challenge(
+                policy_domain=CLASSIC_POLICY_DOMAIN,
+                expected_state_backend_id=snapshot.state_backend_id,
+                expected_state_generation=snapshot.state_generation,
+                expected_root_generation=snapshot.root_generation,
+                expected_physical_trust_context_generation=(
+                    snapshot.physical_trust_context_generation
+                ),
+                expected_physical_trust_context_sha256=(
+                    snapshot.physical_trust_context_sha256
+                ),
+            )
+            challenge = copy_timestamp_nonce_challenge(raw_challenge)
+        except Exception as exc:
+            raise TrustProviderUnavailable(
+                "V2 external evidence advance requires a provider-issued timestamp nonce challenge"
+            ) from exc
+
+        if (
+            challenge.policy_domain != CLASSIC_POLICY_DOMAIN
+            or challenge.state_backend_id != snapshot.state_backend_id
+            or challenge.state_generation != snapshot.state_generation
+            or challenge.root_generation != snapshot.root_generation
+            or challenge.physical_trust_context_generation
+            != snapshot.physical_trust_context_generation
+            or challenge.physical_trust_context_sha256
+            != snapshot.physical_trust_context_sha256
+            or challenge.nested_signature_bundle_timestamp_nonce
+            != external_evidence_advance.nested_signature_bundle_timestamp_nonce
+            or challenge.issued_at_utc > earliest
+            or latest >= challenge.expires_at_utc
+        ):
+            raise ValueError(
+                "V2 nested signature bundle timestamp nonce or provider challenge binding is invalid"
+            )
+
+        provider_challenge_sha256 = timestamp_nonce_challenge_digest(challenge)
+        if timestamp_nonce_challenge_id is not None and (
+            timestamp_nonce_challenge_id != challenge.challenge_id
+            or timestamp_nonce_challenge_sha256 != provider_challenge_sha256
+        ):
+            raise ValueError(
+                "caller-supplied timestamp nonce challenge differs from the provider-issued challenge"
+            )
+        timestamp_nonce_challenge_id = challenge.challenge_id
+        timestamp_nonce_challenge_sha256 = provider_challenge_sha256
 
     try:
         supplied_commit = compare_and_advance(
