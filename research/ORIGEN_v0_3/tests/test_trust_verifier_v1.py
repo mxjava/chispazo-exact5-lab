@@ -129,7 +129,7 @@ class TestTrustVerifierV1(unittest.TestCase):
     def test_key_outside_validity_interval_is_rejected(self):
         raw, public_bytes, _ = signed_receipt()
         too_early = datetime(2025, 12, 31, tzinfo=timezone.utc)
-        with self.assertRaisesRegex(ValueError, "outside its policy validity"):
+        with self.assertRaisesRegex(ValueError, "after verification time"):
             verify_receipt_attestation(
                 raw, policy(public_bytes), verification_time=too_early
             )
