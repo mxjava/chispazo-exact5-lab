@@ -63,32 +63,6 @@ class VerifiedTrustPolicyV3:
         )
 
 
-def _build_verified_trust_policy_v3(
-    *,
-    policy: TrustPolicy,
-    policy_domain: str,
-    policy_sequence: int,
-    root_key_id: str,
-    envelope_sha256: str,
-    issued_at_utc: datetime,
-    not_before_utc: datetime,
-    expires_at_utc: datetime,
-    key_authorizations: tuple[tuple[str, str, str, tuple[str, ...]], ...],
-) -> VerifiedTrustPolicyV3:
-    result = object.__new__(VerifiedTrustPolicyV3)
-    object.__setattr__(result, "policy", policy)
-    object.__setattr__(result, "policy_domain", policy_domain)
-    object.__setattr__(result, "policy_sequence", policy_sequence)
-    object.__setattr__(result, "root_key_id", root_key_id)
-    object.__setattr__(result, "envelope_sha256", envelope_sha256)
-    object.__setattr__(result, "issued_at_utc", issued_at_utc)
-    object.__setattr__(result, "not_before_utc", not_before_utc)
-    object.__setattr__(result, "expires_at_utc", expires_at_utc)
-    object.__setattr__(result, "key_authorizations", key_authorizations)
-    object.__setattr__(result, "_verification_marker", _VERIFIED_TRUST_POLICY_V3_MARKER)
-    return result
-
-
 def _require_verified_trust_policy_v3(value: object) -> VerifiedTrustPolicyV3:
     if type(value) is not VerifiedTrustPolicyV3:
         raise TypeError("policy must be an exact VerifiedTrustPolicyV3")
@@ -295,14 +269,20 @@ def verify_signed_trust_policy_v3(
     except (InvalidSignature, ValueError) as exc:
         raise ValueError("trust-policy root signature verification failed") from exc
 
-    return _build_verified_trust_policy_v3(
-        policy=TrustPolicy(policy_version=policy_version, issuer_keys=tuple(trusted_keys)),
-        policy_domain=actual_domain,
-        policy_sequence=sequence,
-        root_key_id=root_key_id,
-        envelope_sha256=hashlib.sha256(raw).hexdigest(),
-        issued_at_utc=issued,
-        not_before_utc=not_before,
-        expires_at_utc=expires,
-        key_authorizations=tuple(authorizations),
+    result = object.__new__(VerifiedTrustPolicyV3)
+    object.__setattr__(
+        result, "policy",
+        TrustPolicy(policy_version=policy_version, issuer_keys=tuple(trusted_keys)),
     )
+    object.__setattr__(result, "policy_domain", actual_domain)
+    object.__setattr__(result, "policy_sequence", sequence)
+    object.__setattr__(result, "root_key_id", root_key_id)
+    object.__setattr__(result, "envelope_sha256", hashlib.sha256(raw).hexdigest())
+    object.__setattr__(result, "issued_at_utc", issued)
+    object.__setattr__(result, "not_before_utc", not_before)
+    object.__setattr__(result, "expires_at_utc", expires)
+    object.__setattr__(result, "key_authorizations", tuple(authorizations))
+    object.__setattr__(
+        result, "_verification_marker", _VERIFIED_TRUST_POLICY_V3_MARKER
+    )
+    return result
