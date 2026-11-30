@@ -255,22 +255,43 @@ class SQLiteTimestampNonceChallengeJournalV1:
     def _initialize(self) -> None:
         connection = self._connect()
         try:
-            mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
-            if type(mode) is not str or mode.lower() != "wal":
-                raise NonceChallengeJournalError(
-                    "SQLite WAL mode is required for the durable nonce journal"
-                )
+            # Check database ownership before changing persistent journal mode.
+            # An unclaimed SQLite file is a valid bootstrap target only when it
+            # has no application schema objects and no schema version.
             application_id = connection.execute(
                 "PRAGMA application_id"
             ).fetchone()[0]
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
             if application_id not in (0, _APPLICATION_ID):
                 raise NonceChallengeJournalError(
                     "SQLite file belongs to a different application"
                 )
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, _SCHEMA_VERSION):
                 raise NonceChallengeJournalError(
                     "unsupported SQLite nonce-journal schema version"
+                )
+            if application_id == 0:
+                if version != 0:
+                    raise NonceChallengeJournalError(
+                        "SQLite schema version is set without the ORIGEN application ID"
+                    )
+                existing_objects = connection.execute(
+                    """
+                    SELECT name FROM sqlite_master
+                    WHERE type IN ('table', 'index', 'view', 'trigger')
+                      AND name NOT LIKE 'sqlite_%'
+                    ORDER BY name
+                    """
+                ).fetchall()
+                if existing_objects:
+                    raise NonceChallengeJournalError(
+                        "unowned SQLite database is not empty"
+                    )
+
+            mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+            if type(mode) is not str or mode.lower() != "wal":
+                raise NonceChallengeJournalError(
+                    "SQLite WAL mode is required for the durable nonce journal"
                 )
 
             connection.execute("BEGIN IMMEDIATE")
