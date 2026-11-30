@@ -2081,5 +2081,113 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 )
 
 
+
+    def test_read_timestamp_nonce_challenge_waits_for_concurrent_cas_and_rechecks_generation(self):
+        snapshot = replace(
+            self.snapshot,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+        )
+        self.provider.snapshot = snapshot
+        challenge = TimestampNonceChallengeV1(
+            challenge_id="synthetic-read-racing-cas",
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            state_backend_id=snapshot.state_backend_id,
+            policy_timestamp_nonce=1301,
+            custody_timestamp_nonce=1302,
+            state_generation=snapshot.state_generation,
+            root_generation=snapshot.root_generation,
+            physical_trust_context_generation=1,
+            physical_trust_context_sha256="c" * 64,
+            issued_at_utc=NOW - timedelta(seconds=1),
+            expires_at_utc=NOW + timedelta(seconds=10),
+        )
+        self.provider.pending_timestamp_nonce_challenge = challenge
+
+        underlying_lock = self.provider._commit_lock
+        underlying_lock.acquire()
+
+        class ObservedLock:
+            def __init__(self, lock):
+                self.lock = lock
+                self.acquire_attempted = threading.Event()
+
+            def __enter__(self):
+                self.acquire_attempted.set()
+                self.lock.acquire()
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                self.lock.release()
+
+        observed_lock = ObservedLock(underlying_lock)
+        self.provider._commit_lock = observed_lock
+        started = threading.Event()
+        finished = threading.Event()
+        result = {}
+
+        def read_challenge():
+            started.set()
+            try:
+                result["challenge"] = self.provider.read_timestamp_nonce_challenge(
+                    policy_domain=CLASSIC_POLICY_DOMAIN,
+                    expected_state_backend_id=snapshot.state_backend_id,
+                    expected_state_generation=snapshot.state_generation,
+                    expected_root_generation=snapshot.root_generation,
+                    expected_physical_trust_context_generation=1,
+                    expected_physical_trust_context_sha256="c" * 64,
+                )
+            except BaseException as exc:
+                result["error"] = exc
+            finally:
+                finished.set()
+
+        worker = threading.Thread(target=read_challenge, daemon=True)
+        worker.start()
+        commit = None
+        try:
+            self.assertTrue(started.wait(timeout=2))
+            lock_attempted = observed_lock.acquire_attempted.wait(timeout=2)
+            finished_before_cas = finished.is_set()
+            # Execute the provider's actual CAS critical-section body while
+            # holding the same lock, simulating a concurrent generation winner.
+            commit = self.provider._compare_and_advance_locked(
+                expected_state_generation=snapshot.state_generation,
+                expected_trust_configuration_sha256=_trust_configuration_sha256(snapshot),
+                expected_clock_sample_sha256=_clock_sample_sha256(snapshot),
+                policy_domain=CLASSIC_POLICY_DOMAIN,
+                root_key_id=snapshot.root_key_id,
+                root_generation=snapshot.root_generation,
+                policy_sequence=POLICY_SEQUENCE,
+                policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
+                accepted_at_utc=NOW,
+                clock_uncertainty_ms=0,
+                expected_external_evidence_watermark_sha256=(
+                    _accepted_external_evidence_watermark_sha256(None)
+                ),
+            )
+        finally:
+            underlying_lock.release()
+            worker.join(timeout=2)
+
+        self.assertTrue(
+            lock_attempted,
+            "nonce-challenge read must acquire the same lock as provider CAS",
+        )
+        self.assertFalse(
+            finished_before_cas,
+            "nonce-challenge read must not return while a CAS holds the state lock",
+        )
+        self.assertFalse(worker.is_alive(), "nonce-challenge reader did not finish")
+        self.assertIs(commit.outcome, TrustStateOutcome.ADVANCED)
+        self.assertEqual(commit.state_generation, snapshot.state_generation + 1)
+        self.assertNotIn("challenge", result)
+        self.assertIsInstance(result.get("error"), OSError)
+        self.assertRegex(str(result["error"]), "snapshot binding changed")
+        self.assertEqual(self.provider.pending_timestamp_nonce_challenge, challenge)
+        self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
+        self.assertEqual(self.provider.commit_count, 1)
+
 if __name__ == "__main__":
     unittest.main()
