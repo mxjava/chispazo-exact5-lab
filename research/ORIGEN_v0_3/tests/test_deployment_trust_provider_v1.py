@@ -897,6 +897,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         self.provider.pending_timestamp_nonce_challenge = challenge
         advance = object.__new__(ExternalEvidenceAdvanceV2)
+        object.__setattr__(advance, "raw_policy_envelope_bytes", self.policy_bytes)
+        object.__setattr__(advance, "raw_receipt_bytes", self.receipt_bytes)
         object.__setattr__(advance, "nested_signature_bundle_timestamp_nonce", 104)
         next_watermark = ExternalEvidenceWatermarkV1(
             policy_domain=CLASSIC_POLICY_DOMAIN,
@@ -967,6 +969,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         self.provider.pending_timestamp_nonce_challenge = challenge
         advance = object.__new__(ExternalEvidenceAdvanceV2)
+        object.__setattr__(advance, "raw_policy_envelope_bytes", self.policy_bytes)
+        object.__setattr__(advance, "raw_receipt_bytes", self.receipt_bytes)
         object.__setattr__(advance, "nested_signature_bundle_timestamp_nonce", 113)
         next_watermark = ExternalEvidenceWatermarkV1(
             policy_domain=CLASSIC_POLICY_DOMAIN,
