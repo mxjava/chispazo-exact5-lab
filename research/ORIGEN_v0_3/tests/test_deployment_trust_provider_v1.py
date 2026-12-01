@@ -228,6 +228,8 @@ class SyntheticTrustProvider:
                 raise OSError("nested nonce request flag must be an exact boolean")
             if type(include_receipt_timestamp_nonce) is not bool:
                 raise OSError("receipt nonce request flag must be an exact boolean")
+            if include_receipt_timestamp_nonce and not include_nested_signature_bundle_timestamp_nonce:
+                raise OSError("receipt nonce requires the nested-bundle nonce")
             if self.pending_timestamp_nonce_challenge is not None:
                 raise OSError("a timestamp nonce challenge is already pending")
             if (
@@ -486,7 +488,7 @@ class SyntheticTrustProvider:
                     )
                 )
                 or (
-                    type(external_evidence_advance) is ExternalEvidenceAdvanceV2
+                    type(external_evidence_advance) is not ExternalEvidenceAdvanceV3
                     and challenge.receipt_timestamp_nonce is not None
                 )
                 or challenge.state_generation != expected_state_generation
