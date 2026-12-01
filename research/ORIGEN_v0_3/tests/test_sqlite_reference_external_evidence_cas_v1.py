@@ -443,5 +443,45 @@ os._exit(0)
         self.assertEqual(after, before)
 
 
+    def test_schema_guard_does_not_ignore_sqlite_prefix_lookalike_trigger(self):
+        # SQLite reserves the exact "sqlite_" prefix, not every name matching
+        # LIKE "sqlite_%". The latter treats "_" as a wildcard and can hide
+        # an otherwise legal user trigger such as "sqliteX_shadow".
+        with sqlite3.connect(self.path) as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER sqliteX_shadow
+                AFTER UPDATE OF watermark_json ON external_evidence_state
+                BEGIN
+                    UPDATE external_evidence_state
+                    SET state_generation = NEW.state_generation + 11
+                    WHERE singleton = 1;
+                END
+                """
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            before = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+
+        with self.assertRaisesRegex(
+            ReferenceCASCorrupt, "unexpected SQLite schema objects"
+        ):
+            self.store.compare_and_advance_watermark(
+                expected_state_generation=self.snapshot.state_generation,
+                expected_watermark_sha256=self.snapshot.watermark_sha256,
+                advance=_advance(self.genesis),
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            after = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+        self.assertEqual(after, before)
+
+
 if __name__ == "__main__":
     unittest.main()
