@@ -369,5 +369,82 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
         self.assertEqual(nonce_count, 2)
 
 
+    def test_schema_without_global_nonce_primary_key_is_rejected_before_shared_cas(self):
+        first = _challenge(challenge_id="first", backend="backend-a")
+        second = _challenge(
+            challenge_id="second",
+            backend="backend-b",
+            state_generation=8,
+            policy_nonce=1001,
+            custody_nonce=1002,
+        )
+        with self.journal.transaction() as tx:
+            tx.connection.execute(
+                "CREATE TABLE provider_state (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            tx.connection.execute(
+                "INSERT INTO provider_state (id, generation) VALUES (1, 7)"
+            )
+            tx.issue(first, provider_binding_sha256=BINDING)
+
+        # Rebuild the owned nonce ledger without its global PRIMARY KEY.
+        # Existing rows remain, but the next transaction can reuse their
+        # values unless the journal validates the persisted schema.
+        with sqlite3.connect(self.path) as connection:
+            connection.execute("PRAGMA foreign_keys=OFF")
+            connection.execute(
+                """
+                CREATE TABLE nonce_values_rebuilt (
+                    nonce INTEGER NOT NULL,
+                    challenge_id TEXT NOT NULL,
+                    nonce_role TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO nonce_values_rebuilt (nonce, challenge_id, nonce_role)
+                SELECT nonce, challenge_id, nonce_role FROM nonce_values
+                """
+            )
+            connection.execute("DROP TABLE nonce_values")
+            connection.execute(
+                "ALTER TABLE nonce_values_rebuilt RENAME TO nonce_values"
+            )
+
+        rejected = False
+        try:
+            with self.journal.transaction() as tx:
+                # This represents provider CAS work sharing the same SQLite
+                # transaction; schema rejection must happen before it commits.
+                tx.connection.execute(
+                    "UPDATE provider_state SET generation=8 WHERE id=1"
+                )
+                tx.issue(second, provider_binding_sha256=BINDING)
+        except NonceChallengeJournalError:
+            rejected = True
+
+        with sqlite3.connect(self.path) as connection:
+            generation = connection.execute(
+                "SELECT generation FROM provider_state WHERE id=1"
+            ).fetchone()[0]
+            duplicate_nonce_groups = connection.execute(
+                """
+                SELECT COUNT(*) FROM (
+                    SELECT nonce FROM nonce_values
+                    GROUP BY nonce HAVING COUNT(*) > 1
+                )
+                """
+            ).fetchone()[0]
+            second_challenge_count = connection.execute(
+                "SELECT COUNT(*) FROM nonce_challenges WHERE challenge_id='second'"
+            ).fetchone()[0]
+
+        self.assertEqual(
+            (rejected, generation, duplicate_nonce_groups, second_challenge_count),
+            (True, 7, 0, 0),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
