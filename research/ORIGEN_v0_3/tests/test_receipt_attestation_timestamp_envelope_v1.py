@@ -285,5 +285,28 @@ class TestDetachedReceiptAttestationTimestampEnvelopeV1(unittest.TestCase):
         self.assertEqual(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
 
 
+    def test_detached_receipt_accuracy_lower_bound_must_fit_historical_issuer_key_validity(self):
+        fixture = _fixture(
+            accuracy={"micros": 1},
+            issuer_valid_from_utc="2026-11-25T05:54:59Z",
+        )
+        envelope = _make_envelope(fixture, accuracy={"seconds": 2})
+        with self.assertRaisesRegex(
+            ValueError,
+            "RFC3161 accuracy interval is outside receipt signer key validity interval",
+        ):
+            _inspect(fixture, envelope)
+
+    def test_detached_receipt_accuracy_interval_at_historical_key_boundaries_is_accepted_after_rollover(self):
+        fixture = _fixture(
+            accuracy={"micros": 1},
+            issuer_valid_from_utc="2026-11-25T05:54:58Z",
+            issuer_valid_until_utc="2026-11-25T05:55:02Z",
+        )
+        envelope = _make_envelope(fixture, accuracy={"seconds": 2})
+        result = _inspect(fixture, envelope)
+        self.assertEqual(result.provenance_status, ProvenanceStatus.BLOCKED_PROVENANCE)
+
+
 if __name__ == "__main__":
     unittest.main()
