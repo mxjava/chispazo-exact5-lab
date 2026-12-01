@@ -210,7 +210,11 @@ class DeploymentTrustProvider(Protocol):
     raw_policy_envelope_bytes against its authoritative root and raw_receipt_bytes
     against that verified policy inside the same transaction; caller-computed
     digests and prior application verification are not substitutes for those
-    original bytes.
+    original bytes. It must derive the complete earliest/latest interval from
+    its authenticated sample and require that interval to fit inside the signed
+    policy effectiveness/expiry window and the exact receipt issuer-key validity
+    window, while proving receipt signed_at_utc <= earliest. Midpoint-only
+    verification is insufficient.
     For a higher sequence, persist the candidate sequence, digest, and latest time. For the same sequence and digest, persist
     a later disjoint time watermark with one generation increment and return
     TIME_ADVANCED; if the watermark is unchanged, return IDEMPOTENT without a
