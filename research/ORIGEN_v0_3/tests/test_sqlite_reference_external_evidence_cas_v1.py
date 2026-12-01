@@ -522,5 +522,54 @@ os._exit(0)
         self.assertEqual(after, before)
 
 
+    def test_schema_guard_rejects_hidden_generated_columns_before_cas_side_effects(self):
+        # PRAGMA table_info omits generated/hidden columns. A lookalike schema
+        # therefore passes the old six-column inventory unless table_xinfo is used.
+        with sqlite3.connect(self.path) as connection:
+            connection.execute(
+                "ALTER TABLE external_evidence_state "
+                "ADD COLUMN hidden_shadow BLOB "
+                "GENERATED ALWAYS AS (watermark_json) VIRTUAL"
+            )
+            visible_names = {
+                row[1] for row in connection.execute(
+                    "PRAGMA table_info(external_evidence_state)"
+                )
+            }
+            complete_names = {
+                row[1] for row in connection.execute(
+                    "PRAGMA table_xinfo(external_evidence_state)"
+                )
+            }
+            self.assertNotIn("hidden_shadow", visible_names)
+            self.assertIn("hidden_shadow", complete_names)
+            before = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+
+        with self.assertRaises(ReferenceCASCorrupt):
+            self.store.compare_and_advance_watermark(
+                expected_state_generation=self.snapshot.state_generation,
+                expected_watermark_sha256=self.snapshot.watermark_sha256,
+                advance=_advance(self.genesis),
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            after = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+            self.assertIn(
+                "hidden_shadow",
+                {
+                    row[1] for row in connection.execute(
+                        "PRAGMA table_xinfo(external_evidence_state)"
+                    )
+                },
+            )
+        self.assertEqual(after, before)
+
+
 if __name__ == "__main__":
     unittest.main()
