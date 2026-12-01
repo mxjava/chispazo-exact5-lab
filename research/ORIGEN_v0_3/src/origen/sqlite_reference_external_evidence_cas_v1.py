@@ -12,6 +12,7 @@ import math
 import os
 import re
 import sqlite3
+import stat
 from dataclasses import asdict, dataclass
 from types import SimpleNamespace
 
@@ -60,6 +61,29 @@ class ReferenceCASUnprovisioned(TrustStateRejected):
 
 class ReferenceCASCorrupt(TrustStateRejected):
     """Persisted bytes, schema, identity, or digest failed validation."""
+
+
+def _reject_database_path_aliases(database_path: str) -> None:
+    """Reject symlink and hard-link aliases before SQLite opens the path."""
+    try:
+        path_stat = os.stat(database_path, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    except (NotImplementedError, OSError) as exc:
+        raise ReferenceCASUnavailable(
+            "SQLite database path metadata could not be inspected"
+        ) from exc
+
+    if stat.S_ISLNK(path_stat.st_mode):
+        raise ValueError("database path must not be a symbolic link")
+    if stat.S_ISREG(path_stat.st_mode):
+        link_count = path_stat.st_nlink
+        if type(link_count) is not int or link_count < 1:
+            raise ReferenceCASUnavailable(
+                "SQLite database hard-link count could not be determined"
+            )
+        if link_count > 1:
+            raise ValueError("database path must not have hard-link aliases")
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,8 +165,7 @@ class SQLiteReferenceExternalEvidenceCASV1:
         absolute_path = os.path.abspath(database_path)
         if not os.path.isdir(os.path.dirname(absolute_path)):
             raise ValueError("database parent directory must already exist")
-        if os.path.islink(absolute_path):
-            raise ValueError("database path must not be a symbolic link")
+        _reject_database_path_aliases(absolute_path)
 
         self.database_path = absolute_path
         self.state_backend_id = state_backend_id
@@ -150,12 +173,17 @@ class SQLiteReferenceExternalEvidenceCASV1:
         self._initialize_schema()
 
     def _connect(self, *, allow_non_wal: bool = False) -> sqlite3.Connection:
+        # Recheck on every open so a hard link added after construction also
+        # fails before this reference CAS issues any SQLite statement.
+        _reject_database_path_aliases(self.database_path)
         connection = sqlite3.connect(
             self.database_path,
             timeout=self.timeout_seconds,
             isolation_level=None,
         )
         try:
+            # Close the small path-check/open race before applying any PRAGMA.
+            _reject_database_path_aliases(self.database_path)
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA trusted_schema=OFF")
