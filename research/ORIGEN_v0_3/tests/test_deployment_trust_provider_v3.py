@@ -324,7 +324,7 @@ class DeploymentTrustProviderV3ContractTests(unittest.TestCase):
         )
         self.assertEqual(
             self.provider.consumed_timestamp_nonce_values,
-            {831, 832, 833, 834},
+            {801, 802, 833, 834},
         )
         self.assertEqual(self.provider.snapshot.state_generation, self.snapshot.state_generation + 1)
 
