@@ -86,15 +86,18 @@ def _reject_database_path_aliases(database_path: str) -> None:
             raise ValueError("database path must not have hard-link aliases")
 
 
+# PRAGMA table_xinfo includes hidden/generated columns. The final field is
+# SQLite's hidden marker: 0 for ordinary columns, 1 for virtual-table hidden
+# columns, and 2/3 for generated columns.
 _SCHEMA_COLUMNS = (
-    (0, "singleton", "INTEGER", 0, None, 1),
-    (1, "schema_version", "INTEGER", 1, None, 0),
-    (2, "policy_domain", "TEXT", 1, None, 0),
-    (3, "state_backend_id", "TEXT", 1, None, 0),
-    (4, "state_generation", "INTEGER", 1, None, 0),
-    (5, "watermark_json", "BLOB", 1, None, 0),
-    (6, "watermark_sha256", "TEXT", 1, None, 0),
-    (7, "genesis_record_sha256", "TEXT", 1, None, 0),
+    (0, "singleton", "INTEGER", 0, None, 1, 0),
+    (1, "schema_version", "INTEGER", 1, None, 0, 0),
+    (2, "policy_domain", "TEXT", 1, None, 0, 0),
+    (3, "state_backend_id", "TEXT", 1, None, 0, 0),
+    (4, "state_generation", "INTEGER", 1, None, 0, 0),
+    (5, "watermark_json", "BLOB", 1, None, 0, 0),
+    (6, "watermark_sha256", "TEXT", 1, None, 0, 0),
+    (7, "genesis_record_sha256", "TEXT", 1, None, 0, 0),
 )
 
 
@@ -109,7 +112,7 @@ def _validate_reference_schema(connection: sqlite3.Connection) -> None:
         raise ReferenceCASCorrupt("unexpected SQLite schema objects")
 
     columns = connection.execute(
-        "PRAGMA table_info(external_evidence_state)"
+        "PRAGMA table_xinfo(external_evidence_state)"
     ).fetchall()
     actual_columns = tuple(
         (
@@ -119,6 +122,7 @@ def _validate_reference_schema(connection: sqlite3.Connection) -> None:
             row["notnull"],
             row["dflt_value"],
             row["pk"],
+            row["hidden"],
         )
         for row in columns
     )
