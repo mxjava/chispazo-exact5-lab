@@ -319,8 +319,8 @@ class DeploymentTrustProvider(Protocol):
         Recheck the generation, trust-configuration digest, signed clock-sample
         digest/lease, policy domain, backend, root generation and physical
         context inside the same provider transaction that creates the pending
-        challenge. Generate two independent unpredictable nonces, plus a third
-        when requested for V2, and ensure none has been issued or consumed
+        challenge. Generate two independent unpredictable nonces, plus a third for V2 or a
+        fourth for receipt-inclusive V3, and ensure none has been issued or consumed
         before. The issue instant must be no later than earliest trusted time;
         expiry must be after latest trusted time and no later than the signed
         clock-sample lease. Serialize issuance with challenge reads and CAS.
@@ -1481,12 +1481,12 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
             or snapshot.physical_trust_context_sha256 is None
         ):
             raise ValueError(
-                "V2 external evidence advance requires a provider-bound physical trust context"
+                "V2/V3 external evidence advance requires a provider-bound physical trust context"
             )
         read_challenge = getattr(provider, "read_timestamp_nonce_challenge", None)
         if not callable(read_challenge):
             raise TrustProviderUnavailable(
-                "V2 external evidence advance requires a provider-issued timestamp nonce challenge"
+                "V2/V3 external evidence advance requires a provider-issued timestamp nonce challenge"
             )
         try:
             raw_challenge = read_challenge(
