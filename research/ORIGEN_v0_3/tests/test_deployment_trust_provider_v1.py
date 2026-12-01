@@ -898,7 +898,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             ),
             self.assertRaisesRegex(
                 ValueError,
-                "V2 nested signature bundle timestamp nonce or provider challenge binding is invalid",
+                "V2/V3 timestamp nonce or provider challenge binding is invalid",
             ),
         ):
             _inspect_receipt_with_deployment_trust_provider_snapshot(
