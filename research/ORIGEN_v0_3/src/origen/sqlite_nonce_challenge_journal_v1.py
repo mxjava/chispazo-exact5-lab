@@ -120,6 +120,29 @@ def _reject_constant(value: str):
     raise ValueError(f"non-standard JSON constant: {value}")
 
 
+def _reject_nonce_journal_triggers(connection: sqlite3.Connection) -> None:
+    """Reject triggers that can rewrite the journal's nonce or challenge state.
+
+    Check both before connection PRAGMAs and again after BEGIN IMMEDIATE so a
+    schema change cannot race the transaction's first state operation. Provider
+    CAS tables may still use their own separately reviewed schema.
+    """
+    rows = connection.execute(
+        """
+        SELECT name, tbl_name
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND lower(tbl_name) IN ('nonce_challenges', 'nonce_values')
+        ORDER BY name
+        """
+    ).fetchall()
+    if rows:
+        names = ", ".join(f"{row[0]} on {row[1]}" for row in rows)
+        raise NonceChallengeJournalError(
+            "SQLite nonce-journal tables contain unauthorized triggers: " + names
+        )
+
+
 def _parse_stamp(value: object, field: str) -> datetime:
     if type(value) is not str or not value.endswith("Z"):
         raise ValueError(f"{field} must be canonical UTC text")
@@ -245,12 +268,18 @@ class SQLiteTimestampNonceChallengeJournalV1:
             timeout=5.0,
             isolation_level=None,
         )
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys=ON")
-        connection.execute("PRAGMA busy_timeout=5000")
-        connection.execute("PRAGMA synchronous=FULL")
-        connection.execute("PRAGMA trusted_schema=OFF")
-        return connection
+        try:
+            # Inspect persisted schema before issuing any connection PRAGMAs.
+            _reject_nonce_journal_triggers(connection)
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("PRAGMA busy_timeout=5000")
+            connection.execute("PRAGMA synchronous=FULL")
+            connection.execute("PRAGMA trusted_schema=OFF")
+            return connection
+        except Exception:
+            connection.close()
+            raise
 
     def _initialize(self) -> None:
         connection = self._connect()
@@ -295,6 +324,7 @@ class SQLiteTimestampNonceChallengeJournalV1:
                 )
 
             connection.execute("BEGIN IMMEDIATE")
+            _reject_nonce_journal_triggers(connection)
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS nonce_challenges (
@@ -378,7 +408,10 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         connection = self._journal._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            _reject_nonce_journal_triggers(connection)
         except Exception:
+            if connection.in_transaction:
+                connection.rollback()
             connection.close()
             raise
         self._connection = connection
@@ -493,6 +526,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         provider_binding_sha256: str,
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
+        _reject_nonce_journal_triggers(connection)
         copied = copy_timestamp_nonce_challenge(challenge)
         binding = _require_digest(
             provider_binding_sha256,
@@ -619,6 +653,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         now_utc: datetime,
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
+        _reject_nonce_journal_triggers(connection)
         now = _require_utc(now_utc, "now_utc")
         _require_identifier(policy_domain, "policy_domain")
         _require_identifier(state_backend_id, "state_backend_id")
@@ -675,6 +710,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         consumed_at_utc: datetime,
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
+        _reject_nonce_journal_triggers(connection)
         _require_identifier(challenge_id, "challenge_id")
         expected_digest = _require_digest(
             expected_challenge_sha256,

@@ -315,5 +315,59 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
             self.assertEqual(tables, {"application_records"})
 
 
+    def test_trigger_added_after_open_is_rejected_before_shared_cas_side_effects(self):
+        challenge = _challenge()
+        with self.journal.transaction() as tx:
+            tx.connection.execute(
+                "CREATE TABLE provider_state (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            tx.connection.execute(
+                "INSERT INTO provider_state (id, generation) VALUES (1, 7)"
+            )
+            tx.issue(challenge, provider_binding_sha256=BINDING)
+
+        # Simulate a schema mutation after this journal instance was opened.
+        # The trigger makes a successful consume appear to commit while
+        # restoring the challenge to PENDING, allowing repeated consumption.
+        with sqlite3.connect(self.path) as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER injected_reopen_nonce_challenge
+                AFTER UPDATE OF status ON nonce_challenges
+                WHEN NEW.status = 'CONSUMED'
+                BEGIN
+                    UPDATE nonce_challenges
+                    SET status = 'PENDING', consumed_at_utc = NULL
+                    WHERE challenge_id = NEW.challenge_id;
+                END
+                """
+            )
+
+        with self.assertRaises(NonceChallengeJournalError):
+            with self.journal.transaction() as tx:
+                # This stands in for provider CAS work that must share the
+                # journal transaction and must roll back on schema rejection.
+                tx.connection.execute(
+                    "UPDATE provider_state SET generation=8 WHERE id=1"
+                )
+                _consume(tx, challenge)
+
+        with sqlite3.connect(self.path) as connection:
+            row = connection.execute(
+                "SELECT status, consumed_at_utc FROM nonce_challenges WHERE challenge_id=?",
+                (challenge.challenge_id,),
+            ).fetchone()
+            generation = connection.execute(
+                "SELECT generation FROM provider_state WHERE id=1"
+            ).fetchone()[0]
+            nonce_count = connection.execute(
+                "SELECT COUNT(*) FROM nonce_values WHERE challenge_id=?",
+                (challenge.challenge_id,),
+            ).fetchone()[0]
+        self.assertEqual(row, ("PENDING", None))
+        self.assertEqual(generation, 7)
+        self.assertEqual(nonce_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
