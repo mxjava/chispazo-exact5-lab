@@ -36,6 +36,7 @@ def _challenge(
     policy_nonce=1001,
     custody_nonce=1002,
     nested_nonce=None,
+    receipt_nonce=None,
     issued_at=NOW,
     expires_at=NOW + timedelta(seconds=30),
 ):
@@ -52,6 +53,7 @@ def _challenge(
         issued_at_utc=issued_at,
         expires_at_utc=expires_at,
         nested_signature_bundle_timestamp_nonce=nested_nonce,
+        receipt_timestamp_nonce=receipt_nonce,
     )
 
 
@@ -444,6 +446,35 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
             (rejected, generation, duplicate_nonce_groups, second_challenge_count),
             (True, 7, 0, 0),
         )
+
+
+    def test_v3_four_nonce_challenge_survives_restart_and_reserves_receipt_nonce(self):
+        challenge = _challenge(
+            nested_nonce=1003,
+            receipt_nonce=1004,
+        )
+        with self.journal.transaction() as tx:
+            self.assertEqual(
+                tx.issue(challenge, provider_binding_sha256=BINDING),
+                challenge,
+            )
+
+        reopened = SQLiteTimestampNonceChallengeJournalV1(self.path)
+        with reopened.transaction() as tx:
+            self.assertEqual(_read(tx, challenge), challenge)
+            self.assertEqual(_consume(tx, challenge), challenge)
+
+        replay = _challenge(
+            challenge_id="receipt-nonce-replay",
+            backend="backend-b",
+            policy_nonce=2001,
+            custody_nonce=2002,
+            nested_nonce=2003,
+            receipt_nonce=1004,
+        )
+        with self.assertRaises(NonceReuseError):
+            with reopened.transaction() as tx:
+                tx.issue(replay, provider_binding_sha256=BINDING)
 
 
 if __name__ == "__main__":
