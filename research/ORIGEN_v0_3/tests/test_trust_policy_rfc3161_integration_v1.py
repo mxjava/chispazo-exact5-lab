@@ -66,6 +66,8 @@ def _signed_policy_pair(
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
     authority_valid_from_utc=POLICY_NOT_BEFORE,
+    issuer_valid_from_utc="2026-01-01T00:00:00Z",
+    issuer_valid_until_utc="2027-01-01T00:00:00Z",
 ):
     root_private = Ed25519PrivateKey.generate()
     root_public = root_private.public_key().public_bytes(
@@ -85,8 +87,8 @@ def _signed_policy_pair(
             "issuer_id": "independent-verifier",
             "key_id": "verifier-key-1",
             "public_key_b64": base64.b64encode(issuer_public_bytes).decode("ascii"),
-            "valid_from_utc": "2026-01-01T00:00:00Z",
-            "valid_until_utc": "2027-01-01T00:00:00Z",
+            "valid_from_utc": issuer_valid_from_utc,
+            "valid_until_utc": issuer_valid_until_utc,
             "revoked": False,
         }],
         "signature": {"algorithm": "ed25519", "signature_b64": ""},
@@ -202,6 +204,8 @@ def _fixture(
     tsa_policy_sequence=7,
     bound_policy_digest_override=None,
     authority_valid_from_utc=POLICY_NOT_BEFORE,
+    issuer_valid_from_utc="2026-01-01T00:00:00Z",
+    issuer_valid_until_utc="2027-01-01T00:00:00Z",
 ):
     token_data_overrides = token_data_overrides or {}
     token_times = token_times or SEAL_TIMES
@@ -278,6 +282,8 @@ def _fixture(
         tsa_policy_sequence=tsa_policy_sequence,
         bound_policy_digest_override=bound_policy_digest_override,
         authority_valid_from_utc=authority_valid_from_utc,
+        issuer_valid_from_utc=issuer_valid_from_utc,
+        issuer_valid_until_utc=issuer_valid_until_utc,
     )
     return {
         "receipt_bytes": receipt_bytes,
