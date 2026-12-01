@@ -187,6 +187,7 @@ class DeploymentTrustCommit:
     policy_envelope_sha256: str
     trusted_time_latest_utc: datetime
     accepted_external_evidence_watermark_sha256: str | None = None
+    receipt_sha256: str | None = None
 
 
 class DeploymentTrustProvider(Protocol):
@@ -202,14 +203,14 @@ class DeploymentTrustProvider(Protocol):
     provider state; it must not trust the caller's digest as a replacement for
     that comparison. It must also re-verify the exact signed clock-sample bytes
     against its authoritative provisioned clock key and current source sample
-    inside the same transaction. Candidate earliest
-    time (accepted_at_utc - clock_uncertainty) must not precede the stored
-    trusted_time_latest_utc. The expected clock-sample digest must be
-    recomputed against the authoritative current source sample inside the
-    transaction; reject a changed sample or an expired sample lease.
-    The accepted_at_utc and clock_uncertainty_ms arguments must exactly equal
-    the sampled_at_utc and uncertainty_ms claims in that same authenticated
-    current sample; the sample digest alone does not bind caller arguments.
+    inside the same transaction. The API intentionally accepts no caller-
+    supplied time or uncertainty values: the provider derives the complete
+    time interval from that authenticated sample and rejects an expired or
+    regressed sample. It must independently parse and verify the exact
+    raw_policy_envelope_bytes against its authoritative root and raw_receipt_bytes
+    against that verified policy inside the same transaction; caller-computed
+    digests and prior application verification are not substitutes for those
+    original bytes.
     For a higher sequence, persist the candidate sequence, digest, and latest time. For the same sequence and digest, persist
     a later disjoint time watermark with one generation increment and return
     TIME_ADVANCED; if the watermark is unchanged, return IDEMPOTENT without a
@@ -318,8 +319,8 @@ class DeploymentTrustProvider(Protocol):
         root_generation: int,
         policy_sequence: int,
         policy_envelope_sha256: str,
-        accepted_at_utc: datetime,
-        clock_uncertainty_ms: int,
+        raw_policy_envelope_bytes: bytes,
+        raw_receipt_bytes: bytes,
         expected_external_evidence_watermark_sha256: str,
         external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | None = None,
         timestamp_nonce_challenge_id: str | None = None,
@@ -1208,6 +1209,9 @@ def _commit_copy(value: object) -> DeploymentTrustCommit:
             accepted_watermark_sha256,
             "provider commit accepted_external_evidence_watermark_sha256",
         )
+    receipt_sha256 = value.receipt_sha256
+    if receipt_sha256 is not None:
+        _require_sha256(receipt_sha256, "provider commit receipt_sha256")
     return DeploymentTrustCommit(
         outcome=value.outcome,
         state_generation=value.state_generation,
@@ -1215,6 +1219,7 @@ def _commit_copy(value: object) -> DeploymentTrustCommit:
         policy_envelope_sha256=value.policy_envelope_sha256,
         trusted_time_latest_utc=value.trusted_time_latest_utc,
         accepted_external_evidence_watermark_sha256=accepted_watermark_sha256,
+        receipt_sha256=receipt_sha256,
     )
 
 
@@ -1479,8 +1484,8 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
             root_generation=snapshot.root_generation,
             policy_sequence=verified_policy.policy_sequence,
             policy_envelope_sha256=policy_digest,
-            accepted_at_utc=snapshot.trusted_time_utc,
-            clock_uncertainty_ms=snapshot.clock_uncertainty_ms,
+            raw_policy_envelope_bytes=signed_policy_envelope_bytes,
+            raw_receipt_bytes=original_receipt_bytes,
             expected_external_evidence_watermark_sha256=expected_external_evidence_watermark_sha256,
             external_evidence_advance=external_evidence_advance,
             timestamp_nonce_challenge_id=timestamp_nonce_challenge_id,
@@ -1506,6 +1511,9 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         or commit.policy_envelope_sha256 != policy_digest
     ):
         raise TrustStateRejected("provider commit does not bind the exact verified policy")
+    receipt_digest = hashlib.sha256(original_receipt_bytes).hexdigest()
+    if commit.receipt_sha256 != receipt_digest:
+        raise TrustStateRejected("provider commit does not bind the exact receipt bytes")
     if commit.accepted_external_evidence_watermark_sha256 != next_external_evidence_watermark_sha256:
         raise TrustStateRejected("provider commit does not bind the resulting external ledger/witness watermark")
 
@@ -1541,7 +1549,7 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
         )
 
     return DeploymentTrustInspection(
-        receipt_sha256=hashlib.sha256(original_receipt_bytes).hexdigest(),
+        receipt_sha256=receipt_digest,
         policy_envelope_sha256=policy_digest,
         policy_domain=CLASSIC_POLICY_DOMAIN,
         policy_sequence=verified_policy.policy_sequence,

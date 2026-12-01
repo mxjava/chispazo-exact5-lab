@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from origen.deployment_trust_provider_v1 import (
     CLASSIC_POLICY_DOMAIN,
     DeploymentTrustCommit,
+    DeploymentTrustProvider,
     DeploymentTrustSnapshot,
     ExternalEvidenceAdvanceV1,
     ExternalEvidenceAdvanceV2,
@@ -32,6 +33,8 @@ from origen.deployment_trust_provider_v1 import (
     _trust_configuration_sha256,
     _validated_external_evidence_watermark,
     _verify_clock_sample_attestation,
+    verify_signed_trust_policy_v3,
+    verify_receipt_attestation,
     inspect_receipt_with_deployment_trust_provider,
     _inspect_receipt_with_deployment_trust_provider_using_provider,
     _inspect_receipt_with_deployment_trust_provider_snapshot,
@@ -98,6 +101,7 @@ class SyntheticTrustProvider:
         self.read_count = 0
         self.commit_count = 0
         self.last_commit_arguments = None
+        self.last_commit_result = None
         self.race_before_commit = False
         self.fail_read = False
         self.fail_commit = False
@@ -273,7 +277,9 @@ class SyntheticTrustProvider:
         if kwargs.get("expected_state_generation") == self.snapshot.state_generation:
             self._before_atomic_commit()
         with self._commit_lock:
-            return self._compare_and_advance_locked(**kwargs)
+            result = self._compare_and_advance_locked(**kwargs)
+            self.last_commit_result = result
+            return result
 
     def _compare_and_advance_locked(
         self,
@@ -286,8 +292,8 @@ class SyntheticTrustProvider:
         root_generation,
         policy_sequence,
         policy_envelope_sha256,
-        accepted_at_utc,
-        clock_uncertainty_ms,
+        raw_policy_envelope_bytes,
+        raw_receipt_bytes,
         expected_external_evidence_watermark_sha256,
         external_evidence_advance=None,
         timestamp_nonce_challenge_id=None,
@@ -303,8 +309,8 @@ class SyntheticTrustProvider:
             "root_generation": root_generation,
             "policy_sequence": policy_sequence,
             "policy_envelope_sha256": policy_envelope_sha256,
-            "accepted_at_utc": accepted_at_utc,
-            "clock_uncertainty_ms": clock_uncertainty_ms,
+            "raw_policy_envelope_bytes": raw_policy_envelope_bytes,
+            "raw_receipt_bytes": raw_receipt_bytes,
             "expected_external_evidence_watermark_sha256": expected_external_evidence_watermark_sha256,
             "external_evidence_advance": external_evidence_advance,
             "timestamp_nonce_challenge_id": timestamp_nonce_challenge_id,
@@ -343,15 +349,43 @@ class SyntheticTrustProvider:
                 policy_envelope_sha256,
                 self.snapshot.trusted_time_latest_utc,
             )
-        # The expected digest authenticates one sample; it does not authorize
-        # independent caller substitutions for the time or uncertainty fields.
-        if (
-            type(accepted_at_utc) is not type(self.snapshot.trusted_time_utc)
-            or accepted_at_utc.tzinfo is not timezone.utc
-            or accepted_at_utc != self.snapshot.trusted_time_utc
-            or type(clock_uncertainty_ms) is not int
-            or clock_uncertainty_ms != self.snapshot.clock_uncertainty_ms
-        ):
+        # The CAS independently verifies the exact immutable signed bytes
+        # under the same lock before any nonce or trust-state mutation.
+        try:
+            if (
+                type(raw_policy_envelope_bytes) is not bytes
+                or type(raw_receipt_bytes) is not bytes
+            ):
+                raise ValueError("CAS evidence must be exact bytes")
+            if hashlib.sha256(raw_policy_envelope_bytes).hexdigest() != policy_envelope_sha256:
+                raise ValueError("policy digest does not match exact CAS bytes")
+            verified_policy = verify_signed_trust_policy_v3(
+                raw_policy_envelope_bytes,
+                pinned_root_public_key_bytes=self.snapshot.root_public_key_bytes,
+                expected_root_key_id=self.snapshot.root_key_id,
+                expected_policy_domain=CLASSIC_POLICY_DOMAIN,
+                minimum_policy_sequence=self.snapshot.minimum_policy_sequence,
+                verification_time=self.snapshot.trusted_time_utc,
+            )
+            verified_receipt = verify_receipt_attestation(
+                raw_receipt_bytes,
+                verified_policy.policy,
+                verification_time=self.snapshot.trusted_time_utc,
+            )
+            receipt_digest = hashlib.sha256(raw_receipt_bytes).hexdigest()
+            if (
+                verified_policy.policy_sequence != policy_sequence
+                or verified_policy.envelope_sha256 != policy_envelope_sha256
+                or verified_receipt.receipt.raw_sha256 != receipt_digest
+            ):
+                raise ValueError("CAS policy/receipt bytes do not match the proposed state")
+            if external_evidence_advance is not None and (
+                external_evidence_advance.raw_policy_envelope_bytes
+                != raw_policy_envelope_bytes
+                or external_evidence_advance.raw_receipt_bytes != raw_receipt_bytes
+            ):
+                raise ValueError("external-evidence CAS bytes differ from the exact policy/receipt")
+        except Exception:
             return DeploymentTrustCommit(
                 TrustStateOutcome.CONFLICT,
                 self.snapshot.state_generation,
@@ -424,11 +458,14 @@ class SyntheticTrustProvider:
                 or challenge.physical_trust_context_generation != self.snapshot.physical_trust_context_generation
                 or challenge.physical_trust_context_sha256 != self.snapshot.physical_trust_context_sha256
                 or challenge.issued_at_utc
-                > accepted_at_utc - timedelta(milliseconds=clock_uncertainty_ms)
+                > self.snapshot.trusted_time_utc
+                - timedelta(milliseconds=self.snapshot.clock_uncertainty_ms)
                 or challenge.expires_at_utc > self.snapshot.clock_sample_valid_until_utc
-                or accepted_at_utc + timedelta(milliseconds=clock_uncertainty_ms)
+                or self.snapshot.trusted_time_utc
+                + timedelta(milliseconds=self.snapshot.clock_uncertainty_ms)
                 >= challenge.expires_at_utc
-                or (self.commit_time_utc or accepted_at_utc) >= challenge.expires_at_utc
+                or (self.commit_time_utc or self.snapshot.trusted_time_utc)
+                >= challenge.expires_at_utc
             ):
                 return DeploymentTrustCommit(
                     TrustStateOutcome.CONFLICT,
@@ -473,8 +510,12 @@ class SyntheticTrustProvider:
                 self.snapshot.trusted_time_latest_utc,
             )
 
-        candidate_earliest = accepted_at_utc - timedelta(milliseconds=clock_uncertainty_ms)
-        candidate_latest = accepted_at_utc + timedelta(milliseconds=clock_uncertainty_ms)
+        candidate_earliest = self.snapshot.trusted_time_utc - timedelta(
+            milliseconds=self.snapshot.clock_uncertainty_ms
+        )
+        candidate_latest = self.snapshot.trusted_time_utc + timedelta(
+            milliseconds=self.snapshot.clock_uncertainty_ms
+        )
         if (
             self.snapshot.trusted_time_latest_utc is not None
             and candidate_earliest < self.snapshot.trusted_time_latest_utc
@@ -513,6 +554,7 @@ class SyntheticTrustProvider:
                 policy_envelope_sha256,
                 self.snapshot.trusted_time_latest_utc,
                 _accepted_external_evidence_watermark_sha256(next_watermark),
+                receipt_digest,
             )
 
         if policy_advanced:
@@ -540,6 +582,7 @@ class SyntheticTrustProvider:
             policy_envelope_sha256,
             self.snapshot.trusted_time_latest_utc,
             _accepted_external_evidence_watermark_sha256(next_watermark),
+            receipt_digest,
         )
 
 
@@ -854,6 +897,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         self.provider.pending_timestamp_nonce_challenge = challenge
         advance = object.__new__(ExternalEvidenceAdvanceV2)
+        object.__setattr__(advance, "raw_policy_envelope_bytes", self.policy_bytes)
+        object.__setattr__(advance, "raw_receipt_bytes", self.receipt_bytes)
         object.__setattr__(advance, "nested_signature_bundle_timestamp_nonce", 104)
         next_watermark = ExternalEvidenceWatermarkV1(
             policy_domain=CLASSIC_POLICY_DOMAIN,
@@ -884,8 +929,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 root_generation=self.snapshot.root_generation,
                 policy_sequence=POLICY_SEQUENCE,
                 policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-                accepted_at_utc=NOW,
-                clock_uncertainty_ms=0,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
                 expected_external_evidence_watermark_sha256=(
                     _accepted_external_evidence_watermark_sha256(None)
                 ),
@@ -924,6 +969,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         )
         self.provider.pending_timestamp_nonce_challenge = challenge
         advance = object.__new__(ExternalEvidenceAdvanceV2)
+        object.__setattr__(advance, "raw_policy_envelope_bytes", self.policy_bytes)
+        object.__setattr__(advance, "raw_receipt_bytes", self.receipt_bytes)
         object.__setattr__(advance, "nested_signature_bundle_timestamp_nonce", 113)
         next_watermark = ExternalEvidenceWatermarkV1(
             policy_domain=CLASSIC_POLICY_DOMAIN,
@@ -954,8 +1001,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 root_generation=self.snapshot.root_generation,
                 policy_sequence=POLICY_SEQUENCE,
                 policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-                accepted_at_utc=NOW,
-                clock_uncertainty_ms=0,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
                 expected_external_evidence_watermark_sha256=(
                     _accepted_external_evidence_watermark_sha256(None)
                 ),
@@ -1005,8 +1052,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             root_generation=self.snapshot.root_generation,
             policy_sequence=POLICY_SEQUENCE,
             policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-            accepted_at_utc=NOW,
-            clock_uncertainty_ms=0,
+            raw_policy_envelope_bytes=self.policy_bytes,
+            raw_receipt_bytes=self.receipt_bytes,
             expected_external_evidence_watermark_sha256=(
                 _accepted_external_evidence_watermark_sha256(None)
             ),
@@ -1059,8 +1106,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 root_generation=self.snapshot.root_generation,
                 policy_sequence=POLICY_SEQUENCE,
                 policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-                accepted_at_utc=NOW,
-                clock_uncertainty_ms=0,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
                 expected_external_evidence_watermark_sha256=(
                     _accepted_external_evidence_watermark_sha256(None)
                 ),
@@ -1304,8 +1351,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             root_generation=snapshot.root_generation,
             policy_sequence=POLICY_SEQUENCE,
             policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-            accepted_at_utc=NOW,
-            clock_uncertainty_ms=0,
+            raw_policy_envelope_bytes=self.policy_bytes,
+            raw_receipt_bytes=self.receipt_bytes,
             expected_external_evidence_watermark_sha256=(
                 _accepted_external_evidence_watermark_sha256(None)
             ),
@@ -1369,8 +1416,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                     root_generation=snapshot.root_generation,
                     policy_sequence=POLICY_SEQUENCE,
                     policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-                    accepted_at_utc=NOW,
-                    clock_uncertainty_ms=10,
+                    raw_policy_envelope_bytes=self.policy_bytes,
+                    raw_receipt_bytes=self.receipt_bytes,
                     expected_external_evidence_watermark_sha256=(
                         _accepted_external_evidence_watermark_sha256(None)
                     ),
@@ -2211,46 +2258,16 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             )
 
 
-    def test_provider_cas_rejects_candidate_time_not_bound_to_signed_clock_sample(self):
-        # The provider must not trust caller-supplied accepted_at/uncertainty
-        # independently of the exact signed clock sample whose digest it checks.
-        cases = (
-            ("caller_time_substitution", NOW + timedelta(seconds=1), 0),
-            ("caller_uncertainty_substitution", NOW, 1),
-        )
-        for label, accepted_at, uncertainty_ms in cases:
-            with self.subTest(case=label):
-                provider = SyntheticTrustProvider(self.snapshot)
-                commit = provider.compare_and_advance(
-                    expected_state_generation=self.snapshot.state_generation,
-                    expected_trust_configuration_sha256=_trust_configuration_sha256(self.snapshot),
-                    expected_clock_sample_sha256=_clock_sample_sha256(self.snapshot),
-                    policy_domain=self.snapshot.policy_domain,
-                    root_key_id=self.snapshot.root_key_id,
-                    root_generation=self.snapshot.root_generation,
-                    policy_sequence=POLICY_SEQUENCE,
-                    policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-                    accepted_at_utc=accepted_at,
-                    clock_uncertainty_ms=uncertainty_ms,
-                    expected_external_evidence_watermark_sha256=(
-                        _accepted_external_evidence_watermark_sha256(None)
-                    ),
-                )
-                self.assertIs(commit.outcome, TrustStateOutcome.CONFLICT)
-                self.assertEqual(
-                    provider.snapshot.state_generation,
-                    self.snapshot.state_generation,
-                )
-                self.assertEqual(
-                    provider.snapshot.accepted_policy_sequence,
-                    self.snapshot.accepted_policy_sequence,
-                )
-                self.assertEqual(
-                    provider.snapshot.trusted_time_latest_utc,
-                    self.snapshot.trusted_time_latest_utc,
-                )
-
-
+    def test_provider_cas_derives_time_from_authenticated_snapshot_without_caller_time_inputs(self):
+        self.inspect()
+        parameters = inspect.signature(
+            DeploymentTrustProvider.compare_and_advance
+        ).parameters
+        self.assertNotIn("accepted_at_utc", parameters)
+        self.assertNotIn("clock_uncertainty_ms", parameters)
+        self.assertNotIn("accepted_at_utc", self.provider.last_commit_arguments)
+        self.assertNotIn("clock_uncertainty_ms", self.provider.last_commit_arguments)
+        self.assertEqual(self.provider.snapshot.trusted_time_latest_utc, NOW)
 
     def test_read_timestamp_nonce_challenge_waits_for_concurrent_cas_and_rechecks_generation(self):
         snapshot = replace(
@@ -2330,8 +2347,8 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 root_generation=snapshot.root_generation,
                 policy_sequence=POLICY_SEQUENCE,
                 policy_envelope_sha256=hashlib.sha256(self.policy_bytes).hexdigest(),
-                accepted_at_utc=NOW,
-                clock_uncertainty_ms=0,
+                raw_policy_envelope_bytes=self.policy_bytes,
+                raw_receipt_bytes=self.receipt_bytes,
                 expected_external_evidence_watermark_sha256=(
                     _accepted_external_evidence_watermark_sha256(None)
                 ),
@@ -2358,6 +2375,65 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
         self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
         self.assertEqual(self.provider.commit_count, 1)
+
+
+    def test_provider_cas_contract_requires_exact_policy_receipt_bytes_and_provider_owned_clock(self):
+        parameters = inspect.signature(
+            DeploymentTrustProvider.compare_and_advance
+        ).parameters
+        self.assertIn("raw_policy_envelope_bytes", parameters)
+        self.assertIn("raw_receipt_bytes", parameters)
+        self.assertNotIn("accepted_at_utc", parameters)
+        self.assertNotIn("clock_uncertainty_ms", parameters)
+        self.assertIn(
+            "receipt_sha256",
+            inspect.signature(DeploymentTrustCommit).parameters,
+        )
+
+    def test_inspection_passes_exact_signed_bytes_and_provider_commit_binds_receipt(self):
+        self.inspect()
+        self.assertEqual(
+            self.provider.last_commit_arguments["raw_policy_envelope_bytes"],
+            self.policy_bytes,
+        )
+        self.assertEqual(
+            self.provider.last_commit_arguments["raw_receipt_bytes"],
+            self.receipt_bytes,
+        )
+        self.assertEqual(
+            self.provider.last_commit_result.receipt_sha256,
+            hashlib.sha256(self.receipt_bytes).hexdigest(),
+        )
+
+    def test_provider_cas_rejects_tampered_policy_or_receipt_before_state_mutation(self):
+        for field, original in (
+            ("raw_policy_envelope_bytes", self.policy_bytes),
+            ("raw_receipt_bytes", self.receipt_bytes),
+        ):
+            with self.subTest(field=field):
+                provider = SyntheticTrustProvider(self.snapshot)
+                changed = bytes([original[0] ^ 1]) + original[1:]
+                arguments = {
+                    "expected_state_generation": self.snapshot.state_generation,
+                    "expected_trust_configuration_sha256": _trust_configuration_sha256(self.snapshot),
+                    "expected_clock_sample_sha256": _clock_sample_sha256(self.snapshot),
+                    "policy_domain": CLASSIC_POLICY_DOMAIN,
+                    "root_key_id": self.snapshot.root_key_id,
+                    "root_generation": self.snapshot.root_generation,
+                    "policy_sequence": POLICY_SEQUENCE,
+                    "policy_envelope_sha256": hashlib.sha256(self.policy_bytes).hexdigest(),
+                    "raw_policy_envelope_bytes": self.policy_bytes,
+                    "raw_receipt_bytes": self.receipt_bytes,
+                    "expected_external_evidence_watermark_sha256": (
+                        _accepted_external_evidence_watermark_sha256(None)
+                    ),
+                }
+                arguments[field] = changed
+                result = provider.compare_and_advance(**arguments)
+                self.assertIs(result.outcome, TrustStateOutcome.CONFLICT)
+                self.assertEqual(provider.snapshot, self.snapshot)
+                self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+                self.assertEqual(provider.consumed_timestamp_nonce_values, set())
 
 if __name__ == "__main__":
     unittest.main()
