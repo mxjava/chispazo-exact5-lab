@@ -277,8 +277,12 @@ def build_append_case(
         "manifest_sha256": sha(raw_manifest_bytes),
         "receipt_entry": receipt_entry,
         "parent_entry": parent_entry,
+        "parent_entry_bytes": parent_entry_bytes,
+        "parent_proof_bytes": parent_proof_bytes,
         "parent_checkpoint": parent_checkpoint,
+        "parent_checkpoint_bytes": parent_checkpoint_bytes,
         "new_checkpoint": new_checkpoint,
+        "old_ledger": old_ledger,
     }
 
 
