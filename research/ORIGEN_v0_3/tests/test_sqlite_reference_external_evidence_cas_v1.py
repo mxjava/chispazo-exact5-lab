@@ -483,5 +483,44 @@ os._exit(0)
         self.assertEqual(after, before)
 
 
+    def test_unversioned_database_with_sqlite_prefix_lookalike_is_rejected_before_claim(self):
+        path = os.path.join(self.tempdir.name, "unowned.sqlite3")
+        with sqlite3.connect(path) as connection:
+            connection.execute(
+                "CREATE TABLE sqliteX_unowned (value TEXT NOT NULL)"
+            )
+            connection.execute(
+                "INSERT INTO sqliteX_unowned(value) VALUES ('preserve-me')"
+            )
+            before = (
+                connection.execute("PRAGMA journal_mode").fetchone()[0],
+                connection.execute("PRAGMA application_id").fetchone()[0],
+                connection.execute("PRAGMA user_version").fetchone()[0],
+                connection.execute("SELECT value FROM sqliteX_unowned").fetchall(),
+            )
+
+        with self.assertRaisesRegex(
+            ReferenceCASCorrupt, "unversioned database already contains user schema objects"
+        ):
+            SQLiteReferenceExternalEvidenceCASV1(
+                path, state_backend_id=self.backend
+            )
+
+        with sqlite3.connect(path) as connection:
+            after = (
+                connection.execute("PRAGMA journal_mode").fetchone()[0],
+                connection.execute("PRAGMA application_id").fetchone()[0],
+                connection.execute("PRAGMA user_version").fetchone()[0],
+                connection.execute("SELECT value FROM sqliteX_unowned").fetchall(),
+            )
+            self.assertIsNone(
+                connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type='table' AND name='external_evidence_state'"
+                ).fetchone()
+            )
+        self.assertEqual(after, before)
+
+
 if __name__ == "__main__":
     unittest.main()
