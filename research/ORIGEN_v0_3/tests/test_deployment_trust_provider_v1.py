@@ -2495,5 +2495,69 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
         self.assertEqual(provider.consumed_timestamp_nonce_values, set())
 
+
+    def test_provider_cas_accepts_nonrevoked_historical_receipt_key_after_rollover(self):
+        # The receipt was signed at 03:05Z with a key authorized through 03:06Z.
+        # Verification happens five days later under a still-valid root policy.
+        # The root receipt verifier intentionally evaluates this key at signed_at,
+        # not at the later verification time, to preserve authorized rollover.
+        verification_time = NOW + timedelta(days=5)
+        policy_bytes, root_public_key = signed_v3_policy(
+            self.receipt_public_key,
+            issuer_key_valid_until_utc="2026-11-23T03:06:00Z",
+            additional_issuer_keys=(self.clock_policy_key_entry(),),
+        )
+        snapshot = self.with_signed_sample(
+            replace(
+                self.snapshot,
+                root_public_key_bytes=root_public_key,
+                trusted_time_utc=verification_time,
+                trusted_time_latest_utc=verification_time - timedelta(seconds=1),
+                clock_sample_valid_until_utc=verification_time + timedelta(seconds=60),
+            )
+        )
+        verified_policy = verify_signed_trust_policy_v3(
+            policy_bytes,
+            pinned_root_public_key_bytes=root_public_key,
+            expected_root_key_id=ROOT_KEY_ID,
+            expected_policy_domain=CLASSIC_POLICY_DOMAIN,
+            minimum_policy_sequence=snapshot.minimum_policy_sequence,
+            verification_time=verification_time,
+        )
+        verified_receipt = verify_receipt_attestation(
+            self.receipt_bytes,
+            verified_policy.policy,
+            verification_time=verification_time,
+        )
+        self.assertEqual(verified_receipt.verified_key_id, "verifier-key-1")
+
+        provider = SyntheticTrustProvider(snapshot)
+        commit = provider.compare_and_advance(
+            expected_state_generation=snapshot.state_generation,
+            expected_trust_configuration_sha256=_trust_configuration_sha256(snapshot),
+            expected_clock_sample_sha256=_clock_sample_sha256(snapshot),
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            root_key_id=snapshot.root_key_id,
+            root_generation=snapshot.root_generation,
+            policy_sequence=verified_policy.policy_sequence,
+            policy_envelope_sha256=verified_policy.envelope_sha256,
+            raw_policy_envelope_bytes=policy_bytes,
+            raw_receipt_bytes=self.receipt_bytes,
+            expected_external_evidence_watermark_sha256=(
+                _accepted_external_evidence_watermark_sha256(None)
+            ),
+        )
+
+        self.assertIs(commit.outcome, TrustStateOutcome.ADVANCED)
+        self.assertEqual(provider.snapshot.state_generation, snapshot.state_generation + 1)
+        self.assertEqual(provider.snapshot.accepted_policy_sequence, verified_policy.policy_sequence)
+        self.assertEqual(provider.snapshot.trusted_time_latest_utc, verification_time)
+        self.assertEqual(
+            commit.receipt_sha256,
+            hashlib.sha256(self.receipt_bytes).hexdigest(),
+        )
+        self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(provider.consumed_timestamp_nonce_values, set())
+
 if __name__ == "__main__":
     unittest.main()

@@ -212,9 +212,15 @@ class DeploymentTrustProvider(Protocol):
     digests and prior application verification are not substitutes for those
     original bytes. It must derive the complete earliest/latest interval from
     its authenticated sample and require that interval to fit inside the signed
-    policy effectiveness/expiry window and the exact receipt issuer-key validity
-    window, while proving receipt signed_at_utc <= earliest. Midpoint-only
-    verification is insufficient.
+    policy effectiveness/expiry window, while proving receipt signed_at_utc is
+    no later than earliest and lies inside the exact non-revoked issuer-key
+    validity interval. Do not require the current provider clock interval to
+    overlap a historical receipt key after authorized rollover. For such a key,
+    the provider must independently verify the exact receipt-inclusive RFC 3161
+    timestamp bytes and require the complete [genTime-accuracy, genTime+accuracy]
+    interval to fit inside that same key validity window; the signed_at claim
+    alone is not proof of historical existence. Midpoint-only policy verification
+    is insufficient.
     For a higher sequence, persist the candidate sequence, digest, and latest time. For the same sequence and digest, persist
     a later disjoint time watermark with one generation increment and return
     TIME_ADVANCED; if the watermark is unchanged, return IDEMPOTENT without a
@@ -1280,8 +1286,15 @@ def _require_policy_and_receipt_inside_time_window(
     if len(matching_keys) != 1:
         raise ValueError("verified policy does not contain exactly one receipt issuer key")
     key = matching_keys[0]
-    if not (key.valid_from_utc <= earliest and latest <= key.valid_until_utc):
-        raise ValueError("trusted-time uncertainty interval crosses the receipt issuer-key validity boundary")
+    # Receipt keys may be legitimately rotated out before a later historical
+    # verification. verify_receipt_attestation has already rejected revoked keys
+    # and required signed_at to fall inside this exact key's validity interval.
+    # The receipt-inclusive RFC 3161 composition separately requires its complete
+    # accuracy interval to fit that same historical key window; the provider CAS
+    # must independently re-verify those exact timestamped bytes. Do not compare
+    # a historical receipt key against the later provider clock interval.
+    if not (key.valid_from_utc <= signed_at <= key.valid_until_utc):
+        raise ValueError("receipt signing time is outside the receipt issuer-key validity interval")
 
 
 def _inspect_receipt_with_deployment_trust_provider_snapshot(
