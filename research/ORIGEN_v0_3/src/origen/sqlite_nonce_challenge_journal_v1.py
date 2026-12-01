@@ -21,7 +21,7 @@ from .timestamp_nonce_challenge_v1 import (
     timestamp_nonce_challenge_sha256,
 )
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 _APPLICATION_ID = 0x4F52474E
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -74,7 +74,7 @@ def _require_identifier(value: object, field: str) -> str:
 
 
 def _challenge_document(challenge: TimestampNonceChallengeV1) -> dict:
-    return {
+    document = {
         "schema": "origen.timestamp-nonce-challenge.v1",
         "challenge_id": challenge.challenge_id,
         "policy_domain": challenge.policy_domain,
@@ -95,6 +95,10 @@ def _challenge_document(challenge: TimestampNonceChallengeV1) -> dict:
         "issued_at_utc": _stamp(challenge.issued_at_utc),
         "expires_at_utc": _stamp(challenge.expires_at_utc),
     }
+    # Keep V1/V2 canonical bytes unchanged; V3 binds its fourth nonce explicitly.
+    if challenge.receipt_timestamp_nonce is not None:
+        document["receipt_timestamp_nonce"] = challenge.receipt_timestamp_nonce
+    return document
 
 
 def _canonical(document: dict) -> bytes:
@@ -143,7 +147,11 @@ def _reject_nonce_journal_triggers(connection: sqlite3.Connection) -> None:
         )
 
 
-def _validate_nonce_values_schema(connection: sqlite3.Connection) -> None:
+def _validate_nonce_values_schema(
+    connection: sqlite3.Connection,
+    *,
+    require_receipt_role: bool = True,
+) -> None:
     """Require the persisted global one-use nonce key and ownership relation."""
     objects = connection.execute(
         "SELECT type, name FROM sqlite_master WHERE lower(name)='nonce_values'"
@@ -151,6 +159,22 @@ def _validate_nonce_values_schema(connection: sqlite3.Connection) -> None:
     if len(objects) != 1 or objects[0]["type"] != "table" or objects[0]["name"] != "nonce_values":
         raise NonceChallengeJournalError(
             "SQLite nonce_values must be the exact owned table"
+        )
+
+    schema_row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='nonce_values'"
+    ).fetchone()
+    if schema_row is None or type(schema_row[0]) is not str:
+        raise NonceChallengeJournalError("SQLite nonce_values role constraint is unavailable")
+    normalized_schema = "".join(schema_row[0].lower().split())
+    expected_role_check = (
+        "check(nonce_rolein('policy','custody','nested_signature_bundle','receipt'))"
+        if require_receipt_role
+        else "check(nonce_rolein('policy','custody','nested_signature_bundle'))"
+    )
+    if expected_role_check not in normalized_schema:
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values role constraint does not match the journal schema version"
         )
 
     columns = connection.execute("PRAGMA table_xinfo('nonce_values')").fetchall()
@@ -260,7 +284,10 @@ def _decode_challenge(raw: object, expected_sha256: object) -> TimestampNonceCha
             "issued_at_utc",
             "expires_at_utc",
         }
-        if type(document) is not dict or set(document) != required:
+        if type(document) is not dict:
+            raise ValueError("challenge JSON fields mismatch")
+        document_fields = set(document)
+        if document_fields != required and document_fields != required | {"receipt_timestamp_nonce"}:
             raise ValueError("challenge JSON fields mismatch")
         if document["schema"] != "origen.timestamp-nonce-challenge.v1":
             raise ValueError("challenge JSON schema mismatch")
@@ -275,6 +302,7 @@ def _decode_challenge(raw: object, expected_sha256: object) -> TimestampNonceCha
             nested_signature_bundle_timestamp_nonce=(
                 document["nested_signature_bundle_timestamp_nonce"]
             ),
+            receipt_timestamp_nonce=document.get("receipt_timestamp_nonce"),
             state_generation=document["state_generation"],
             root_generation=document["root_generation"],
             physical_trust_context_generation=(
@@ -315,6 +343,41 @@ def _same_snapshot_binding(
         ) == (
             right.nested_signature_bundle_timestamp_nonce is None
         )
+        and (left.receipt_timestamp_nonce is None)
+        == (right.receipt_timestamp_nonce is None)
+    )
+
+
+def _migrate_nonce_values_v1_to_v2(connection: sqlite3.Connection) -> None:
+    """Add the V3 receipt role without dropping V1/V2 nonce history."""
+    existing = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='nonce_values_v2_migration'"
+    ).fetchone()
+    if existing is not None:
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values migration object already exists"
+        )
+    connection.execute(
+        """
+        CREATE TABLE nonce_values_v2_migration (
+            nonce INTEGER PRIMARY KEY CHECK (nonce > 0),
+            challenge_id TEXT NOT NULL
+                REFERENCES nonce_challenges(challenge_id),
+            nonce_role TEXT NOT NULL
+                CHECK (nonce_role IN ('policy', 'custody', 'nested_signature_bundle', 'receipt')),
+            UNIQUE (challenge_id, nonce_role)
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO nonce_values_v2_migration (nonce, challenge_id, nonce_role)
+        SELECT nonce, challenge_id, nonce_role FROM nonce_values
+        """
+    )
+    connection.execute("DROP TABLE nonce_values")
+    connection.execute(
+        "ALTER TABLE nonce_values_v2_migration RENAME TO nonce_values"
     )
 
 
@@ -379,7 +442,7 @@ class SQLiteTimestampNonceChallengeJournalV1:
                 raise NonceChallengeJournalError(
                     "SQLite file belongs to a different application"
                 )
-            if version not in (0, _SCHEMA_VERSION):
+            if version not in (0, 1, _SCHEMA_VERSION):
                 raise NonceChallengeJournalError(
                     "unsupported SQLite nonce-journal schema version"
                 )
@@ -401,10 +464,12 @@ class SQLiteTimestampNonceChallengeJournalV1:
                         "unowned SQLite database is not empty"
                     )
 
-            if application_id == _APPLICATION_ID or version == _SCHEMA_VERSION:
-                # Validate owned nonce uniqueness before WAL or other persistent
-                # initialization changes can occur on a rejected database.
-                _validate_nonce_values_schema(connection)
+            if application_id == _APPLICATION_ID or version in (1, _SCHEMA_VERSION):
+                # Validate the exact legacy/current schema before persistent changes.
+                _validate_nonce_values_schema(
+                    connection,
+                    require_receipt_role=(version >= 2),
+                )
 
             mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
             if type(mode) is not str or mode.lower() != "wal":
@@ -414,6 +479,8 @@ class SQLiteTimestampNonceChallengeJournalV1:
 
             connection.execute("BEGIN IMMEDIATE")
             _reject_nonce_journal_triggers(connection)
+            if version == 1:
+                _migrate_nonce_values_v1_to_v2(connection)
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS nonce_challenges (
@@ -454,7 +521,7 @@ class SQLiteTimestampNonceChallengeJournalV1:
                     challenge_id TEXT NOT NULL
                         REFERENCES nonce_challenges(challenge_id),
                     nonce_role TEXT NOT NULL
-                        CHECK (nonce_role IN ('policy', 'custody', 'nested_signature_bundle')),
+                        CHECK (nonce_role IN ('policy', 'custody', 'nested_signature_bundle', 'receipt')),
                     UNIQUE (challenge_id, nonce_role)
                 )
                 """
@@ -707,6 +774,8 @@ class SQLiteTimestampNonceChallengeTransactionV1:
                         copied.nested_signature_bundle_timestamp_nonce,
                     )
                 )
+            if copied.receipt_timestamp_nonce is not None:
+                nonce_values.append(("receipt", copied.receipt_timestamp_nonce))
             connection.executemany(
                 """
                 INSERT INTO nonce_values (nonce, challenge_id, nonce_role)

@@ -36,6 +36,7 @@ def _challenge(
     policy_nonce=1001,
     custody_nonce=1002,
     nested_nonce=None,
+    receipt_nonce=None,
     issued_at=NOW,
     expires_at=NOW + timedelta(seconds=30),
 ):
@@ -52,6 +53,7 @@ def _challenge(
         issued_at_utc=issued_at,
         expires_at_utc=expires_at,
         nested_signature_bundle_timestamp_nonce=nested_nonce,
+        receipt_timestamp_nonce=receipt_nonce,
     )
 
 
@@ -444,6 +446,144 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
             (rejected, generation, duplicate_nonce_groups, second_challenge_count),
             (True, 7, 0, 0),
         )
+
+
+    def test_v3_four_nonce_challenge_survives_restart_and_reserves_receipt_nonce(self):
+        challenge = _challenge(
+            nested_nonce=1003,
+            receipt_nonce=1004,
+        )
+        with self.journal.transaction() as tx:
+            self.assertEqual(
+                tx.issue(challenge, provider_binding_sha256=BINDING),
+                challenge,
+            )
+
+        reopened = SQLiteTimestampNonceChallengeJournalV1(self.path)
+        with reopened.transaction() as tx:
+            self.assertEqual(_read(tx, challenge), challenge)
+            self.assertEqual(_consume(tx, challenge), challenge)
+
+        replay = _challenge(
+            challenge_id="receipt-nonce-replay",
+            backend="backend-b",
+            policy_nonce=2001,
+            custody_nonce=2002,
+            nested_nonce=2003,
+            receipt_nonce=1004,
+        )
+        with reopened.transaction() as tx:
+            tx.connection.execute(
+                "CREATE TABLE provider_state (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            tx.connection.execute(
+                "INSERT INTO provider_state (id, generation) VALUES (1, 7)"
+            )
+
+        with self.assertRaises(NonceReuseError):
+            with reopened.transaction() as tx:
+                # A provider CAS update sharing this transaction must roll back
+                # when the fourth nonce is already reserved.
+                tx.connection.execute(
+                    "UPDATE provider_state SET generation=8 WHERE id=1"
+                )
+                tx.issue(replay, provider_binding_sha256=BINDING)
+
+        with sqlite3.connect(self.path) as connection:
+            generation = connection.execute(
+                "SELECT generation FROM provider_state WHERE id=1"
+            ).fetchone()[0]
+            replay_rows = connection.execute(
+                "SELECT COUNT(*) FROM nonce_challenges "
+                "WHERE challenge_id='receipt-nonce-replay'"
+            ).fetchone()[0]
+            receipt_reservations = connection.execute(
+                "SELECT COUNT(*) FROM nonce_values WHERE nonce=1004"
+            ).fetchone()[0]
+        self.assertEqual((generation, replay_rows, receipt_reservations), (7, 0, 1))
+
+
+    def test_v1_database_migrates_without_losing_challenges_and_adds_receipt_role(self):
+        legacy = _challenge(nested_nonce=1003)
+        with self.journal.transaction() as tx:
+            tx.issue(legacy, provider_binding_sha256=BINDING)
+
+        # Recreate the persisted V1 role constraint while preserving the old rows.
+        with sqlite3.connect(self.path) as connection:
+            connection.execute("PRAGMA foreign_keys=OFF")
+            connection.execute(
+                """
+                CREATE TABLE nonce_values_legacy (
+                    nonce INTEGER PRIMARY KEY CHECK (nonce > 0),
+                    challenge_id TEXT NOT NULL
+                        REFERENCES nonce_challenges(challenge_id),
+                    nonce_role TEXT NOT NULL
+                        CHECK (nonce_role IN ('policy', 'custody', 'nested_signature_bundle')),
+                    UNIQUE (challenge_id, nonce_role)
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO nonce_values_legacy (nonce, challenge_id, nonce_role)
+                SELECT nonce, challenge_id, nonce_role FROM nonce_values
+                """
+            )
+            connection.execute("DROP TABLE nonce_values")
+            connection.execute(
+                "ALTER TABLE nonce_values_legacy RENAME TO nonce_values"
+            )
+            connection.execute("PRAGMA user_version=1")
+
+        reopened = SQLiteTimestampNonceChallengeJournalV1(self.path)
+        v3 = _challenge(
+            challenge_id="v3-after-v1-migration",
+            backend="backend-b",
+            policy_nonce=2001,
+            custody_nonce=2002,
+            nested_nonce=2003,
+            receipt_nonce=2004,
+        )
+        with reopened.transaction() as tx:
+            self.assertEqual(_read(tx, legacy), legacy)
+            self.assertEqual(
+                tx.issue(v3, provider_binding_sha256=BINDING),
+                v3,
+            )
+            self.assertEqual(_read(tx, v3), v3)
+        with reopened.transaction() as tx:
+            self.assertEqual(_consume(tx, v3), v3)
+
+        with sqlite3.connect(self.path) as connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            roles = connection.execute(
+                "SELECT nonce_role FROM nonce_values "
+                "WHERE challenge_id='v3-after-v1-migration' ORDER BY nonce_role"
+            ).fetchall()
+        self.assertEqual(
+            roles,
+            [
+                ("custody",),
+                ("nested_signature_bundle",),
+                ("policy",),
+                ("receipt",),
+            ],
+        )
+
+
+    def test_pending_v2_challenge_is_not_reused_for_v3_request(self):
+        legacy = _challenge(nested_nonce=1003)
+        v3_candidate = _challenge(
+            challenge_id="v3-candidate",
+            nested_nonce=1003,
+            receipt_nonce=1004,
+        )
+        with self.journal.transaction() as tx:
+            tx.issue(legacy, provider_binding_sha256=BINDING)
+
+        with self.assertRaises(NonceChallengeConflict):
+            with self.journal.transaction() as tx:
+                tx.issue(v3_candidate, provider_binding_sha256=BINDING)
 
 
 if __name__ == "__main__":
