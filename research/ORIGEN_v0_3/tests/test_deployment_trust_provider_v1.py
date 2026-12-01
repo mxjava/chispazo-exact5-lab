@@ -32,6 +32,8 @@ from origen.deployment_trust_provider_v1 import (
     _clock_sample_sha256,
     _trust_configuration_sha256,
     _validated_external_evidence_watermark,
+    _require_policy_and_receipt_inside_time_window,
+    _time_window,
     _verify_clock_sample_attestation,
     verify_signed_trust_policy_v3,
     verify_receipt_attestation,
@@ -371,6 +373,13 @@ class SyntheticTrustProvider:
                 raw_receipt_bytes,
                 verified_policy.policy,
                 verification_time=self.snapshot.trusted_time_utc,
+            )
+            earliest, latest = _time_window(self.snapshot)
+            _require_policy_and_receipt_inside_time_window(
+                verified_policy,
+                verified_receipt,
+                earliest=earliest,
+                latest=latest,
             )
             receipt_digest = hashlib.sha256(raw_receipt_bytes).hexdigest()
             if (
