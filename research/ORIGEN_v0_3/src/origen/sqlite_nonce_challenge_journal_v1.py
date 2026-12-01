@@ -355,7 +355,6 @@ class SQLiteTimestampNonceChallengeJournalV1:
         try:
             # Inspect persisted schema before issuing any connection PRAGMAs.
             _reject_nonce_journal_triggers(connection)
-        _validate_nonce_values_schema(connection)
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA busy_timeout=5000")
@@ -415,7 +414,6 @@ class SQLiteTimestampNonceChallengeJournalV1:
 
             connection.execute("BEGIN IMMEDIATE")
             _reject_nonce_journal_triggers(connection)
-            _validate_nonce_values_schema(connection)
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS nonce_challenges (
@@ -501,6 +499,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         try:
             connection.execute("BEGIN IMMEDIATE")
             _reject_nonce_journal_triggers(connection)
+            _validate_nonce_values_schema(connection)
         except Exception:
             if connection.in_transaction:
                 connection.rollback()
@@ -621,6 +620,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
         _reject_nonce_journal_triggers(connection)
+        _validate_nonce_values_schema(connection)
         copied = copy_timestamp_nonce_challenge(challenge)
         binding = _require_digest(
             provider_binding_sha256,
@@ -748,6 +748,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
         _reject_nonce_journal_triggers(connection)
+        _validate_nonce_values_schema(connection)
         now = _require_utc(now_utc, "now_utc")
         _require_identifier(policy_domain, "policy_domain")
         _require_identifier(state_backend_id, "state_backend_id")
@@ -805,6 +806,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
         _reject_nonce_journal_triggers(connection)
+        _validate_nonce_values_schema(connection)
         _require_identifier(challenge_id, "challenge_id")
         expected_digest = _require_digest(
             expected_challenge_sha256,
