@@ -5,7 +5,7 @@ import dataclasses
 import hashlib
 import unittest
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import get_args, get_type_hints
 from unittest.mock import patch
 
@@ -26,12 +26,7 @@ from origen.timestamp_nonce_challenge_v1 import (
     copy_timestamp_nonce_challenge,
     timestamp_nonce_challenge_sha256,
 )
-from test_deployment_trust_provider_v1 import (
-    TestDeploymentTrustProviderV1,
-    POLICY_SEQUENCE,
-    NOW,
-    compute_timestamp_nonce_challenge_sha256,
-)
+import test_deployment_trust_provider_v1 as _provider_tests
 
 
 def _v3_advance(fixture, *, nested_nonce=803, receipt_nonce=804):
@@ -54,8 +49,8 @@ def _challenge(snapshot, *, nested_nonce=803, receipt_nonce=804):
         root_generation=snapshot.root_generation,
         physical_trust_context_generation=snapshot.physical_trust_context_generation,
         physical_trust_context_sha256=snapshot.physical_trust_context_sha256,
-        issued_at_utc=NOW.replace(microsecond=0) - __import__("datetime").timedelta(seconds=1),
-        expires_at_utc=NOW.replace(microsecond=0) + __import__("datetime").timedelta(seconds=10),
+        issued_at_utc=_provider_tests.NOW.replace(microsecond=0) - timedelta(seconds=1),
+        expires_at_utc=_provider_tests.NOW.replace(microsecond=0) + timedelta(seconds=10),
         nested_signature_bundle_timestamp_nonce=nested_nonce,
         receipt_timestamp_nonce=receipt_nonce,
     )
@@ -63,7 +58,7 @@ def _challenge(snapshot, *, nested_nonce=803, receipt_nonce=804):
 
 class DeploymentTrustProviderV3ContractTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = TestDeploymentTrustProviderV1()
+        self.fixture = _provider_tests.TestDeploymentTrustProviderV1()
         self.fixture.setUp()
         base = replace(
             self.fixture.snapshot,
@@ -185,7 +180,7 @@ class DeploymentTrustProviderV3ContractTests(unittest.TestCase):
                 policy_domain=CLASSIC_POLICY_DOMAIN,
                 root_key_id=self.snapshot.root_key_id,
                 root_generation=self.snapshot.root_generation,
-                policy_sequence=POLICY_SEQUENCE,
+                policy_sequence=_provider_tests.POLICY_SEQUENCE,
                 policy_envelope_sha256=hashlib.sha256(self.fixture.policy_bytes).hexdigest(),
                 raw_policy_envelope_bytes=self.fixture.policy_bytes,
                 raw_receipt_bytes=self.fixture.receipt_bytes,
@@ -194,7 +189,7 @@ class DeploymentTrustProviderV3ContractTests(unittest.TestCase):
                 ),
                 external_evidence_advance=advance,
                 timestamp_nonce_challenge_id=challenge.challenge_id,
-                timestamp_nonce_challenge_sha256=compute_timestamp_nonce_challenge_sha256(
+                timestamp_nonce_challenge_sha256=_provider_tests.compute_timestamp_nonce_challenge_sha256(
                     challenge
                 ),
             )
