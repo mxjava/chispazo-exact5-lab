@@ -32,6 +32,7 @@ class TimestampNonceChallengeV1:
     issued_at_utc: datetime
     expires_at_utc: datetime
     nested_signature_bundle_timestamp_nonce: int | None = None
+    receipt_timestamp_nonce: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.challenge_id) is not str or not _IDENTIFIER.fullmatch(self.challenge_id):
@@ -50,6 +51,15 @@ class TimestampNonceChallengeV1:
             if type(value) is not int or not 1 <= value <= _MAX_NONCE:
                 raise ValueError(
                     "nested_signature_bundle_timestamp_nonce must be an exact positive signed 64-bit integer"
+                )
+            nonces.append(value)
+        if self.receipt_timestamp_nonce is not None:
+            if self.nested_signature_bundle_timestamp_nonce is None:
+                raise ValueError("receipt timestamp nonce requires a distinct nested-bundle timestamp nonce")
+            value = self.receipt_timestamp_nonce
+            if type(value) is not int or not 1 <= value <= _MAX_NONCE:
+                raise ValueError(
+                    "receipt_timestamp_nonce must be an exact positive signed 64-bit integer"
                 )
             nonces.append(value)
         if len(set(nonces)) != len(nonces):
@@ -90,6 +100,7 @@ def copy_timestamp_nonce_challenge(value: object) -> TimestampNonceChallengeV1:
         issued_at_utc=value.issued_at_utc,
         expires_at_utc=value.expires_at_utc,
         nested_signature_bundle_timestamp_nonce=value.nested_signature_bundle_timestamp_nonce,
+        receipt_timestamp_nonce=value.receipt_timestamp_nonce,
     )
 
 
@@ -111,6 +122,9 @@ def timestamp_nonce_challenge_sha256(value: TimestampNonceChallengeV1) -> str:
         "issued_at_utc": challenge.issued_at_utc.isoformat(timespec="microseconds").replace("+00:00", "Z"),
         "expires_at_utc": challenge.expires_at_utc.isoformat(timespec="microseconds").replace("+00:00", "Z"),
     }
+    # Preserve V1/V2 challenge digests when the V3-only nonce is absent.
+    if challenge.receipt_timestamp_nonce is not None:
+        payload["receipt_timestamp_nonce"] = challenge.receipt_timestamp_nonce
     canonical = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
     ).encode("ascii")

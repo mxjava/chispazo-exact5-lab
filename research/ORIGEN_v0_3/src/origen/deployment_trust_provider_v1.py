@@ -57,6 +57,7 @@ _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 MAX_EXTERNAL_EVIDENCE_ADVANCE_V1_BYTES = 8 * 1024 * 1024
 MAX_EXTERNAL_EVIDENCE_ADVANCE_V2_BYTES = 20 * 1024 * 1024
+MAX_EXTERNAL_EVIDENCE_ADVANCE_V3_BYTES = 24 * 1024 * 1024
 
 
 class TrustStateOutcome(str, Enum):
@@ -141,6 +142,17 @@ class ExternalEvidenceAdvanceV2(ExternalEvidenceAdvanceV1):
     raw_timestamp_bundle_bytes: bytes
     raw_nested_signature_bundle_timestamp_token_der: bytes
     nested_signature_bundle_timestamp_nonce: int
+
+
+@dataclass(frozen=True, slots=True)
+class ExternalEvidenceAdvanceV3(ExternalEvidenceAdvanceV2):
+    """V3 exact-byte CAS envelope with a distinct receipt-inclusive append leaf."""
+
+    raw_receipt_timestamp_bundle_bytes: bytes
+    raw_receipt_timestamp_token_der: bytes
+    raw_receipt_ledger_entry_bytes: bytes
+    raw_receipt_inclusion_proof_bytes: bytes
+    receipt_timestamp_nonce: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -300,14 +312,15 @@ class DeploymentTrustProvider(Protocol):
         latest_trusted_time_utc: datetime,
         clock_sample_valid_until_utc: datetime,
         include_nested_signature_bundle_timestamp_nonce: bool,
+        include_receipt_timestamp_nonce: bool = False,
     ) -> TimestampNonceChallengeV1:
         """Atomically issue and persist a fresh challenge for one exact snapshot.
 
         Recheck the generation, trust-configuration digest, signed clock-sample
         digest/lease, policy domain, backend, root generation and physical
         context inside the same provider transaction that creates the pending
-        challenge. Generate two independent unpredictable nonces, plus a third
-        when requested for V2, and ensure none has been issued or consumed
+        challenge. Generate two independent unpredictable nonces, plus a third for V2 or a
+        fourth for receipt-inclusive V3, and ensure none has been issued or consumed
         before. The issue instant must be no later than earliest trusted time;
         expiry must be after latest trusted time and no later than the signed
         clock-sample lease. Serialize issuance with challenge reads and CAS.
@@ -332,7 +345,7 @@ class DeploymentTrustProvider(Protocol):
         raw_policy_envelope_bytes: bytes,
         raw_receipt_bytes: bytes,
         expected_external_evidence_watermark_sha256: str,
-        external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | None = None,
+        external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | ExternalEvidenceAdvanceV3 | None = None,
         timestamp_nonce_challenge_id: str | None = None,
         timestamp_nonce_challenge_sha256: str | None = None,
     ) -> DeploymentTrustCommit:
@@ -342,13 +355,15 @@ class DeploymentTrustProvider(Protocol):
         pending challenge, recompute the exact digest, verify the same policy
         domain, backend identity, state generation and trust configuration,
         and consume both policy/custody nonce values in this same linearizable
-        transaction. For an ExternalEvidenceAdvanceV2, it must additionally
+        transaction. For an ExternalEvidenceAdvanceV2 or V3, it must additionally
         require the challenge's nested-signature-bundle nonce to equal the
         advance's exact nonce, independently verify that the raw nested RFC 3161
-        token contains that same nonce, and consume all three nonce values
-        atomically. The caller-supplied integer is not proof of token contents.
-        It must reject a missing/mismatched V2 challenge, cross-backend/domain
-        challenge use, and challenge or nonce reuse. The CAS must independently
+        token contains that same nonce, and consume it atomically. For V3 it must
+        also require a distinct provider-issued receipt_timestamp_nonce, verify
+        that the second exact RFC 3161 token contains it, and consume all four
+        challenge nonces atomically. Caller-supplied integers are not proof of
+        token contents. It must reject missing/mismatched V2/V3 challenges,
+        cross-backend/domain challenge use, and challenge or nonce reuse. The CAS must independently
         reject a challenge whose expiry exceeds the authoritative clock-sample lease.
         It must compare
         expected_external_evidence_watermark_sha256
@@ -628,10 +643,10 @@ def _validate_external_evidence_advance_v2_bundle(
 
 def _external_evidence_advance_copy(
     value: object,
-) -> ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2:
-    if type(value) not in (ExternalEvidenceAdvanceV1, ExternalEvidenceAdvanceV2):
+) -> ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | ExternalEvidenceAdvanceV3:
+    if type(value) not in (ExternalEvidenceAdvanceV1, ExternalEvidenceAdvanceV2, ExternalEvidenceAdvanceV3):
         raise TypeError(
-            "external evidence advance must be an exact ExternalEvidenceAdvanceV1 or V2"
+            "external evidence advance must be an exact ExternalEvidenceAdvanceV1, V2, or V3"
         )
     common = {
         "policy_domain": value.policy_domain,
@@ -671,7 +686,19 @@ def _external_evidence_advance_copy(
         "raw_artifact_bytes_by_sha256": value.raw_artifact_bytes_by_sha256,
         "raw_signature_bytes_by_sha256": value.raw_signature_bytes_by_sha256,
     }
-    if type(value) is ExternalEvidenceAdvanceV2:
+    if type(value) is ExternalEvidenceAdvanceV3:
+        copied = ExternalEvidenceAdvanceV3(
+            **common,
+            raw_timestamp_bundle_bytes=value.raw_timestamp_bundle_bytes,
+            raw_nested_signature_bundle_timestamp_token_der=value.raw_nested_signature_bundle_timestamp_token_der,
+            nested_signature_bundle_timestamp_nonce=value.nested_signature_bundle_timestamp_nonce,
+            raw_receipt_timestamp_bundle_bytes=value.raw_receipt_timestamp_bundle_bytes,
+            raw_receipt_timestamp_token_der=value.raw_receipt_timestamp_token_der,
+            raw_receipt_ledger_entry_bytes=value.raw_receipt_ledger_entry_bytes,
+            raw_receipt_inclusion_proof_bytes=value.raw_receipt_inclusion_proof_bytes,
+            receipt_timestamp_nonce=value.receipt_timestamp_nonce,
+        )
+    elif type(value) is ExternalEvidenceAdvanceV2:
         copied = ExternalEvidenceAdvanceV2(
             **common,
             raw_timestamp_bundle_bytes=value.raw_timestamp_bundle_bytes,
@@ -781,7 +808,7 @@ def _external_evidence_advance_copy(
         if hashlib.sha256(raw).hexdigest() != expected:
             raise ValueError(f"{field} does not bind the exact external evidence bytes")
 
-    if type(copied) is ExternalEvidenceAdvanceV2:
+    if type(copied) in (ExternalEvidenceAdvanceV2, ExternalEvidenceAdvanceV3):
         from .nested_signature_bundle_timestamp_v1 import MAX_BUNDLE_BYTES
         from .rfc3161_tsa_verifier_v1 import MAX_TOKEN_BYTES
 
@@ -804,10 +831,28 @@ def _external_evidence_advance_copy(
             raise ValueError("nested_signature_bundle_timestamp_nonce must be an exact positive signed-64-bit integer")
         total_bytes += len(copied.raw_timestamp_bundle_bytes)
         total_bytes += len(copied.raw_nested_signature_bundle_timestamp_token_der)
-        _validate_external_evidence_advance_v2_bundle(copied)
+        if type(copied) is ExternalEvidenceAdvanceV2:
+            _validate_external_evidence_advance_v2_bundle(copied)
+        else:
+            from .classic_receipt_nested_timestamp_v2 import MAX_RECEIPT_TIMESTAMP_BUNDLE_BYTES
+            from .rfc3161_tsa_verifier_v1 import MAX_TOKEN_BYTES
+            if type(copied.raw_receipt_timestamp_bundle_bytes) is not bytes or not copied.raw_receipt_timestamp_bundle_bytes or len(copied.raw_receipt_timestamp_bundle_bytes) > MAX_RECEIPT_TIMESTAMP_BUNDLE_BYTES:
+                raise ValueError("raw_receipt_timestamp_bundle_bytes must be exact bytes within the V3 sidecar limit")
+            if type(copied.raw_receipt_timestamp_token_der) is not bytes or not copied.raw_receipt_timestamp_token_der or len(copied.raw_receipt_timestamp_token_der) > MAX_TOKEN_BYTES:
+                raise ValueError("raw_receipt_timestamp_token_der must be exact bytes within the RFC 3161 token limit")
+            for field, raw, maximum in (("raw_receipt_ledger_entry_bytes", copied.raw_receipt_ledger_entry_bytes, 65_536), ("raw_receipt_inclusion_proof_bytes", copied.raw_receipt_inclusion_proof_bytes, 1_048_576)):
+                if type(raw) is not bytes or not 1 <= len(raw) <= maximum:
+                    raise ValueError(f"{field} must be exact non-empty bytes within its size limit")
+            if type(copied.receipt_timestamp_nonce) is not int or not 1 <= copied.receipt_timestamp_nonce <= 2**63 - 1:
+                raise ValueError("receipt_timestamp_nonce must be an exact positive signed-64-bit integer")
+            total_bytes += len(copied.raw_receipt_timestamp_bundle_bytes) + len(copied.raw_receipt_timestamp_token_der) + len(copied.raw_receipt_ledger_entry_bytes) + len(copied.raw_receipt_inclusion_proof_bytes)
+            from .deployment_trust_provider_v3 import validate_external_evidence_advance_v3_bundle
+            validate_external_evidence_advance_v3_bundle(copied)
 
     maximum_total = (
-        MAX_EXTERNAL_EVIDENCE_ADVANCE_V2_BYTES
+        MAX_EXTERNAL_EVIDENCE_ADVANCE_V3_BYTES
+        if type(copied) is ExternalEvidenceAdvanceV3
+        else MAX_EXTERNAL_EVIDENCE_ADVANCE_V2_BYTES
         if type(copied) is ExternalEvidenceAdvanceV2
         else MAX_EXTERNAL_EVIDENCE_ADVANCE_V1_BYTES
     )
@@ -818,7 +863,7 @@ def _external_evidence_advance_copy(
 def _validated_external_evidence_watermark(
     snapshot: DeploymentTrustSnapshot,
     expected_sha256: str,
-    advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | None,
+    advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | ExternalEvidenceAdvanceV3 | None,
 ) -> ExternalEvidenceWatermarkV1 | None:
     """Validate one candidate against the exact accepted watermark in a snapshot.
 
@@ -1305,7 +1350,7 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
     provider_snapshot: DeploymentTrustSnapshot,
     timestamp_nonce_challenge_id: str | None = None,
     timestamp_nonce_challenge_sha256: str | None = None,
-    external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | None = None,
+    external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | ExternalEvidenceAdvanceV3 | None = None,
 ) -> DeploymentTrustInspection:
     """Internal composition helper bound to one provider snapshot.
 
@@ -1430,18 +1475,18 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
     if provenance is not ProvenanceStatus.BLOCKED_PROVENANCE:
         raise RuntimeError("independent provenance gate returned an unsupported non-blocked status")
 
-    if type(external_evidence_advance) is ExternalEvidenceAdvanceV2:
+    if type(external_evidence_advance) in (ExternalEvidenceAdvanceV2, ExternalEvidenceAdvanceV3):
         if (
             snapshot.physical_trust_context_generation is None
             or snapshot.physical_trust_context_sha256 is None
         ):
             raise ValueError(
-                "V2 external evidence advance requires a provider-bound physical trust context"
+                "V2/V3 external evidence advance requires a provider-bound physical trust context"
             )
         read_challenge = getattr(provider, "read_timestamp_nonce_challenge", None)
         if not callable(read_challenge):
             raise TrustProviderUnavailable(
-                "V2 external evidence advance requires a provider-issued timestamp nonce challenge"
+                "V2/V3 external evidence advance requires a provider-issued timestamp nonce challenge"
             )
         try:
             raw_challenge = read_challenge(
@@ -1473,11 +1518,19 @@ def _inspect_receipt_with_deployment_trust_provider_snapshot(
             != snapshot.physical_trust_context_sha256
             or challenge.nested_signature_bundle_timestamp_nonce
             != external_evidence_advance.nested_signature_bundle_timestamp_nonce
+            or (
+                type(external_evidence_advance) is ExternalEvidenceAdvanceV2
+                and challenge.receipt_timestamp_nonce is not None
+            )
+            or (
+                type(external_evidence_advance) is ExternalEvidenceAdvanceV3
+                and challenge.receipt_timestamp_nonce != external_evidence_advance.receipt_timestamp_nonce
+            )
             or challenge.issued_at_utc > earliest
             or latest >= challenge.expires_at_utc
         ):
             raise ValueError(
-                "V2 nested signature bundle timestamp nonce or provider challenge binding is invalid"
+                "V2/V3 timestamp nonce or provider challenge binding is invalid"
             )
 
         provider_challenge_sha256 = timestamp_nonce_challenge_digest(challenge)
@@ -1595,7 +1648,7 @@ def _inspect_receipt_with_deployment_trust_provider_using_provider(
     provider: DeploymentTrustProvider,
     timestamp_nonce_challenge_id: str | None = None,
     timestamp_nonce_challenge_sha256: str | None = None,
-    external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | None = None,
+    external_evidence_advance: ExternalEvidenceAdvanceV1 | ExternalEvidenceAdvanceV2 | ExternalEvidenceAdvanceV3 | None = None,
 ) -> DeploymentTrustInspection:
     """Private provider-backed implementation used only by deployment composition."""
     read_snapshot = getattr(provider, "read_snapshot", None)
@@ -1619,6 +1672,7 @@ def _inspect_receipt_with_deployment_trust_provider_using_provider(
 def issue_timestamp_nonce_challenge(
     *,
     include_nested_signature_bundle_timestamp_nonce: bool = False,
+    include_receipt_timestamp_nonce: bool = False,
 ) -> TimestampNonceChallengeV1:
     """Request one persisted challenge from the deployment-owned provider.
 
@@ -1630,6 +1684,10 @@ def issue_timestamp_nonce_challenge(
         raise ValueError(
             "include_nested_signature_bundle_timestamp_nonce must be an exact boolean"
         )
+    if type(include_receipt_timestamp_nonce) is not bool:
+        raise ValueError("include_receipt_timestamp_nonce must be an exact boolean")
+    if include_receipt_timestamp_nonce and not include_nested_signature_bundle_timestamp_nonce:
+        raise ValueError("receipt timestamp nonce requires the nested-bundle nonce")
 
     from .deployment_trust_provider_bootstrap import _load_deployment_trust_provider
 
@@ -1705,6 +1763,8 @@ def issue_timestamp_nonce_challenge(
             include_nested_signature_bundle_timestamp_nonce
         ),
     }
+    if include_receipt_timestamp_nonce:
+        issue_arguments["include_receipt_timestamp_nonce"] = True
     try:
         supplied = issue(**issue_arguments)
     except TrustStateRejected:
@@ -1736,6 +1796,7 @@ def issue_timestamp_nonce_challenge(
         or (
             challenge.nested_signature_bundle_timestamp_nonce is not None
         ) != include_nested_signature_bundle_timestamp_nonce
+        or (challenge.receipt_timestamp_nonce is not None) != include_receipt_timestamp_nonce
     ):
         raise TrustStateRejected(
             "provider-issued timestamp nonce challenge does not bind the exact current snapshot and clock window"

@@ -24,6 +24,7 @@ from origen.deployment_trust_provider_v1 import (
     DeploymentTrustSnapshot,
     ExternalEvidenceAdvanceV1,
     ExternalEvidenceAdvanceV2,
+    ExternalEvidenceAdvanceV3,
     ExternalEvidenceWatermarkV1,
     TrustProviderUnavailable,
     TrustStateOutcome,
@@ -171,6 +172,8 @@ class SyntheticTrustProvider:
             )
             if challenge.nested_signature_bundle_timestamp_nonce is not None:
                 challenge_nonces += (challenge.nested_signature_bundle_timestamp_nonce,)
+            if challenge.receipt_timestamp_nonce is not None:
+                challenge_nonces += (challenge.receipt_timestamp_nonce,)
             if (
                 challenge.challenge_id in self.consumed_timestamp_nonce_challenge_ids
                 or any(
@@ -203,6 +206,7 @@ class SyntheticTrustProvider:
         latest_trusted_time_utc,
         clock_sample_valid_until_utc,
         include_nested_signature_bundle_timestamp_nonce,
+        include_receipt_timestamp_nonce=False,
     ):
         with self._commit_lock:
             snapshot = self.snapshot
@@ -222,6 +226,10 @@ class SyntheticTrustProvider:
                 raise OSError("challenge issuance snapshot changed")
             if type(include_nested_signature_bundle_timestamp_nonce) is not bool:
                 raise OSError("nested nonce request flag must be an exact boolean")
+            if type(include_receipt_timestamp_nonce) is not bool:
+                raise OSError("receipt nonce request flag must be an exact boolean")
+            if include_receipt_timestamp_nonce and not include_nested_signature_bundle_timestamp_nonce:
+                raise OSError("receipt nonce requires the nested-bundle nonce")
             if self.pending_timestamp_nonce_challenge is not None:
                 raise OSError("a timestamp nonce challenge is already pending")
             if (
@@ -233,7 +241,12 @@ class SyntheticTrustProvider:
                 raise OSError("challenge issuance clock interval is invalid")
 
             nonces = set()
-            while len(nonces) < (3 if include_nested_signature_bundle_timestamp_nonce else 2):
+            required_nonce_count = (
+                2
+                + int(include_nested_signature_bundle_timestamp_nonce)
+                + int(include_receipt_timestamp_nonce)
+            )
+            while len(nonces) < required_nonce_count:
                 nonces.add(secrets.randbelow((1 << 63) - 1) + 1)
             values = iter(sorted(nonces))
             issued = TimestampNonceChallengeV1(
@@ -254,11 +267,14 @@ class SyntheticTrustProvider:
                 nested_signature_bundle_timestamp_nonce=(
                     next(values) if include_nested_signature_bundle_timestamp_nonce else None
                 ),
+                receipt_timestamp_nonce=(
+                    next(values) if include_receipt_timestamp_nonce else None
+                ),
             )
             self.pending_timestamp_nonce_challenge = issued
             return issued
 
-    def _consume_timestamp_nonce_challenge(self, challenge_id, *, consume_nested=False):
+    def _consume_timestamp_nonce_challenge(self, challenge_id, *, consume_nested=False, consume_receipt=False):
         challenge = self.pending_timestamp_nonce_challenge
         self.consumed_timestamp_nonce_challenge_ids.add(challenge_id)
         self.consumed_timestamp_nonce_values.add(challenge.policy_timestamp_nonce)
@@ -267,6 +283,8 @@ class SyntheticTrustProvider:
             self.consumed_timestamp_nonce_values.add(
                 challenge.nested_signature_bundle_timestamp_nonce
             )
+        if consume_receipt and challenge.receipt_timestamp_nonce is not None:
+            self.consumed_timestamp_nonce_values.add(challenge.receipt_timestamp_nonce)
 
     def _before_atomic_commit(self):
         """No-op seam for deterministic concurrency tests."""
@@ -430,7 +448,7 @@ class SyntheticTrustProvider:
                 self.snapshot.trusted_time_latest_utc,
             )
         if (
-            type(external_evidence_advance) is ExternalEvidenceAdvanceV2
+            type(external_evidence_advance) in (ExternalEvidenceAdvanceV2, ExternalEvidenceAdvanceV3)
             and timestamp_nonce_challenge_id is None
         ):
             return DeploymentTrustCommit(
@@ -452,7 +470,7 @@ class SyntheticTrustProvider:
                 or challenge.policy_timestamp_nonce in self.consumed_timestamp_nonce_values
                 or challenge.custody_timestamp_nonce in self.consumed_timestamp_nonce_values
                 or (
-                    type(external_evidence_advance) is ExternalEvidenceAdvanceV2
+                    type(external_evidence_advance) in (ExternalEvidenceAdvanceV2, ExternalEvidenceAdvanceV3)
                     and (
                         challenge.nested_signature_bundle_timestamp_nonce is None
                         or challenge.nested_signature_bundle_timestamp_nonce
@@ -460,6 +478,18 @@ class SyntheticTrustProvider:
                         or challenge.nested_signature_bundle_timestamp_nonce
                         in self.consumed_timestamp_nonce_values
                     )
+                )
+                or (
+                    type(external_evidence_advance) is ExternalEvidenceAdvanceV3
+                    and (
+                        challenge.receipt_timestamp_nonce is None
+                        or challenge.receipt_timestamp_nonce != external_evidence_advance.receipt_timestamp_nonce
+                        or challenge.receipt_timestamp_nonce in self.consumed_timestamp_nonce_values
+                    )
+                )
+                or (
+                    type(external_evidence_advance) is not ExternalEvidenceAdvanceV3
+                    and challenge.receipt_timestamp_nonce is not None
                 )
                 or challenge.state_generation != expected_state_generation
                 or challenge.state_generation != self.snapshot.state_generation
@@ -552,7 +582,8 @@ class SyntheticTrustProvider:
         if timestamp_nonce_challenge_id is not None:
             self._consume_timestamp_nonce_challenge(
                 timestamp_nonce_challenge_id,
-                consume_nested=type(external_evidence_advance) is ExternalEvidenceAdvanceV2,
+                consume_nested=type(external_evidence_advance) in (ExternalEvidenceAdvanceV2, ExternalEvidenceAdvanceV3),
+                consume_receipt=type(external_evidence_advance) is ExternalEvidenceAdvanceV3,
             )
 
         if not (policy_advanced or time_advanced or evidence_advanced):
@@ -867,7 +898,7 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
             ),
             self.assertRaisesRegex(
                 ValueError,
-                "V2 nested signature bundle timestamp nonce or provider challenge binding is invalid",
+                "V2/V3 timestamp nonce or provider challenge binding is invalid",
             ),
         ):
             _inspect_receipt_with_deployment_trust_provider_snapshot(
