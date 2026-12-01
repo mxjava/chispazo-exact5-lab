@@ -1686,6 +1686,8 @@ def issue_timestamp_nonce_challenge(
         )
     if type(include_receipt_timestamp_nonce) is not bool:
         raise ValueError("include_receipt_timestamp_nonce must be an exact boolean")
+    if include_receipt_timestamp_nonce and not include_nested_signature_bundle_timestamp_nonce:
+        raise ValueError("receipt timestamp nonce requires the nested-bundle nonce")
 
     from .deployment_trust_provider_bootstrap import _load_deployment_trust_provider
 
