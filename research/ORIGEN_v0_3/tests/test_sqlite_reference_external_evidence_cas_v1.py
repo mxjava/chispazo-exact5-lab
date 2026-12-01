@@ -372,5 +372,33 @@ os._exit(0)
             )
 
 
+    def test_database_hardlink_alias_is_rejected_without_side_effects(self):
+        alias = os.path.join(self.tempdir.name, "reference-cas-alias.sqlite3")
+        try:
+            os.link(self.path, alias)
+        except (NotImplementedError, OSError) as exc:
+            self.skipTest(f"hard links are unavailable on this filesystem: {exc}")
+
+        # Both names refer to the same database inode. The CAS must reject
+        # before SQLite opens either name or creates alias-specific sidecars.
+        self.assertEqual(os.stat(alias).st_nlink, 2)
+        with open(self.path, "rb") as stream:
+            database_bytes_before = stream.read()
+        alias_sidecars = tuple(alias + suffix for suffix in ("-wal", "-shm", "-journal"))
+        self.assertFalse(any(os.path.exists(path) for path in alias_sidecars))
+
+        with self.assertRaisesRegex(ValueError, "hard-link aliases"):
+            SQLiteReferenceExternalEvidenceCASV1(
+                alias, state_backend_id=self.backend
+            )
+        with self.assertRaisesRegex(ValueError, "hard-link aliases"):
+            self.store.read_watermark_snapshot()
+
+        self.assertEqual(os.stat(self.path).st_nlink, 2)
+        with open(self.path, "rb") as stream:
+            self.assertEqual(stream.read(), database_bytes_before)
+        self.assertFalse(any(os.path.exists(path) for path in alias_sidecars))
+
+
 if __name__ == "__main__":
     unittest.main()
