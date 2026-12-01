@@ -143,6 +143,90 @@ def _reject_nonce_journal_triggers(connection: sqlite3.Connection) -> None:
         )
 
 
+def _validate_nonce_values_schema(connection: sqlite3.Connection) -> None:
+    """Require the persisted global one-use nonce key and ownership relation."""
+    objects = connection.execute(
+        "SELECT type, name FROM sqlite_master WHERE lower(name)='nonce_values'"
+    ).fetchall()
+    if len(objects) != 1 or objects[0]["type"] != "table" or objects[0]["name"] != "nonce_values":
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values must be the exact owned table"
+        )
+
+    columns = connection.execute("PRAGMA table_xinfo('nonce_values')").fetchall()
+    actual_columns = tuple(
+        (
+            row["name"],
+            str(row["type"]).upper(),
+            row["notnull"],
+            row["pk"],
+            row["hidden"],
+        )
+        for row in columns
+    )
+    expected_columns = (
+        ("nonce", "INTEGER", 0, 1, 0),
+        ("challenge_id", "TEXT", 1, 0, 0),
+        ("nonce_role", "TEXT", 1, 0, 0),
+    )
+    if actual_columns != expected_columns:
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values columns do not preserve the global nonce primary key"
+        )
+
+    indexes = connection.execute("PRAGMA index_list('nonce_values')").fetchall()
+    if len(indexes) != 1:
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values indexes do not match the owned schema"
+        )
+    index = indexes[0]
+    if index["unique"] != 1 or index["origin"] != "u" or index["partial"] != 0:
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values must preserve its challenge-role unique constraint"
+        )
+    index_name = str(index["name"])
+    quoted_index_name = '"' + index_name.replace('"', '""') + '"'
+    index_columns = tuple(
+        row["name"]
+        for row in connection.execute(
+            f"PRAGMA index_info({quoted_index_name})"
+        ).fetchall()
+    )
+    if index_columns != ("challenge_id", "nonce_role"):
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values challenge-role unique constraint has changed"
+        )
+
+    foreign_keys = connection.execute(
+        "PRAGMA foreign_key_list('nonce_values')"
+    ).fetchall()
+    actual_foreign_keys = tuple(
+        (
+            row["table"],
+            row["from"],
+            row["to"],
+            row["on_update"],
+            row["on_delete"],
+            row["match"],
+        )
+        for row in foreign_keys
+    )
+    expected_foreign_keys = (
+        (
+            "nonce_challenges",
+            "challenge_id",
+            "challenge_id",
+            "NO ACTION",
+            "NO ACTION",
+            "NONE",
+        ),
+    )
+    if actual_foreign_keys != expected_foreign_keys:
+        raise NonceChallengeJournalError(
+            "SQLite nonce_values challenge ownership foreign key has changed"
+        )
+
+
 def _parse_stamp(value: object, field: str) -> datetime:
     if type(value) is not str or not value.endswith("Z"):
         raise ValueError(f"{field} must be canonical UTC text")
@@ -317,6 +401,11 @@ class SQLiteTimestampNonceChallengeJournalV1:
                         "unowned SQLite database is not empty"
                     )
 
+            if application_id == _APPLICATION_ID or version == _SCHEMA_VERSION:
+                # Validate owned nonce uniqueness before WAL or other persistent
+                # initialization changes can occur on a rejected database.
+                _validate_nonce_values_schema(connection)
+
             mode = connection.execute("PRAGMA journal_mode=WAL").fetchone()[0]
             if type(mode) is not str or mode.lower() != "wal":
                 raise NonceChallengeJournalError(
@@ -370,6 +459,7 @@ class SQLiteTimestampNonceChallengeJournalV1:
                 )
                 """
             )
+            _validate_nonce_values_schema(connection)
             connection.execute(f"PRAGMA application_id={_APPLICATION_ID}")
             connection.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
             connection.commit()
@@ -409,6 +499,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         try:
             connection.execute("BEGIN IMMEDIATE")
             _reject_nonce_journal_triggers(connection)
+            _validate_nonce_values_schema(connection)
         except Exception:
             if connection.in_transaction:
                 connection.rollback()
@@ -425,6 +516,8 @@ class SQLiteTimestampNonceChallengeTransactionV1:
         try:
             if exc_type is None:
                 try:
+                    _reject_nonce_journal_triggers(connection)
+                    _validate_nonce_values_schema(connection)
                     connection.commit()
                 except Exception:
                     connection.rollback()
@@ -527,6 +620,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
         _reject_nonce_journal_triggers(connection)
+        _validate_nonce_values_schema(connection)
         copied = copy_timestamp_nonce_challenge(challenge)
         binding = _require_digest(
             provider_binding_sha256,
@@ -654,6 +748,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
         _reject_nonce_journal_triggers(connection)
+        _validate_nonce_values_schema(connection)
         now = _require_utc(now_utc, "now_utc")
         _require_identifier(policy_domain, "policy_domain")
         _require_identifier(state_backend_id, "state_backend_id")
@@ -711,6 +806,7 @@ class SQLiteTimestampNonceChallengeTransactionV1:
     ) -> TimestampNonceChallengeV1:
         connection = self.connection
         _reject_nonce_journal_triggers(connection)
+        _validate_nonce_values_schema(connection)
         _require_identifier(challenge_id, "challenge_id")
         expected_digest = _require_digest(
             expected_challenge_sha256,
