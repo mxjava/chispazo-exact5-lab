@@ -472,9 +472,35 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
             nested_nonce=2003,
             receipt_nonce=1004,
         )
+        with reopened.transaction() as tx:
+            tx.connection.execute(
+                "CREATE TABLE provider_state (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
+            )
+            tx.connection.execute(
+                "INSERT INTO provider_state (id, generation) VALUES (1, 7)"
+            )
+
         with self.assertRaises(NonceReuseError):
             with reopened.transaction() as tx:
+                # A provider CAS update sharing this transaction must roll back
+                # when the fourth nonce is already reserved.
+                tx.connection.execute(
+                    "UPDATE provider_state SET generation=8 WHERE id=1"
+                )
                 tx.issue(replay, provider_binding_sha256=BINDING)
+
+        with sqlite3.connect(self.path) as connection:
+            generation = connection.execute(
+                "SELECT generation FROM provider_state WHERE id=1"
+            ).fetchone()[0]
+            replay_rows = connection.execute(
+                "SELECT COUNT(*) FROM nonce_challenges "
+                "WHERE challenge_id='receipt-nonce-replay'"
+            ).fetchone()[0]
+            receipt_reservations = connection.execute(
+                "SELECT COUNT(*) FROM nonce_values WHERE nonce=1004"
+            ).fetchone()[0]
+        self.assertEqual((generation, replay_rows, receipt_reservations), (7, 0, 1))
 
 
     def test_v1_database_migrates_without_losing_challenges_and_adds_receipt_role(self):
