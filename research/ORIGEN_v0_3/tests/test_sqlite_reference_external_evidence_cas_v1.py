@@ -443,5 +443,84 @@ os._exit(0)
         self.assertEqual(after, before)
 
 
+    def test_schema_guard_does_not_ignore_sqlite_prefix_lookalike_trigger(self):
+        # SQLite reserves the exact "sqlite_" prefix, not every name matching
+        # LIKE "sqlite_%". The latter treats "_" as a wildcard and can hide
+        # an otherwise legal user trigger such as "sqliteX_shadow".
+        with sqlite3.connect(self.path) as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER sqliteX_shadow
+                AFTER UPDATE OF watermark_json ON external_evidence_state
+                BEGIN
+                    UPDATE external_evidence_state
+                    SET state_generation = NEW.state_generation + 11
+                    WHERE singleton = 1;
+                END
+                """
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            before = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+
+        with self.assertRaisesRegex(
+            ReferenceCASCorrupt, "unexpected SQLite schema objects"
+        ):
+            self.store.compare_and_advance_watermark(
+                expected_state_generation=self.snapshot.state_generation,
+                expected_watermark_sha256=self.snapshot.watermark_sha256,
+                advance=_advance(self.genesis),
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            after = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+        self.assertEqual(after, before)
+
+
+    def test_unversioned_database_with_sqlite_prefix_lookalike_is_rejected_before_claim(self):
+        path = os.path.join(self.tempdir.name, "unowned.sqlite3")
+        with sqlite3.connect(path) as connection:
+            connection.execute(
+                "CREATE TABLE sqliteX_unowned (value TEXT NOT NULL)"
+            )
+            connection.execute(
+                "INSERT INTO sqliteX_unowned(value) VALUES ('preserve-me')"
+            )
+            before = (
+                connection.execute("PRAGMA journal_mode").fetchone()[0],
+                connection.execute("PRAGMA application_id").fetchone()[0],
+                connection.execute("PRAGMA user_version").fetchone()[0],
+                connection.execute("SELECT value FROM sqliteX_unowned").fetchall(),
+            )
+
+        with self.assertRaisesRegex(
+            ReferenceCASCorrupt, "unversioned database already contains user schema objects"
+        ):
+            SQLiteReferenceExternalEvidenceCASV1(
+                path, state_backend_id=self.backend
+            )
+
+        with sqlite3.connect(path) as connection:
+            after = (
+                connection.execute("PRAGMA journal_mode").fetchone()[0],
+                connection.execute("PRAGMA application_id").fetchone()[0],
+                connection.execute("PRAGMA user_version").fetchone()[0],
+                connection.execute("SELECT value FROM sqliteX_unowned").fetchall(),
+            )
+            self.assertIsNone(
+                connection.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type='table' AND name='external_evidence_state'"
+                ).fetchone()
+            )
+        self.assertEqual(after, before)
+
+
 if __name__ == "__main__":
     unittest.main()

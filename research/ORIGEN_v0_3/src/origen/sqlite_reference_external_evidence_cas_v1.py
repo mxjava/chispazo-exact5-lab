@@ -102,7 +102,7 @@ def _validate_reference_schema(connection: sqlite3.Connection) -> None:
     """Reject user-added schema objects and incompatible state-table layouts."""
     objects = connection.execute(
         "SELECT type, name FROM sqlite_master "
-        "WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+        "WHERE substr(lower(name), 1, 7) != 'sqlite_' ORDER BY type, name"
     ).fetchall()
     object_identities = tuple((row["type"], row["name"]) for row in objects)
     if object_identities != (("table", "external_evidence_state"),):
@@ -263,7 +263,7 @@ class SQLiteReferenceExternalEvidenceCASV1:
             if user_version == 0:
                 existing_objects = connection.execute(
                     "SELECT type, name FROM sqlite_master "
-                    "WHERE name NOT LIKE 'sqlite_%'"
+                    "WHERE substr(lower(name), 1, 7) != 'sqlite_'"
                 ).fetchall()
                 if existing_objects:
                     raise ReferenceCASCorrupt(
