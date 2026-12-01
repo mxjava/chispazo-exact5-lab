@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from origen.deployment_trust_provider_v1 import (
     CLASSIC_POLICY_DOMAIN,
     DeploymentTrustCommit,
+    DeploymentTrustProvider,
     DeploymentTrustSnapshot,
     ExternalEvidenceAdvanceV1,
     ExternalEvidenceAdvanceV2,
@@ -2358,6 +2359,65 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
         self.assertEqual(self.provider.consumed_timestamp_nonce_challenge_ids, set())
         self.assertEqual(self.provider.consumed_timestamp_nonce_values, set())
         self.assertEqual(self.provider.commit_count, 1)
+
+
+    def test_provider_cas_contract_requires_exact_policy_receipt_bytes_and_provider_owned_clock(self):
+        parameters = inspect.signature(
+            DeploymentTrustProvider.compare_and_advance
+        ).parameters
+        self.assertIn("raw_policy_envelope_bytes", parameters)
+        self.assertIn("raw_receipt_bytes", parameters)
+        self.assertNotIn("accepted_at_utc", parameters)
+        self.assertNotIn("clock_uncertainty_ms", parameters)
+        self.assertIn(
+            "receipt_sha256",
+            inspect.signature(DeploymentTrustCommit).parameters,
+        )
+
+    def test_inspection_passes_exact_signed_bytes_and_provider_commit_binds_receipt(self):
+        self.inspect()
+        self.assertEqual(
+            self.provider.last_commit_arguments["raw_policy_envelope_bytes"],
+            self.policy_bytes,
+        )
+        self.assertEqual(
+            self.provider.last_commit_arguments["raw_receipt_bytes"],
+            self.receipt_bytes,
+        )
+        self.assertEqual(
+            self.provider.last_commit_result.receipt_sha256,
+            hashlib.sha256(self.receipt_bytes).hexdigest(),
+        )
+
+    def test_provider_cas_rejects_tampered_policy_or_receipt_before_state_mutation(self):
+        for field, original in (
+            ("raw_policy_envelope_bytes", self.policy_bytes),
+            ("raw_receipt_bytes", self.receipt_bytes),
+        ):
+            with self.subTest(field=field):
+                provider = SyntheticTrustProvider(self.snapshot)
+                changed = bytes([original[0] ^ 1]) + original[1:]
+                arguments = {
+                    "expected_state_generation": self.snapshot.state_generation,
+                    "expected_trust_configuration_sha256": _trust_configuration_sha256(self.snapshot),
+                    "expected_clock_sample_sha256": _clock_sample_sha256(self.snapshot),
+                    "policy_domain": CLASSIC_POLICY_DOMAIN,
+                    "root_key_id": self.snapshot.root_key_id,
+                    "root_generation": self.snapshot.root_generation,
+                    "policy_sequence": POLICY_SEQUENCE,
+                    "policy_envelope_sha256": hashlib.sha256(self.policy_bytes).hexdigest(),
+                    "raw_policy_envelope_bytes": self.policy_bytes,
+                    "raw_receipt_bytes": self.receipt_bytes,
+                    "expected_external_evidence_watermark_sha256": (
+                        _accepted_external_evidence_watermark_sha256(None)
+                    ),
+                }
+                arguments[field] = changed
+                result = provider.compare_and_advance(**arguments)
+                self.assertIs(result.outcome, TrustStateOutcome.CONFLICT)
+                self.assertEqual(provider.snapshot, self.snapshot)
+                self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+                self.assertEqual(provider.consumed_timestamp_nonce_values, set())
 
 if __name__ == "__main__":
     unittest.main()
