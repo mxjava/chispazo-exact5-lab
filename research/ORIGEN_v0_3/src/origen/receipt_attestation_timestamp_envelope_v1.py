@@ -26,6 +26,7 @@ from .trust_policy_rfc3161_integration_v1 import (
     inspect_signed_root_attestation_chain_with_output_seal_timestamps,
 )
 from .trust_receipt_v1 import parse_unverified_receipt
+from .trust_policy_envelope_v1 import verify_signed_trust_policy
 
 SCHEMA_VERSION = "origen.receipt-attestation-timestamp-proof.v1"
 MAX_ENVELOPE_BYTES = 6 * 1024 * 1024
@@ -298,6 +299,39 @@ def inspect_signed_root_attestation_chain_with_detached_receipt_timestamp(
         raise ValueError(
             "RFC3161 accuracy interval is outside TSA authority policy validity interval"
         )
+
+    # The signed_at claim is checked against the delegated key's validity by
+    # verify_receipt_attestation, but it is not trusted time. Require the full
+    # RFC 3161 uncertainty interval over the exact receipt signature to fit
+    # within that same historical issuer-key window. Re-verify the exact policy
+    # bytes against the same root pin used by the root-chain inspection.
+    verified_policy = verify_signed_trust_policy(
+        signed_policy_envelope_bytes,
+        pinned_root_public_key_bytes=pinned_root_public_key_bytes,
+        expected_root_key_id=root_chain.policy_root_key_id,
+        minimum_policy_sequence=minimum_policy_sequence,
+        verification_time=root_chain.verification_time_utc,
+    )
+    if verified_policy.envelope_sha256 != root_chain.policy_envelope_sha256:
+        raise RuntimeError("receipt signer validity policy digest changed during verification")
+    receipt_signer_keys = tuple(
+        key for key in verified_policy.policy.issuer_keys
+        if key.issuer_id == root_chain.verified_issuer_id
+        and key.key_id == root_chain.verified_key_id
+    )
+    if len(receipt_signer_keys) != 1:
+        raise RuntimeError(
+            "verified receipt issuer/key does not resolve to exactly one signed policy key"
+        )
+    receipt_signer_key = receipt_signer_keys[0]
+    if (
+        lower_time_bound < receipt_signer_key.valid_from_utc
+        or upper_time_bound > receipt_signer_key.valid_until_utc
+    ):
+        raise ValueError(
+            "RFC3161 accuracy interval is outside receipt signer key validity interval"
+        )
+
     if upper_time_bound >= close_at:
         raise ValueError("detached receipt RFC 3161 genTime plus accuracy is not strictly before Classic close")
 
