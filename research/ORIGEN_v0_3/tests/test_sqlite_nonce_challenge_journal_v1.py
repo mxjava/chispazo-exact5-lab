@@ -477,5 +477,88 @@ class TestSQLiteTimestampNonceChallengeJournalV1(unittest.TestCase):
                 tx.issue(replay, provider_binding_sha256=BINDING)
 
 
+    def test_v1_database_migrates_without_losing_challenges_and_adds_receipt_role(self):
+        legacy = _challenge(nested_nonce=1003)
+        with self.journal.transaction() as tx:
+            tx.issue(legacy, provider_binding_sha256=BINDING)
+
+        # Recreate the persisted V1 role constraint while preserving the old rows.
+        with sqlite3.connect(self.path) as connection:
+            connection.execute("PRAGMA foreign_keys=OFF")
+            connection.execute(
+                """
+                CREATE TABLE nonce_values_legacy (
+                    nonce INTEGER PRIMARY KEY CHECK (nonce > 0),
+                    challenge_id TEXT NOT NULL
+                        REFERENCES nonce_challenges(challenge_id),
+                    nonce_role TEXT NOT NULL
+                        CHECK (nonce_role IN ('policy', 'custody', 'nested_signature_bundle')),
+                    UNIQUE (challenge_id, nonce_role)
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO nonce_values_legacy (nonce, challenge_id, nonce_role)
+                SELECT nonce, challenge_id, nonce_role FROM nonce_values
+                """
+            )
+            connection.execute("DROP TABLE nonce_values")
+            connection.execute(
+                "ALTER TABLE nonce_values_legacy RENAME TO nonce_values"
+            )
+            connection.execute("PRAGMA user_version=1")
+
+        reopened = SQLiteTimestampNonceChallengeJournalV1(self.path)
+        v3 = _challenge(
+            challenge_id="v3-after-v1-migration",
+            backend="backend-b",
+            policy_nonce=2001,
+            custody_nonce=2002,
+            nested_nonce=2003,
+            receipt_nonce=2004,
+        )
+        with reopened.transaction() as tx:
+            self.assertEqual(_read(tx, legacy), legacy)
+            self.assertEqual(
+                tx.issue(v3, provider_binding_sha256=BINDING),
+                v3,
+            )
+            self.assertEqual(_read(tx, v3), v3)
+        with reopened.transaction() as tx:
+            self.assertEqual(_consume(tx, v3), v3)
+
+        with sqlite3.connect(self.path) as connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            roles = connection.execute(
+                "SELECT nonce_role FROM nonce_values "
+                "WHERE challenge_id='v3-after-v1-migration' ORDER BY nonce_role"
+            ).fetchall()
+        self.assertEqual(
+            roles,
+            [
+                ("custody",),
+                ("nested_signature_bundle",),
+                ("policy",),
+                ("receipt",),
+            ],
+        )
+
+
+    def test_pending_v2_challenge_is_not_reused_for_v3_request(self):
+        legacy = _challenge(nested_nonce=1003)
+        v3_candidate = _challenge(
+            challenge_id="v3-candidate",
+            nested_nonce=1003,
+            receipt_nonce=1004,
+        )
+        with self.journal.transaction() as tx:
+            tx.issue(legacy, provider_binding_sha256=BINDING)
+
+        with self.assertRaises(NonceChallengeConflict):
+            with self.journal.transaction() as tx:
+                tx.issue(v3_candidate, provider_binding_sha256=BINDING)
+
+
 if __name__ == "__main__":
     unittest.main()
