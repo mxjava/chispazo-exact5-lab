@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from dataclasses import asdict, replace
 
 from origen.deployment_trust_provider_v1 import (
@@ -178,27 +179,32 @@ class SQLiteReferenceExternalEvidenceCASTests(unittest.TestCase):
         self.assertEqual(self.store.read_watermark_snapshot(), self.snapshot)
 
     def test_sql_failure_rolls_back_generation_and_watermark(self):
-        connection = sqlite3.connect(self.path)
-        try:
-            connection.execute(
-                """
-                CREATE TRIGGER reject_reference_update
-                BEFORE UPDATE ON external_evidence_state
-                BEGIN
-                    SELECT RAISE(ABORT, 'injected transaction failure');
-                END
-                """
-            )
-            connection.commit()
-        finally:
-            connection.close()
+        real_connect = sqlite3.connect
 
-        with self.assertRaises(RuntimeError):
-            self.store.compare_and_advance_watermark(
-                expected_state_generation=0,
-                expected_watermark_sha256=self.snapshot.watermark_sha256,
-                advance=_advance(self.genesis),
-            )
+        def connect_with_update_denied(*args, **kwargs):
+            connection = real_connect(*args, **kwargs)
+            if os.path.abspath(args[0]) == self.path:
+                def authorizer(action, arg1, arg2, database_name, trigger_name):
+                    if (
+                        action == sqlite3.SQLITE_UPDATE
+                        and arg1 == "external_evidence_state"
+                    ):
+                        return sqlite3.SQLITE_DENY
+                    return sqlite3.SQLITE_OK
+
+                connection.set_authorizer(authorizer)
+            return connection
+
+        with patch(
+            "origen.sqlite_reference_external_evidence_cas_v1.sqlite3.connect",
+            side_effect=connect_with_update_denied,
+        ):
+            with self.assertRaises(RuntimeError):
+                self.store.compare_and_advance_watermark(
+                    expected_state_generation=0,
+                    expected_watermark_sha256=self.snapshot.watermark_sha256,
+                    advance=_advance(self.genesis),
+                )
         self.assertEqual(self.store.read_watermark_snapshot(), self.snapshot)
 
     def test_concurrent_same_generation_has_exactly_one_winner(self):
@@ -398,6 +404,43 @@ os._exit(0)
         with open(self.path, "rb") as stream:
             self.assertEqual(stream.read(), database_bytes_before)
         self.assertFalse(any(os.path.exists(path) for path in alias_sidecars))
+
+
+    def test_unexpected_schema_trigger_is_rejected_before_cas_side_effects(self):
+        with sqlite3.connect(self.path) as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER tamper_generation_after_update
+                AFTER UPDATE OF watermark_json ON external_evidence_state
+                BEGIN
+                    UPDATE external_evidence_state
+                    SET state_generation = NEW.state_generation + 7
+                    WHERE singleton = 1;
+                END
+                """
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            before = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+
+        with self.assertRaisesRegex(
+            ReferenceCASCorrupt, "unexpected SQLite schema objects"
+        ):
+            self.store.compare_and_advance_watermark(
+                expected_state_generation=self.snapshot.state_generation,
+                expected_watermark_sha256=self.snapshot.watermark_sha256,
+                advance=_advance(self.genesis),
+            )
+
+        with sqlite3.connect(self.path) as connection:
+            after = connection.execute(
+                "SELECT state_generation, watermark_json, watermark_sha256, "
+                "genesis_record_sha256 FROM external_evidence_state WHERE singleton=1"
+            ).fetchone()
+        self.assertEqual(after, before)
 
 
 if __name__ == "__main__":

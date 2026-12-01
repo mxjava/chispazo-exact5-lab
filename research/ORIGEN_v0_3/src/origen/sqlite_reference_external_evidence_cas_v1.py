@@ -86,6 +86,54 @@ def _reject_database_path_aliases(database_path: str) -> None:
             raise ValueError("database path must not have hard-link aliases")
 
 
+_SCHEMA_COLUMNS = (
+    (0, "singleton", "INTEGER", 0, None, 1),
+    (1, "schema_version", "INTEGER", 1, None, 0),
+    (2, "policy_domain", "TEXT", 1, None, 0),
+    (3, "state_backend_id", "TEXT", 1, None, 0),
+    (4, "state_generation", "INTEGER", 1, None, 0),
+    (5, "watermark_json", "BLOB", 1, None, 0),
+    (6, "watermark_sha256", "TEXT", 1, None, 0),
+    (7, "genesis_record_sha256", "TEXT", 1, None, 0),
+)
+
+
+def _validate_reference_schema(connection: sqlite3.Connection) -> None:
+    """Reject user-added schema objects and incompatible state-table layouts."""
+    objects = connection.execute(
+        "SELECT type, name FROM sqlite_master "
+        "WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
+    ).fetchall()
+    object_identities = tuple((row["type"], row["name"]) for row in objects)
+    if object_identities != (("table", "external_evidence_state"),):
+        raise ReferenceCASCorrupt("unexpected SQLite schema objects")
+
+    columns = connection.execute(
+        "PRAGMA table_info(external_evidence_state)"
+    ).fetchall()
+    actual_columns = tuple(
+        (
+            row["cid"],
+            row["name"],
+            row["type"],
+            row["notnull"],
+            row["dflt_value"],
+            row["pk"],
+        )
+        for row in columns
+    )
+    if actual_columns != _SCHEMA_COLUMNS:
+        raise ReferenceCASCorrupt(
+            "SQLite external-evidence state table schema is unsupported"
+        )
+    if connection.execute(
+        "PRAGMA foreign_key_list(external_evidence_state)"
+    ).fetchall():
+        raise ReferenceCASCorrupt(
+            "SQLite external-evidence state table must not declare foreign keys"
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ReferenceWatermarkSnapshot:
     policy_domain: str
@@ -200,6 +248,7 @@ class SQLiteReferenceExternalEvidenceCASV1:
                     raise ReferenceCASUnavailable(
                         "SQLite journal mode drifted from the required WAL mode"
                     )
+                _validate_reference_schema(connection)
             return connection
         except Exception:
             connection.close()
@@ -212,13 +261,13 @@ class SQLiteReferenceExternalEvidenceCASV1:
             application_id = connection.execute("PRAGMA application_id").fetchone()[0]
             user_version = connection.execute("PRAGMA user_version").fetchone()[0]
             if user_version == 0:
-                existing_tables = connection.execute(
-                    "SELECT name FROM sqlite_master "
-                    "WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                existing_objects = connection.execute(
+                    "SELECT type, name FROM sqlite_master "
+                    "WHERE name NOT LIKE 'sqlite_%'"
                 ).fetchall()
-                if existing_tables:
+                if existing_objects:
                     raise ReferenceCASCorrupt(
-                        "unversioned database already contains user tables"
+                        "unversioned database already contains user schema objects"
                     )
                 if application_id not in (0, _APPLICATION_ID):
                     raise ReferenceCASCorrupt("SQLite application_id belongs to another application")
@@ -256,6 +305,7 @@ class SQLiteReferenceExternalEvidenceCASV1:
                 ).fetchone()
                 if row is None:
                     raise ReferenceCASCorrupt("versioned database is missing its state table")
+            _validate_reference_schema(connection)
         except Exception:
             if connection.in_transaction:
                 connection.rollback()
@@ -284,6 +334,7 @@ class SQLiteReferenceExternalEvidenceCASV1:
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            _validate_reference_schema(connection)
             existing = connection.execute(
                 "SELECT singleton FROM external_evidence_state WHERE singleton=1"
             ).fetchone()
@@ -409,6 +460,7 @@ class SQLiteReferenceExternalEvidenceCASV1:
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            _validate_reference_schema(connection)
             row = connection.execute(
                 "SELECT * FROM external_evidence_state WHERE singleton=1"
             ).fetchone()
