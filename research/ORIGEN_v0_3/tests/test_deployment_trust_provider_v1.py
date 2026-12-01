@@ -2435,5 +2435,56 @@ class TestDeploymentTrustProviderV1(unittest.TestCase):
                 self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
                 self.assertEqual(provider.consumed_timestamp_nonce_values, set())
 
+
+    def test_provider_cas_rejects_policy_expiry_inside_full_clock_uncertainty_window(self):
+        # Bypass the application preflight and attack the provider CAS boundary
+        # directly: midpoint verification passes, but the signed policy expires
+        # before the authenticated clock interval's latest possible instant.
+        policy_bytes, root_public_key = signed_v3_policy(
+            self.receipt_public_key,
+            expires_at_utc="2026-11-23T04:00:00.500Z",
+            additional_issuer_keys=(self.clock_policy_key_entry(),),
+        )
+        snapshot = self.with_signed_sample(
+            replace(
+                self.snapshot,
+                root_public_key_bytes=root_public_key,
+                trusted_time_latest_utc=NOW - timedelta(seconds=3),
+                clock_uncertainty_ms=1000,
+                maximum_clock_uncertainty_ms=1000,
+            )
+        )
+        provider = SyntheticTrustProvider(snapshot)
+        commit = provider.compare_and_advance(
+            expected_state_generation=snapshot.state_generation,
+            expected_trust_configuration_sha256=_trust_configuration_sha256(snapshot),
+            expected_clock_sample_sha256=_clock_sample_sha256(snapshot),
+            policy_domain=CLASSIC_POLICY_DOMAIN,
+            root_key_id=snapshot.root_key_id,
+            root_generation=snapshot.root_generation,
+            policy_sequence=POLICY_SEQUENCE,
+            policy_envelope_sha256=hashlib.sha256(policy_bytes).hexdigest(),
+            raw_policy_envelope_bytes=policy_bytes,
+            raw_receipt_bytes=self.receipt_bytes,
+            expected_external_evidence_watermark_sha256=(
+                _accepted_external_evidence_watermark_sha256(None)
+            ),
+        )
+
+        self.assertIs(commit.outcome, TrustStateOutcome.CONFLICT)
+        self.assertEqual(provider.snapshot, snapshot)
+        self.assertEqual(provider.snapshot.state_generation, snapshot.state_generation)
+        self.assertEqual(
+            provider.snapshot.accepted_policy_sequence,
+            snapshot.accepted_policy_sequence,
+        )
+        self.assertEqual(
+            provider.snapshot.trusted_time_latest_utc,
+            snapshot.trusted_time_latest_utc,
+        )
+        self.assertIsNone(provider.snapshot.accepted_external_evidence_watermark)
+        self.assertEqual(provider.consumed_timestamp_nonce_challenge_ids, set())
+        self.assertEqual(provider.consumed_timestamp_nonce_values, set())
+
 if __name__ == "__main__":
     unittest.main()
