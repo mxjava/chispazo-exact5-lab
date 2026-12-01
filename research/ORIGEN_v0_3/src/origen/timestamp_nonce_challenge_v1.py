@@ -54,6 +54,8 @@ class TimestampNonceChallengeV1:
                 )
             nonces.append(value)
         if self.receipt_timestamp_nonce is not None:
+            if self.nested_signature_bundle_timestamp_nonce is None:
+                raise ValueError("receipt timestamp nonce requires a distinct nested-bundle timestamp nonce")
             value = self.receipt_timestamp_nonce
             if type(value) is not int or not 1 <= value <= _MAX_NONCE:
                 raise ValueError(
