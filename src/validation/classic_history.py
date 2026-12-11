@@ -40,9 +40,10 @@ def validate_modality_sidecar(history_path: Path, sidecar_path: Path) -> tuple[d
         return {"state": "BLOCKED", "checks": [_check("sidecar_readable", False, repr(exc))]}, None
 
     checks.append(_check("history_contest_column", "CONCURSO" in history.columns, "required canonical key CONCURSO"))
+    checks.append(_check("history_date_column", "FECHA" in history.columns, "required canonical date FECHA"))
     missing_cols = sorted(REQUIRED - set(sidecar.columns))
     checks.append(_check("sidecar_schema", not missing_cols, f"missing={missing_cols}"))
-    if "CONCURSO" not in history.columns or missing_cols:
+    if "CONCURSO" not in history.columns or "FECHA" not in history.columns or missing_cols:
         return {"state": "BLOCKED", "checks": checks}, None
 
     h_ids = pd.to_numeric(history["CONCURSO"], errors="coerce")
@@ -135,6 +136,9 @@ def main() -> int:
     args.out_report.parent.mkdir(parents=True, exist_ok=True)
     args.out_report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if classic is None:
+        # Remove stale derivatives so a failed rerun cannot leave an old view looking current.
+        if args.out_history.exists():
+            args.out_history.unlink()
         print("BLOCKED: modality sidecar failed closed; no derived history emitted")
         return 2
     args.out_history.parent.mkdir(parents=True, exist_ok=True)
