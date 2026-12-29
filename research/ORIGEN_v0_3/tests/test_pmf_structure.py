@@ -2,7 +2,7 @@ import math
 import unittest
 from itertools import combinations
 
-from origen.pmf import UNIVERSE_SIZE, validate_exact5_pmf_structure
+from origen.pmf import (UNIVERSE_SIZE, bind_exact5_pmf_to_target, validate_exact5_pmf_structure)
 
 OUTCOMES = list(combinations(range(1, 29), 5))
 
@@ -94,6 +94,73 @@ class TestExact5PMFStructure(unittest.TestCase):
     def test_boolean_tolerance_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "mass_tolerance"):
             validate_exact5_pmf_structure(uniform_entries(), mass_tolerance=True)
+
+
+class TestExact5PMFBinding(unittest.TestCase):
+    def report(self):
+        return {
+            "verification_scope": "STRUCTURAL_ONLY_UNAUTHENTICATED",
+            "outcome_count": UNIVERSE_SIZE,
+            "canonical_sha256": "a" * 64,
+        }
+
+    def bind(self, **overrides):
+        values = {
+            "structural_report": self.report(),
+            "target_id": "CHISPAZO-CLASICO-12345",
+            "protocol_sha256": "b" * 64,
+            "model_sha256": "c" * 64,
+        }
+        values.update(overrides)
+        return bind_exact5_pmf_to_target(**values)
+
+    def test_binding_is_canonical_and_explicitly_unauthenticated(self):
+        result = self.bind()
+        self.assertEqual(result["binding"]["outcome_count"], 98280)
+        self.assertEqual(result["binding"]["target_id"], "CHISPAZO-CLASICO-12345")
+        self.assertEqual(len(result["binding_sha256"]), 64)
+        self.assertEqual(result["binding_scope"], "CONTENT_BINDING_ONLY_UNAUTHENTICATED")
+        self.assertFalse(result["producer_authenticated"])
+        self.assertFalse(result["trusted_timestamp_verified"])
+        self.assertFalse(result["custody_verified"])
+        self.assertFalse(result["target_close_order_verified"])
+        self.assertFalse(result["edge_certified"])
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_binding_digest_changes_when_target_changes(self):
+        first = self.bind()
+        second = self.bind(target_id="CHISPAZO-CLASICO-12346")
+        self.assertNotEqual(first["binding_sha256"], second["binding_sha256"])
+
+    def test_binding_digest_changes_when_protocol_changes(self):
+        first = self.bind()
+        second = self.bind(protocol_sha256="d" * 64)
+        self.assertNotEqual(first["binding_sha256"], second["binding_sha256"])
+
+    def test_binding_digest_changes_when_model_changes(self):
+        first = self.bind()
+        second = self.bind(model_sha256="e" * 64)
+        self.assertNotEqual(first["binding_sha256"], second["binding_sha256"])
+
+    def test_incomplete_structural_report_is_rejected(self):
+        report = self.report()
+        report["outcome_count"] -= 1
+        with self.assertRaisesRegex(ValueError, "complete_universe"):
+            self.bind(structural_report=report)
+
+    def test_untrusted_or_wrong_scope_report_is_rejected(self):
+        report = self.report()
+        report["verification_scope"] = "VERIFIED"
+        with self.assertRaisesRegex(ValueError, "structural_validation_required"):
+            self.bind(structural_report=report)
+
+    def test_malformed_digest_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "lowercase_sha256"):
+            self.bind(model_sha256="G" * 64)
+
+    def test_blank_or_noncanonical_target_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "target_id"):
+            self.bind(target_id=" ")
 
 
 if __name__ == "__main__":
