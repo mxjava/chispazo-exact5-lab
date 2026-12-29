@@ -45,7 +45,7 @@ def evaluate_log_scores(
 
     Positive-log-lift frequency is descriptive only: for a normalized,
     non-uniform alternative, P_uniform(log(q(S)/p0(S)) > 0) need not equal 1/2.
-    This evaluator can return a statistical candidate, never EDGE_SUPPORTED.
+    This evaluator always returns RESEARCH_ONLY_UNVERIFIED_INPUTS.
     """
     rows = list(observations)
     if not rows:
@@ -170,8 +170,8 @@ def evaluate_log_scores(
         "protocol_status": protocol_status,
         "interpretation": (
             "Positive-log-lift frequency is descriptive, not a sign-test p-value. "
-            "The null is fixed at exactly 1/98280. A statistical candidate still "
-            "All p-values, e-values, probabilities, protocol labels and evidence gates "
+            "The null is fixed at exactly 1/98280. All p-values, e-values, probabilities, "
+            "protocol labels and evidence gates "
             "are caller-supplied assertions. A passing screen is not a statistical "
             "finding until independently recomputed from authenticated source data. "
             "This function always emits RESEARCH_ONLY_UNVERIFIED_INPUTS and never "
