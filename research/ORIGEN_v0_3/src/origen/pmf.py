@@ -186,3 +186,60 @@ def bind_exact5_pmf_to_target(
         "edge_certified": False,
         "promotion_authorized": False,
     }
+
+
+def verify_exact5_pmf_binding(
+    binding_report: dict,
+    *,
+    expected_target_id: str,
+    expected_protocol_sha256: str,
+    expected_model_sha256: str,
+    expected_pmf_sha256: str,
+) -> dict:
+    """Recompute a content binding against expected identifiers.
+
+    A successful result proves only that supplied bytes and expected strings
+    agree. It does not authenticate the origin or truth of those strings.
+    """
+    if not isinstance(binding_report, dict):
+        raise ValueError("binding_report_must_be_a_mapping")
+    if binding_report.get("binding_scope") != "CONTENT_BINDING_ONLY_UNAUTHENTICATED":
+        raise ValueError("content_binding_report_required")
+    envelope = binding_report.get("binding")
+    if not isinstance(envelope, dict):
+        raise ValueError("binding_envelope_must_be_a_mapping")
+
+    expected = {
+        "schema": "ORIGEN_EXACT5_PMF_BINDING_V1",
+        "target_id": expected_target_id,
+        "protocol_sha256": expected_protocol_sha256,
+        "model_sha256": expected_model_sha256,
+        "pmf_sha256": expected_pmf_sha256,
+        "outcome_count": UNIVERSE_SIZE,
+    }
+    for field, value in expected.items():
+        if envelope.get(field) != value:
+            raise ValueError(f"binding_mismatch:{field}")
+    if set(envelope) != set(expected):
+        raise ValueError("binding_envelope_has_unexpected_fields")
+
+    import json
+    canonical = json.dumps(
+        envelope, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("ascii")
+    digest = sha256(canonical).hexdigest()
+    if binding_report.get("canonical_binding_utf8") != canonical.decode("ascii"):
+        raise ValueError("canonical_binding_bytes_mismatch")
+    if binding_report.get("binding_sha256") != digest:
+        raise ValueError("binding_digest_mismatch")
+
+    return {
+        "binding_content_verified": True,
+        "verification_scope": "CONTENT_BINDING_ONLY_UNAUTHENTICATED",
+        "producer_authenticated": False,
+        "trusted_timestamp_verified": False,
+        "custody_verified": False,
+        "target_close_order_verified": False,
+        "edge_certified": False,
+        "promotion_authorized": False,
+    }
