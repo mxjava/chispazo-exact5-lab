@@ -55,14 +55,26 @@ def evaluate_log_scores(
         raise ValueError("min_observations_must_be_positive_integer")
     if not isinstance(gates, dict):
         raise ValueError("gates_must_be_a_mapping")
+    if not isinstance(family_p_values, dict) or not family_p_values:
+        raise ValueError("family_p_values_must_be_a_nonempty_mapping")
+    if not isinstance(primary_test_id, str) or not primary_test_id:
+        raise ValueError("primary_test_id_must_be_nonempty_string")
+    if not isinstance(protocol_status, str):
+        raise ValueError("protocol_status_must_be_string")
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not isfinite(alpha) or not 0 < alpha < 1:
+        raise ValueError("alpha_must_be_finite_and_between_0_and_1")
     if primary_test_id not in family_p_values:
         raise ValueError("primary_test_missing_from_full_hypothesis_family")
 
     lifts = []
     for index, row in enumerate(rows):
         try:
-            p_alt = float(row["p_alt"])
-            p_null = float(row["p_null"])
+            raw_p_alt = row["p_alt"]
+            raw_p_null = row["p_null"]
+            if isinstance(raw_p_alt, bool) or isinstance(raw_p_null, bool):
+                raise ValueError("boolean_probability")
+            p_alt = float(raw_p_alt)
+            p_null = float(raw_p_null)
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"invalid_probability_at_row_{index}") from exc
         if not (isfinite(p_alt) and 0.0 < p_alt <= 1.0):
@@ -106,7 +118,7 @@ def evaluate_log_scores(
     if not e_value_valid:
         failed_gates.append("exact5_anytime_e_value_ge_20")
 
-    statistical_candidate = (
+    research_screen_passed = (
         n >= min_observations
         and mean_lift > 0.0
         and primary["reject"]
@@ -123,15 +135,21 @@ def evaluate_log_scores(
         "preclose_snapshot_verified",
     }
     provenance_blocked = any(gates.get(key) is not True for key in provenance_gates)
-    if provenance_blocked:
-        state = "BLOCKED_PROVENANCE"
-    elif statistical_candidate:
-        state = "STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT"
-    else:
-        state = "NO_EDGE_EVIDENCE"
+    # Every input that could make the screen pass is supplied by the caller.
+    # This module has no authenticated evidence bundle or verifier capability.
+    # Therefore it must never emit a candidate/signal state from these inputs.
+    state = "RESEARCH_ONLY_UNVERIFIED_INPUTS"
+    research_screen_status = (
+        "CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT"
+        if research_screen_passed and not provenance_blocked
+        else "CALLER_ASSERTIONS_DO_NOT_PASS"
+    )
 
     return {
         "state": state,
+        "research_screen_status": research_screen_status,
+        "statistical_inputs_authenticated": False,
+        "evidence_gates_authenticated": False,
         "edge_certified": False,
         "promotion_authorized": False,
         "n": n,
@@ -153,8 +171,10 @@ def evaluate_log_scores(
         "interpretation": (
             "Positive-log-lift frequency is descriptive, not a sign-test p-value. "
             "The null is fixed at exactly 1/98280. A statistical candidate still "
-            "requires independent audit of sealed PMFs, the complete target ledger, "
-            "pre-close chronology, modality, custody and raw outputs. This function "
-            "never certifies EDGE_SUPPORTED or authorizes promotion."
+            "All p-values, e-values, probabilities, protocol labels and evidence gates "
+            "are caller-supplied assertions. A passing screen is not a statistical "
+            "finding until independently recomputed from authenticated source data. "
+            "This function always emits RESEARCH_ONLY_UNVERIFIED_INPUTS and never "
+            "certifies an edge or authorizes promotion."
         ),
     }
