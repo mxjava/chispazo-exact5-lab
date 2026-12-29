@@ -39,7 +39,9 @@ class TestORIGENV03(unittest.TestCase):
     def test_gates_block(self):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         r=evaluate_log_scores(rows,protocol_status="DRAFT",family_p_values={"p":.001},primary_test_id="p",gates={})
-        self.assertEqual(r["state"],"BLOCKED_PROVENANCE")
+        self.assertEqual(r["state"],"RESEARCH_ONLY_UNVERIFIED_INPUTS")
+        self.assertEqual(r["research_screen_status"],"CALLER_ASSERTIONS_DO_NOT_PASS")
+        self.assertFalse(r["statistical_inputs_authenticated"])
     def test_custody_failure_blocks(self):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         g={"preregistered":True,"untouched_prospective":True,"independent_custody":False,"data_integrity_pass":True,"two_prospective_outputs":True}
@@ -49,7 +51,10 @@ class TestORIGENV03(unittest.TestCase):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         g={k:True for k in REQUIRED_EDGE_GATES}
         r=evaluate_log_scores(rows,protocol_status="PREREGISTERED",family_p_values={"p":.001},primary_test_id="p",gates=g,exact5_max_log_e_value=math.log(20))
-        self.assertEqual(r["state"],"STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT")
+        self.assertEqual(r["state"],"RESEARCH_ONLY_UNVERIFIED_INPUTS")
+        self.assertEqual(r["research_screen_status"],"CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT")
+        self.assertFalse(r["statistical_inputs_authenticated"])
+        self.assertFalse(r["evidence_gates_authenticated"])
         self.assertFalse(r["edge_certified"]); self.assertFalse(r["promotion_authorized"])
     def test_bad_probability(self):
         with self.assertRaises(ValueError): evaluate_log_scores([{"p_alt":0,"p_null":P0}],protocol_status="DRAFT",family_p_values={"p":.5},primary_test_id="p",gates={})
@@ -62,13 +67,14 @@ class TestORIGENV03(unittest.TestCase):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         gates={k:True for k in REQUIRED_EDGE_GATES}
         result=evaluate_log_scores(rows,protocol_status="PREREGISTERED",family_p_values={"p":.001},primary_test_id="p",gates=gates)
-        self.assertEqual(result["state"],"NO_EDGE_EVIDENCE")
-        self.assertIn("exact5_anytime_e_value_ge_20",result["gates_failed"])
+        self.assertEqual(result["state"],"RESEARCH_ONLY_UNVERIFIED_INPUTS")
+        self.assertEqual(result["research_screen_status"],"CALLER_ASSERTIONS_DO_NOT_PASS")
+        self.assertIn("exact5_anytime_e_value_ge_20",result["caller_asserted_gates_failed"])
     def test_sign_fraction_is_descriptive_not_inferential(self):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         result=evaluate_log_scores(rows,protocol_status="DRAFT",family_p_values={"p":.5},primary_test_id="p",gates={})
         self.assertNotIn("sign_test_one_sided_p",result)
-        self.assertEqual(result["multiplicity"]["family_size"],1)
+        self.assertEqual(result["caller_supplied_p_value_multiplicity"]["family_size"],1)
     def test_null_plus_one(self):
         r=benchmark_nulls(2,{"m":[0,.5,1]}); self.assertAlmostEqual(r["nulls"]["m"]["empirical_p"],.25)
     def test_null_empty_rejected(self):
