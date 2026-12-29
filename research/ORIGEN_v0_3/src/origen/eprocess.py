@@ -85,6 +85,9 @@ def reconstruct_exact5_e_process(
     boundary = log(1.0 / alpha_value)
     cumulative_log_wealth = 0.0
     first_crossing = None
+    maximum_log_wealth = float("-inf")
+    maximum_target_id = None
+    maximum_sequence_index = None
     path = []
 
     for position, (record, expected_target_id) in enumerate(zip(rows, targets), start=1):
@@ -124,6 +127,11 @@ def reconstruct_exact5_e_process(
             if cumulative_log_wealth != float("-inf"):
                 cumulative_log_wealth += log_increment
 
+        if cumulative_log_wealth > maximum_log_wealth:
+            maximum_log_wealth = cumulative_log_wealth
+            maximum_target_id = expected_target_id
+            maximum_sequence_index = position
+
         crossed = cumulative_log_wealth >= boundary
         if crossed and first_crossing is None:
             first_crossing = {
@@ -153,6 +161,13 @@ def reconstruct_exact5_e_process(
         "log_threshold": boundary,
         "target_count": len(path),
         "first_crossing": first_crossing,
+        "maximum_log_e_value": maximum_log_wealth,
+        "maximum_at": (
+            None if maximum_target_id is None else {
+                "target_id": maximum_target_id,
+                "sequence_index": maximum_sequence_index,
+            }
+        ),
         "final_log_e_value": cumulative_log_wealth,
         "path": path,
         "statistical_inputs_authenticated": False,
