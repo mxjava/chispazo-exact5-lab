@@ -65,6 +65,8 @@ class TestExact5EProcess(unittest.TestCase):
         self.assertEqual(result["target_count"], 2)
         self.assertAlmostEqual(result["path"][0]["likelihood_ratio_increment"], 2.0)
         self.assertAlmostEqual(result["final_log_e_value"], math.log(2.0))
+        self.assertAlmostEqual(result["maximum_log_e_value"], math.log(2.0))
+        self.assertEqual(result["maximum_at"]["target_id"], "draw-1")
         self.assertIsNone(result["first_crossing"])
         self.assertFalse(result["statistical_inputs_authenticated"])
         self.assertFalse(result["chronology_verified"])
@@ -82,6 +84,7 @@ class TestExact5EProcess(unittest.TestCase):
         )
         self.assertEqual(result["first_crossing"]["sequence_index"], 1)
         self.assertGreaterEqual(result["final_log_e_value"], math.log(20.0))
+        self.assertGreaterEqual(result["maximum_log_e_value"], math.log(20.0))
 
     def test_zero_probability_is_absorbing_and_not_clipped(self):
         zero_on_observed = make_entries(0.0, 2 * UNIFORM_NULL_PROBABILITY)
