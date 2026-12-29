@@ -1,4 +1,4 @@
-"""Chronological, paired prequential log-score evaluation.
+"""Paired log-score summary over caller-ordered observations.
 This module reports statistical candidates only. It cannot certify provenance,
 custody, preregistration authenticity, or predictive edge.
 """
