@@ -44,7 +44,7 @@ Within the reviewed ORIGEN v0.3 source tree, the CLI is the identified consumer 
 - Missing/false caller assertions remain research-only.
 - Boolean probabilities are rejected.
 - Boolean p-values are rejected.
-- Boolean alpha is rejected.
+- Boolean alpha and e-values are rejected as valid threshold evidence.
 - Non-string hypothesis IDs are rejected.
 - Non-mapping hypothesis families are rejected.
 
