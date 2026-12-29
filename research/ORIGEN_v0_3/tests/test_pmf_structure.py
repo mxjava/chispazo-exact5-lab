@@ -3,7 +3,7 @@ from fractions import Fraction
 import unittest
 from itertools import combinations
 
-from origen.pmf import (UNIVERSE_SIZE, bind_exact5_pmf_to_target, validate_exact5_pmf_structure)
+from origen.pmf import (UNIVERSE_SIZE, bind_exact5_pmf_to_target, validate_exact5_pmf_structure, verify_exact5_pmf_binding)
 
 OUTCOMES = list(combinations(range(1, 29), 5))
 
@@ -177,6 +177,57 @@ class TestExact5PMFBinding(unittest.TestCase):
     def test_blank_or_noncanonical_target_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "target_id"):
             self.bind(target_id=" ")
+
+
+    def test_binding_verifier_recomputes_canonical_digest(self):
+        binding = self.bind()
+        result = verify_exact5_pmf_binding(
+            binding,
+            expected_target_id="CHISPAZO-CLASICO-12345",
+            expected_protocol_sha256="b" * 64,
+            expected_model_sha256="c" * 64,
+            expected_pmf_sha256="a" * 64,
+        )
+        self.assertTrue(result["binding_content_verified"])
+        self.assertFalse(result["producer_authenticated"])
+        self.assertFalse(result["custody_verified"])
+        self.assertFalse(result["edge_certified"])
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_binding_verifier_rejects_target_substitution(self):
+        binding = self.bind()
+        with self.assertRaisesRegex(ValueError, "binding_mismatch:target_id"):
+            verify_exact5_pmf_binding(
+                binding,
+                expected_target_id="CHISPAZO-CLASICO-99999",
+                expected_protocol_sha256="b" * 64,
+                expected_model_sha256="c" * 64,
+                expected_pmf_sha256="a" * 64,
+            )
+
+    def test_binding_verifier_rejects_mutated_envelope_and_digest(self):
+        binding = self.bind()
+        binding["binding"]["model_sha256"] = "d" * 64
+        with self.assertRaisesRegex(ValueError, "binding_mismatch:model_sha256"):
+            verify_exact5_pmf_binding(
+                binding,
+                expected_target_id="CHISPAZO-CLASICO-12345",
+                expected_protocol_sha256="b" * 64,
+                expected_model_sha256="c" * 64,
+                expected_pmf_sha256="a" * 64,
+            )
+
+    def test_binding_verifier_rejects_digest_tampering(self):
+        binding = self.bind()
+        binding["binding_sha256"] = "f" * 64
+        with self.assertRaisesRegex(ValueError, "binding_digest_mismatch"):
+            verify_exact5_pmf_binding(
+                binding,
+                expected_target_id="CHISPAZO-CLASICO-12345",
+                expected_protocol_sha256="b" * 64,
+                expected_model_sha256="c" * 64,
+                expected_pmf_sha256="a" * 64,
+            )
 
 
 if __name__ == "__main__":
