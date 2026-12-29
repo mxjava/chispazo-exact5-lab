@@ -17,6 +17,7 @@ NUMBER_MIN = 1
 NUMBER_MAX = 28
 DRAW_SIZE = 5
 DEFAULT_MASS_TOLERANCE = 1e-12
+MAX_MASS_TOLERANCE = 1e-9
 
 
 def _canonical_outcome(raw: object) -> tuple[int, int, int, int, int]:
@@ -52,7 +53,7 @@ def validate_exact5_pmf_structure(
         tolerance = float(mass_tolerance)
     except (OverflowError, ValueError) as exc:
         raise ValueError("mass_tolerance_must_be_finite_nonnegative_number") from exc
-    if not isfinite(tolerance) or tolerance < 0:
+    if not isfinite(tolerance) or tolerance < 0 or tolerance > MAX_MASS_TOLERANCE:
         raise ValueError("mass_tolerance_must_be_finite_nonnegative_number")
 
     probabilities: dict[tuple[int, int, int, int, int], float] = {}
@@ -71,6 +72,8 @@ def validate_exact5_pmf_structure(
             raise ValueError(f"probability_must_be_finite_at_{index}") from exc
         if not isfinite(probability):
             raise ValueError(f"probability_must_be_finite_at_{index}")
+        if raw_probability > 0 and probability == 0.0:
+            raise ValueError(f"positive_probability_underflow_at_{index}")
         if probability < 0.0:
             raise ValueError(f"probability_must_be_nonnegative_at_{index}")
         probabilities[outcome] = probability
@@ -87,8 +90,11 @@ def validate_exact5_pmf_structure(
     if extra:
         raise ValueError(f"pmf_contains_outcomes_outside_exact5_universe:{len(extra)}")
 
-    total_mass = fsum(probabilities[outcome] for outcome in sorted(probabilities))
-    if abs(total_mass - 1.0) > tolerance:
+    try:
+        total_mass = fsum(probabilities[outcome] for outcome in sorted(probabilities))
+    except OverflowError as exc:
+        raise ValueError("pmf_probability_mass_overflow") from exc
+    if not isfinite(total_mass) or abs(total_mass - 1.0) > tolerance:
         raise ValueError("pmf_probability_mass_does_not_sum_to_one")
 
     digest = sha256()
