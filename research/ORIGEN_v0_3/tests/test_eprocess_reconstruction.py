@@ -26,8 +26,17 @@ def make_entries(observed_probability=None, donor_probability=None):
             rows = [(outcome, 0.0) for outcome in OUTCOMES]
             rows[0] = (OUTCOMES[0], 1.0)
         else:
+            if donor_probability is None:
+                donor_probability = 0.0
+            remainder = 1.0 - observed_probability - donor_probability
+            if remainder < 0.0:
+                raise ValueError("test_fixture_probability_mass_exceeds_one")
+            tail_probability = remainder / (len(OUTCOMES) - 2)
             rows[0] = (OUTCOMES[0], observed_probability)
             rows[1] = (OUTCOMES[1], donor_probability)
+            rows[2:] = [
+                (outcome, tail_probability) for outcome in OUTCOMES[2:]
+            ]
     return rows
 
 
@@ -117,6 +126,7 @@ class TestExact5EProcess(unittest.TestCase):
         record = make_record("draw-1", 1, entries)
         # Mutate a probability after the binding was computed.
         record["pmf_entries"][0] = (OUTCOMES[0], 2 * UNIFORM_NULL_PROBABILITY)
+        record["pmf_entries"][1] = (OUTCOMES[1], 0.0)
         with self.assertRaisesRegex(ValueError, "binding_mismatch"):
             reconstruct_exact5_e_process(
                 [record],
