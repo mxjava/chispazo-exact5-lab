@@ -1,6 +1,6 @@
 # PROYECTO ORIGEN v0.3 — Auditable Research Engine
 
-ORIGEN is a research framework for generating alternative representations of a problem, preregistering tests, tracking the full search path, evaluating chronological score streams, correcting multiplicity, and trying to falsify apparent discoveries.
+ORIGEN is a research framework for generating alternative representations of a problem, preregistering tests, tracking the full search path, summarizing caller-supplied score streams, correcting multiplicity, and trying to falsify apparent discoveries.
 
 It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. The evaluation CLI is a research-only diagnostic: its inputs are caller-supplied and unauthenticated, and it cannot emit a statistical candidate, edge certification, or promotion decision.
 
@@ -11,7 +11,7 @@ It is **not** an autonomous truth engine, a lottery predictor, or a model-promot
 - Append-only research-frame registry and hash-chained-by-event search ledger (each event individually hashed; not a cryptographic signature or independent custody service).
 - Preregistration schema and protocol content hashes.
 - Chronological holdout splitting and expanding-window rolling-origin folds; no randomized split.
-- Paired prequential log-score comparison (`p_alt` vs `p_null`) with positive-rate and median descriptive summaries; no sign-test inference.
+- Paired log-score summary (`p_alt` vs `p_null`) with positive-rate and median descriptive summaries; the CLI does not validate chronology or prequential generation, and no sign-test inference is performed.
 - Holm-Bonferroni family-wise correction over the full supplied hypothesis family.
 - Empirical adversarial-null benchmarking with finite-simulation +1 correction.
 - Search diversity diagnostics based on lenses, representations and observable Jaccard overlap.
@@ -62,7 +62,7 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
 }
 ```
 
-Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream diagnostic; it does not generate predictions, authenticate probability sources, or certify that probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test. ORIGEN does not compute or add a sign-test p-value. All p-values and the anytime e-value are caller-supplied and unverified.
+Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream diagnostic; it does not generate predictions, validate observation chronology or prequential generation, authenticate probability sources, or certify that probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test. ORIGEN does not compute or add a sign-test p-value. All p-values and the anytime e-value are caller-supplied and unverified.
 
 The evaluator computes a descriptive screen from caller-supplied probabilities, p-values, e-values, protocol labels and gate booleans. It does not authenticate or independently recompute any of those inputs. Even if all caller assertions pass, output state is always `RESEARCH_ONLY_UNVERIFIED_INPUTS`; `research_screen_status` is explicitly labelled `CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT` or `CALLER_ASSERTIONS_DO_NOT_PASS`. The output always includes `statistical_inputs_authenticated=false`, `evidence_gates_authenticated=false`, `edge_certified=false` and `promotion_authorized=false`. A passing screen must never be interpreted as a statistical finding or used to promote a model.
 
