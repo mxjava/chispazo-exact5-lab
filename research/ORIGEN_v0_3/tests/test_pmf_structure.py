@@ -1,4 +1,5 @@
 import math
+from fractions import Fraction
 import unittest
 from itertools import combinations
 
@@ -94,6 +95,21 @@ class TestExact5PMFStructure(unittest.TestCase):
     def test_boolean_tolerance_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "mass_tolerance"):
             validate_exact5_pmf_structure(uniform_entries(), mass_tolerance=True)
+
+    def test_excessively_permissive_tolerance_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "mass_tolerance"):
+            validate_exact5_pmf_structure(uniform_entries(), mass_tolerance=0.01)
+
+    def test_positive_probability_that_underflows_binary64_is_rejected(self):
+        rows = uniform_entries()
+        rows[0] = (rows[0][0], Fraction(1, 10 ** 500))
+        with self.assertRaisesRegex(ValueError, "underflow"):
+            validate_exact5_pmf_structure(rows)
+
+    def test_overflowing_total_probability_mass_is_rejected(self):
+        rows = [(outcome, 1e308) for outcome in OUTCOMES]
+        with self.assertRaisesRegex(ValueError, "mass_overflow|does_not_sum_to_one"):
+            validate_exact5_pmf_structure(rows)
 
 
 class TestExact5PMFBinding(unittest.TestCase):
