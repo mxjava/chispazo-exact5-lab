@@ -2,7 +2,7 @@
 
 ORIGEN is a research framework for generating alternative representations of a problem, preregistering tests, tracking the full search path, evaluating chronological score streams, correcting multiplicity, and trying to falsify apparent discoveries.
 
-It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. A result marked `EDGE_SUPPORTED` means the supplied score stream passed this package's explicit statistical and declared evidence gates; it does not mean ORIGEN independently verified the external truth of the supplied custody assertions.
+It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. A result marked `STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT` is only a research candidate requiring independent verification; it is not an edge certification or promotion decision.
 
 ## v0.3 capabilities
 
@@ -91,7 +91,7 @@ python -m origen.cli manifest --base .\data --verify .\research\manifest.json
 - No automatic access to official data or the user's GitHub repository.
 - No cryptographic signing, trusted timestamping, or external independent custody.
 - No guarantee that supplied p-values represent the complete search family; the protocol and search ledger must be independently audited.
-- The exact sign test checks direction consistency, not model calibration or stationarity.
+- Positive-log-lift frequency is descriptive only; it is not used as a sign-test p-value.
 - Adversarial-null quality depends on the null generators and full discovery pipeline supplied by the research team.
 - The framework cannot prove that a random process has no structure; it can report that tested claims failed to establish evidence under specified tests.
 
