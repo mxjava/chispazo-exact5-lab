@@ -60,5 +60,13 @@ class TestUnverifiedResearchScreen(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "alpha_must_be_finite"):
             evaluate_log_scores(**data)
 
+    def test_non_string_hypothesis_ids_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "invalid_p_value"):
+            holm_bonferroni({1: 0.01})
+
+    def test_non_mapping_hypothesis_family_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "p_values_must_be_a_nonempty_mapping"):
+            holm_bonferroni([0.01, 0.02])
+
 if __name__ == "__main__":
     unittest.main()
