@@ -83,6 +83,26 @@ Each target record MUST bind, at minimum:
 
 The PMF digest, target ID, protocol digest and model digest MUST match the DR-16 binding. A caller-provided PMF digest alone is not proof that the bytes were sealed before close.
 
+## 4A. Official outcome authority boundary
+
+The repository's official-provenance baseline records that Chispazo Regulation Article 8 identifies the result recorded in the official act under Article 15 as the official result; website and result-mask publications are informational, and the act prevails if they conflict. Therefore an official Lotería Nacional results page, PDF mask, screenshot, or historical CSV MUST NOT be silently promoted to the authoritative outcome record for an institutional evidence claim.
+
+The existing source-discovery note also records that the first-party historical CSV endpoint was located but its original response bytes were not captured, its schema/modality field was not verified, and no authenticated Classic-only sequence manifest was established. A schedule-based inference from the 15:00 and 21:00 draw times is not a substitute for row-level modality evidence.
+
+Consequences for DR-17:
+- An outcome adapter may ingest public pages/masks as corroborating informational evidence, but must label them as such.
+- A fully authenticated outcome record requires the relevant official act (or an independently authenticated official record explicitly authorized to stand in for it), the draw ID, modality, five-number result, source custody and a verified signer/authority chain.
+- If the act or a legally/operationally authorized substitute is unavailable, the target outcome status is `INCOMPLETE_OFFICIAL_AUTHORITY`; the verifier MUST NOT report `VERIFIED`.
+- The public historical CSV cannot populate a trusted target ledger until exact source bytes are captured, its modality semantics are verified, and the complete sequence is independently reconciled.
+
+Repository evidence:
+- `docs/CHISPAZO_OFFICIAL_PROVENANCE_BASELINE_20261121.md`
+- `docs/OFFICIAL_CLASSIC_SEQUENCE_SOURCE_DISCOVERY_20261123.md`
+- Lotería Nacional Chispazo regulation: https://www.loterianacional.gob.mx/documentos/legal/reglamentojuegos/Reforma-Reg-Chispazo-marzo-2012.pdf
+- SEGOB/SIDOF 2012 amendment: https://sidof.segob.gob.mx/notas/docFuente/5236917
+
+This is a source-authority boundary, not legal advice and not proof that the required official act is currently accessible to the project.
+
 ## 5. Predictability and chronology
 
 For every target (t), independent evidence MUST establish:
