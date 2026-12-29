@@ -36,6 +36,17 @@ class TestUnverifiedResearchScreen(unittest.TestCase):
         self.assertFalse(result["evidence_gates_authenticated"])
         self.assertFalse(result["edge_certified"])
         self.assertFalse(result["promotion_authorized"])
+        self.assertIn("caller_supplied_primary_holm", result)
+        self.assertIn("caller_supplied_p_value_multiplicity", result)
+        self.assertNotIn("primary_holm", result)
+        self.assertNotIn("multiplicity", result)
+
+    def test_boolean_e_value_does_not_pass_caller_screen(self):
+        data = self.payload()
+        data["exact5_max_log_e_value"] = True
+        result = evaluate_log_scores(**data)
+        self.assertEqual(result["research_screen_status"], "CALLER_ASSERTIONS_DO_NOT_PASS")
+        self.assertFalse(result["caller_asserted_exact5_threshold_20_crossed"])
 
     def test_missing_caller_assertion_stays_research_only(self):
         data = self.payload()
