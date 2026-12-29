@@ -46,10 +46,13 @@ def validate_exact5_pmf_structure(
     Entries yield (five-number outcome, probability) pairs. Probabilities are
     converted to binary64 and encoded using float.hex() in canonical order.
     """
-    if (isinstance(mass_tolerance, bool)
-            or not isinstance(mass_tolerance, Real)
-            or not isfinite(float(mass_tolerance))
-            or float(mass_tolerance) < 0):
+    if isinstance(mass_tolerance, bool) or not isinstance(mass_tolerance, Real):
+        raise ValueError("mass_tolerance_must_be_finite_nonnegative_number")
+    try:
+        tolerance = float(mass_tolerance)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("mass_tolerance_must_be_finite_nonnegative_number") from exc
+    if not isfinite(tolerance) or tolerance < 0:
         raise ValueError("mass_tolerance_must_be_finite_nonnegative_number")
 
     probabilities: dict[tuple[int, int, int, int, int], float] = {}
@@ -62,7 +65,10 @@ def validate_exact5_pmf_structure(
         raw_probability = entry[1]
         if isinstance(raw_probability, bool) or not isinstance(raw_probability, Real):
             raise ValueError(f"probability_must_be_real_number_at_{index}")
-        probability = float(raw_probability)
+        try:
+            probability = float(raw_probability)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError(f"probability_must_be_finite_at_{index}") from exc
         if not isfinite(probability):
             raise ValueError(f"probability_must_be_finite_at_{index}")
         if probability < 0.0:
@@ -82,7 +88,7 @@ def validate_exact5_pmf_structure(
         raise ValueError(f"pmf_contains_outcomes_outside_exact5_universe:{len(extra)}")
 
     total_mass = fsum(probabilities[outcome] for outcome in sorted(probabilities))
-    if abs(total_mass - 1.0) > float(mass_tolerance):
+    if abs(total_mass - 1.0) > tolerance:
         raise ValueError("pmf_probability_mass_does_not_sum_to_one")
 
     digest = sha256()
@@ -99,7 +105,7 @@ def validate_exact5_pmf_structure(
         "expected_outcome_count": UNIVERSE_SIZE,
         "unique_outcome_count": len(actual),
         "probability_mass": total_mass,
-        "mass_tolerance": float(mass_tolerance),
+        "mass_tolerance": tolerance,
         "canonical_sha256": digest.hexdigest(),
         "statistical_inputs_authenticated": False,
         "evidence_gates_authenticated": False,
