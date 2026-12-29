@@ -58,7 +58,7 @@ class TestEvaluationCLI(unittest.TestCase):
         result = self.run_cli(self.payload())
         self.assertEqual(result["state"], "RESEARCH_ONLY_UNVERIFIED_INPUTS")
         self.assertEqual(result["research_screen_status"], "CALLER_ASSERTIONS_DO_NOT_PASS")
-        self.assertIn("exact5_anytime_e_value_ge_20", result["gates_failed"])
+        self.assertIn("exact5_anytime_e_value_ge_20", result["caller_asserted_gates_failed"])
 
 if __name__ == "__main__":
     unittest.main()
