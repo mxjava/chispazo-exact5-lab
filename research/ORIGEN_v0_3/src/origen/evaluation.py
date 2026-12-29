@@ -160,13 +160,13 @@ def evaluate_log_scores(
         "positive_count": positive,
         "negative_count": negative,
         "ties": ties,
-        "primary_holm": primary,
-        "multiplicity": adjusted,
+        "caller_supplied_primary_holm": primary,
+        "caller_supplied_p_value_multiplicity": adjusted,
         "exact5_max_log_e_value": exact5_max_log_e_value,
         "exact5_log_threshold": EXACT5_LOG_E_THRESHOLD,
-        "exact5_threshold_20_crossed": e_value_valid,
-        "gates_missing": missing_gates,
-        "gates_failed": sorted(set(failed_gates)),
+        "caller_asserted_exact5_threshold_20_crossed": e_value_valid,
+        "caller_asserted_gates_missing": missing_gates,
+        "caller_asserted_gates_failed": sorted(set(failed_gates)),
         "protocol_status": protocol_status,
         "interpretation": (
             "Positive-log-lift frequency is descriptive, not a sign-test p-value. "
