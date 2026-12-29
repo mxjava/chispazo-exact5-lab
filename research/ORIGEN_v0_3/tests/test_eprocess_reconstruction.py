@@ -149,6 +149,57 @@ class TestExact5EProcess(unittest.TestCase):
                 model_sha256=MODEL,
             )
 
+
+    def test_noncanonical_protocol_hash_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "protocol_sha256_must_be_lowercase_sha256"):
+            reconstruct_exact5_e_process(
+                [],
+                expected_target_ids=["draw-1"],
+                protocol_sha256="G" * 64,
+                model_sha256=MODEL,
+            )
+
+    def test_string_is_not_accepted_as_target_ledger(self):
+        with self.assertRaisesRegex(ValueError, "iterable_of_ids"):
+            reconstruct_exact5_e_process(
+                [],
+                expected_target_ids="draw-1",
+                protocol_sha256=PROTOCOL,
+                model_sha256=MODEL,
+            )
+
+    def test_noncanonical_target_id_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "canonical_strings"):
+            reconstruct_exact5_e_process(
+                [],
+                expected_target_ids=[" draw-1 "],
+                protocol_sha256=PROTOCOL,
+                model_sha256=MODEL,
+            )
+
+    def test_extra_record_field_is_rejected(self):
+        record = make_record("draw-1", 1, make_entries())
+        record["producer_supplied_log_e_value"] = 999999
+        with self.assertRaisesRegex(ValueError, "record_schema_mismatch"):
+            reconstruct_exact5_e_process(
+                [record],
+                expected_target_ids=["draw-1"],
+                protocol_sha256=PROTOCOL,
+                model_sha256=MODEL,
+            )
+
+    def test_observed_outcome_mutation_changes_recomputed_increment(self):
+        entries = make_entries(2 * UNIFORM_NULL_PROBABILITY, 0.0)
+        record = make_record("draw-1", 1, entries, observed=OUTCOMES[1])
+        result = reconstruct_exact5_e_process(
+            [record],
+            expected_target_ids=["draw-1"],
+            protocol_sha256=PROTOCOL,
+            model_sha256=MODEL,
+        )
+        self.assertEqual(result["path"][0]["forecast_probability"], 0.0)
+        self.assertEqual(result["final_log_e_value"], float("-inf"))
+
     def test_invalid_alpha_is_rejected(self):
         for alpha in (True, 0.0, 1.0, float("nan"), float("inf")):
             with self.subTest(alpha=alpha):
