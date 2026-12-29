@@ -63,6 +63,12 @@ class TestExact5PMFStructure(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does_not_sum_to_one"):
             validate_exact5_pmf_structure(rows)
 
+    def test_overflowing_probability_is_rejected(self):
+        rows = uniform_entries()
+        rows[0] = (rows[0][0], 10 ** 10000)
+        with self.assertRaisesRegex(ValueError, "finite"):
+            validate_exact5_pmf_structure(rows)
+
     def test_boolean_probability_is_rejected(self):
         rows = uniform_entries()
         rows[0] = (rows[0][0], True)
