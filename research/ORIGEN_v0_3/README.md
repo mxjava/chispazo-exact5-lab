@@ -62,7 +62,7 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
 }
 ```
 
-Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream evaluator; it does not generate predictions or certify that those probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test; ORIGEN inserts its computed sign-test p-value into that same Holm family automatically.
+Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream evaluator; it does not generate predictions or certify that those probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test. ORIGEN does not compute or add a sign-test p-value.
 
 `STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT` is a research candidate state, never an edge certification: it requires at least 100 observations by default, positive mean log lift, a primary Holm-adjusted p-value below alpha, `PREREGISTERED` status, all nine evidence gates true, and `exact5_max_log_e_value >= ln(20)`. The CLI forwards `exact5_max_log_e_value` from the JSON input. This utility does not verify the truth of user-supplied booleans. Missing statistical support produces `NO_EDGE_EVIDENCE`; failed custody/provenance gates produce `BLOCKED_PROVENANCE`. The output always keeps `edge_certified=false` and `promotion_authorized=false`.
 
