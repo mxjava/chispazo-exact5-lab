@@ -2,7 +2,7 @@
 
 ORIGEN is a research framework for generating alternative representations of a problem, preregistering tests, tracking the full search path, evaluating chronological score streams, correcting multiplicity, and trying to falsify apparent discoveries.
 
-It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. A result marked `STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT` is only a research candidate requiring independent verification; it is not an edge certification or promotion decision.
+It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. The evaluation CLI is a research-only diagnostic: its inputs are caller-supplied and unauthenticated, and it cannot emit a statistical candidate, edge certification, or promotion decision.
 
 ## v0.3 capabilities
 
@@ -62,9 +62,9 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
 }
 ```
 
-Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream evaluator; it does not generate predictions or certify that those probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test. ORIGEN does not compute or add a sign-test p-value.
+Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream diagnostic; it does not generate predictions, authenticate probability sources, or certify that probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test. ORIGEN does not compute or add a sign-test p-value. All p-values and the anytime e-value are caller-supplied and unverified.
 
-`STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT` is a research candidate state, never an edge certification: it requires at least 100 observations by default, positive mean log lift, a primary Holm-adjusted p-value below alpha, `PREREGISTERED` status, all nine evidence gates true, and `exact5_max_log_e_value >= ln(20)`. The CLI forwards `exact5_max_log_e_value` from the JSON input. This utility does not verify the truth of user-supplied booleans. Missing statistical support produces `NO_EDGE_EVIDENCE`; failed custody/provenance gates produce `BLOCKED_PROVENANCE`. The output always keeps `edge_certified=false` and `promotion_authorized=false`.
+The evaluator computes a descriptive screen from caller-supplied probabilities, p-values, e-values, protocol labels and gate booleans. It does not authenticate or independently recompute any of those inputs. Even if all caller assertions pass, output state is always `RESEARCH_ONLY_UNVERIFIED_INPUTS`; `research_screen_status` is explicitly labelled `CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT` or `CALLER_ASSERTIONS_DO_NOT_PASS`. The output always includes `statistical_inputs_authenticated=false`, `evidence_gates_authenticated=false`, `edge_certified=false` and `promotion_authorized=false`. A passing screen must never be interpreted as a statistical finding or used to promote a model.
 
 ## CLI examples
 
