@@ -46,7 +46,9 @@ class TestORIGENV03(unittest.TestCase):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         g={"preregistered":True,"untouched_prospective":True,"independent_custody":False,"data_integrity_pass":True,"two_prospective_outputs":True}
         r=evaluate_log_scores(rows,protocol_status="PREREGISTERED",family_p_values={"p":.001},primary_test_id="p",gates=g)
-        self.assertEqual(r["state"],"BLOCKED_PROVENANCE")
+        self.assertEqual(r["state"],"RESEARCH_ONLY_UNVERIFIED_INPUTS")
+        self.assertEqual(r["research_screen_status"],"CALLER_ASSERTIONS_DO_NOT_PASS")
+        self.assertFalse(r["statistical_inputs_authenticated"])
     def test_all_gates_only_yield_candidate(self):
         rows=[{"p_alt":2*P0,"p_null":P0} for _ in range(120)]
         g={k:True for k in REQUIRED_EDGE_GATES}
