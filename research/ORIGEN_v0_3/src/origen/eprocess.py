@@ -28,6 +28,12 @@ _REQUIRED_RECORD_KEYS = {
 }
 
 
+def _validate_sha256(value: str, field: str) -> None:
+    if (not isinstance(value, str) or len(value) != 64
+            or any(character not in "0123456789abcdef" for character in value)):
+        raise ValueError(f"{field}_must_be_lowercase_sha256")
+
+
 def reconstruct_exact5_e_process(
     records: Iterable[dict],
     *,
@@ -52,18 +58,27 @@ def reconstruct_exact5_e_process(
     if not isfinite(alpha_value) or not 0.0 < alpha_value < 1.0:
         raise ValueError("alpha_must_be_finite_and_between_0_and_1")
 
-    if not isinstance(protocol_sha256, str) or len(protocol_sha256) != 64:
-        raise ValueError("protocol_sha256_must_be_64_character_string")
-    if not isinstance(model_sha256, str) or len(model_sha256) != 64:
-        raise ValueError("model_sha256_must_be_64_character_string")
+    _validate_sha256(protocol_sha256, "protocol_sha256")
+    _validate_sha256(model_sha256, "model_sha256")
 
-    targets = list(expected_target_ids)
-    if not targets or any(not isinstance(value, str) or not value for value in targets):
-        raise ValueError("expected_target_ids_must_be_nonempty_strings")
+    if isinstance(expected_target_ids, (str, bytes)):
+        raise ValueError("expected_target_ids_must_be_an_iterable_of_ids")
+    try:
+        targets = list(expected_target_ids)
+    except TypeError as exc:
+        raise ValueError("expected_target_ids_must_be_an_iterable_of_ids") from exc
+    if not targets or any(
+        not isinstance(value, str) or not value or value.strip() != value
+        for value in targets
+    ):
+        raise ValueError("expected_target_ids_must_be_nonempty_canonical_strings")
     if len(set(targets)) != len(targets):
         raise ValueError("expected_target_ids_must_be_unique")
 
-    rows = list(records)
+    try:
+        rows = list(records)
+    except TypeError as exc:
+        raise ValueError("records_must_be_an_iterable") from exc
     if len(rows) != len(targets):
         raise ValueError("target_ledger_cardinality_mismatch")
 
@@ -83,7 +98,10 @@ def reconstruct_exact5_e_process(
             raise ValueError(f"sequence_index_mismatch_at_sequence_{position}")
 
         outcome = _canonical_outcome(record["observed_outcome"])
-        entries = list(record["pmf_entries"])
+        try:
+            entries = list(record["pmf_entries"])
+        except TypeError as exc:
+            raise ValueError(f"pmf_entries_must_be_iterable_at_sequence_{position}") from exc
         structural = validate_exact5_pmf_structure(entries)
         verify_exact5_pmf_binding(
             record["binding_report"],
@@ -95,6 +113,8 @@ def reconstruct_exact5_e_process(
         probability_by_outcome = {
             tuple(entry[0]): float(entry[1]) for entry in entries
         }
+        if outcome not in probability_by_outcome:
+            raise ValueError(f"observed_outcome_missing_from_pmf_at_sequence_{position}")
         forecast_probability = probability_by_outcome[outcome]
         if forecast_probability == 0.0:
             log_increment = float("-inf")
