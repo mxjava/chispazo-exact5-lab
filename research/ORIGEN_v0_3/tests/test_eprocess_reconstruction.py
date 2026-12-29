@@ -22,8 +22,12 @@ def make_entries(observed_probability=None, donor_probability=None):
     base = UNIFORM_NULL_PROBABILITY
     rows = [(outcome, base) for outcome in OUTCOMES]
     if observed_probability is not None:
-        rows[0] = (OUTCOMES[0], observed_probability)
-        rows[1] = (OUTCOMES[1], donor_probability)
+        if observed_probability == 1.0:
+            rows = [(outcome, 0.0) for outcome in OUTCOMES]
+            rows[0] = (OUTCOMES[0], 1.0)
+        else:
+            rows[0] = (OUTCOMES[0], observed_probability)
+            rows[1] = (OUTCOMES[1], donor_probability)
     return rows
 
 
