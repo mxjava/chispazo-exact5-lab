@@ -89,9 +89,9 @@ def validate_exact5_pmf_structure(
     for outcome in sorted(probabilities):
         key = ",".join(f"{number:02d}" for number in outcome)
         digest.update(key.encode("ascii"))
-        digest.update(b"\\t")
+        digest.update(b"\t")
         digest.update(probabilities[outcome].hex().encode("ascii"))
-        digest.update(b"\\n")
+        digest.update(b"\n")
 
     return {
         "verification_scope": "STRUCTURAL_ONLY_UNAUTHENTICATED",
