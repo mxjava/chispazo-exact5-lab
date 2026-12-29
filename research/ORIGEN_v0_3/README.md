@@ -11,8 +11,8 @@ It is **not** an autonomous truth engine, a lottery predictor, or a model-promot
 - Append-only research-frame registry and hash-chained-by-event search ledger (each event individually hashed; not a cryptographic signature or independent custody service).
 - Preregistration schema and protocol content hashes.
 - Chronological holdout splitting and expanding-window rolling-origin folds; no randomized split.
-- Paired prequential log-score comparison (`p_alt` vs `p_null`) with positive-rate, median and exact one-sided sign test.
-- Holm-Bonferroni family-wise correction over the full supplied hypothesis family, with ORIGEN's computed sign test automatically included in that same family.
+- Paired prequential log-score comparison (`p_alt` vs `p_null`) with positive-rate and median descriptive summaries; no sign-test inference.
+- Holm-Bonferroni family-wise correction over the full supplied hypothesis family.
 - Empirical adversarial-null benchmarking with finite-simulation +1 correction.
 - Search diversity diagnostics based on lenses, representations and observable Jaccard overlap.
 - SHA-256 file manifests and tamper verification.
@@ -43,13 +43,18 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
   "primary_test_id": "primary_log_lift",
   "family_p_values": {"primary_log_lift": 0.001, "all_other_attempts": 0.02},
   "min_observations": 100,
+  "exact5_max_log_e_value": 2.995732273553991,
   "alpha": 0.05,
   "gates": {
     "preregistered": true,
     "untouched_prospective": true,
     "independent_custody": true,
     "data_integrity_pass": true,
-    "two_prospective_outputs": true
+    "two_prospective_outputs": true,
+    "pmf_custody_verified": true,
+    "complete_target_ledger": true,
+    "official_modality_verified": true,
+    "preclose_snapshot_verified": true
   },
   "observations": [
     {"p_alt": 0.00001, "p_null": 0.00002}
@@ -59,7 +64,7 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
 
 Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream evaluator; it does not generate predictions or certify that those probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test; ORIGEN inserts its computed sign-test p-value into that same Holm family automatically.
 
-`EDGE_SUPPORTED` is intentionally difficult to reach: at least 100 observations by default, positive mean log lift, a primary Holm-adjusted p-value below alpha, a one-sided sign test below alpha, `PREREGISTERED` status, and every evidence gate true. This utility does not verify the truth of user-supplied booleans. Missing statistical support produces `NO_EDGE_EVIDENCE`; failed data-integrity or custody gates produce `BLOCKED_PROVENANCE`.
+`STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT` is a research candidate state, never an edge certification: it requires at least 100 observations by default, positive mean log lift, a primary Holm-adjusted p-value below alpha, `PREREGISTERED` status, all nine evidence gates true, and `exact5_max_log_e_value >= ln(20)`. The CLI forwards `exact5_max_log_e_value` from the JSON input. This utility does not verify the truth of user-supplied booleans. Missing statistical support produces `NO_EDGE_EVIDENCE`; failed custody/provenance gates produce `BLOCKED_PROVENANCE`. The output always keeps `edge_certified=false` and `promotion_authorized=false`.
 
 ## CLI examples
 
