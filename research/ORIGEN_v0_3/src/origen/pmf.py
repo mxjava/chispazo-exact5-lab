@@ -113,3 +113,70 @@ def validate_exact5_pmf_structure(
         "edge_certified": False,
         "promotion_authorized": False,
     }
+
+
+def bind_exact5_pmf_to_target(
+    structural_report: dict,
+    *,
+    target_id: str,
+    protocol_sha256: str,
+    model_sha256: str,
+) -> dict:
+    """Create a canonical content binding; this is not a signature or receipt.
+
+    The binding prevents accidental cross-association when the binding digest
+    is checked later. It does not authenticate any identifier or establish
+    who created the PMF, when it was sealed, or whether it preceded draw close.
+    """
+    if not isinstance(structural_report, dict):
+        raise ValueError("structural_report_must_be_a_mapping")
+    if structural_report.get("verification_scope") != "STRUCTURAL_ONLY_UNAUTHENTICATED":
+        raise ValueError("pmf_structural_validation_required")
+    if structural_report.get("outcome_count") != UNIVERSE_SIZE:
+        raise ValueError("pmf_complete_universe_required")
+    pmf_digest = structural_report.get("canonical_sha256")
+    if not isinstance(pmf_digest, str) or len(pmf_digest) != 64:
+        raise ValueError("invalid_pmf_sha256")
+
+    identifiers = {
+        "target_id": target_id,
+        "protocol_sha256": protocol_sha256,
+        "model_sha256": model_sha256,
+    }
+    for field, value in identifiers.items():
+        if not isinstance(value, str) or not value or value.strip() != value:
+            raise ValueError(f"{field}_must_be_nonempty_canonical_string")
+
+    for field, value in (
+        ("protocol_sha256", protocol_sha256),
+        ("model_sha256", model_sha256),
+        ("pmf_sha256", pmf_digest),
+    ):
+        if (len(value) != 64
+                or any(character not in "0123456789abcdef" for character in value)):
+            raise ValueError(f"{field}_must_be_lowercase_sha256")
+
+    envelope = {
+        "schema": "ORIGEN_EXACT5_PMF_BINDING_V1",
+        "target_id": target_id,
+        "protocol_sha256": protocol_sha256,
+        "model_sha256": model_sha256,
+        "pmf_sha256": pmf_digest,
+        "outcome_count": UNIVERSE_SIZE,
+    }
+    import json
+    canonical = json.dumps(
+        envelope, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("ascii")
+    return {
+        "binding_scope": "CONTENT_BINDING_ONLY_UNAUTHENTICATED",
+        "binding": envelope,
+        "canonical_binding_utf8": canonical.decode("ascii"),
+        "binding_sha256": sha256(canonical).hexdigest(),
+        "producer_authenticated": False,
+        "trusted_timestamp_verified": False,
+        "custody_verified": False,
+        "target_close_order_verified": False,
+        "edge_certified": False,
+        "promotion_authorized": False,
+    }
