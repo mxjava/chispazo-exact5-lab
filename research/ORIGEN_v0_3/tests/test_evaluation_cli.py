@@ -42,18 +42,22 @@ class TestEvaluationCLI(unittest.TestCase):
             "observations": [{"p_alt": 2 * P0, "p_null": P0} for _ in range(120)],
         }
 
-    def test_cli_forwards_anytime_e_value_to_candidate_evaluator(self):
+    def test_cli_forwards_anytime_e_value_but_never_emits_candidate_state(self):
         obj = self.payload()
         obj["exact5_max_log_e_value"] = math.log(20)
         result = self.run_cli(obj)
-        self.assertEqual(result["state"], "STATISTICAL_SIGNAL_REQUIRES_EXTERNAL_AUDIT")
+        self.assertEqual(result["state"], "RESEARCH_ONLY_UNVERIFIED_INPUTS")
+        self.assertEqual(result["research_screen_status"], "CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT")
         self.assertEqual(result["exact5_max_log_e_value"], math.log(20))
+        self.assertFalse(result["statistical_inputs_authenticated"])
+        self.assertFalse(result["evidence_gates_authenticated"])
         self.assertFalse(result["edge_certified"])
         self.assertFalse(result["promotion_authorized"])
 
     def test_cli_without_anytime_e_value_cannot_claim_candidate(self):
         result = self.run_cli(self.payload())
-        self.assertEqual(result["state"], "NO_EDGE_EVIDENCE")
+        self.assertEqual(result["state"], "RESEARCH_ONLY_UNVERIFIED_INPUTS")
+        self.assertEqual(result["research_screen_status"], "CALLER_ASSERTIONS_DO_NOT_PASS")
         self.assertIn("exact5_anytime_e_value_ge_20", result["gates_failed"])
 
 if __name__ == "__main__":
