@@ -86,6 +86,45 @@ class TestExact5EProcess(unittest.TestCase):
         self.assertGreaterEqual(result["final_log_e_value"], math.log(20.0))
         self.assertGreaterEqual(result["maximum_log_e_value"], math.log(20.0))
 
+    def test_maximum_and_first_crossing_survive_later_wealth_drawdown(self):
+        # First target produces LR=30 and crosses 1/alpha=20.
+        # Second target produces LR=1e-6, so final wealth falls below 20.
+        first_probability = 30 * UNIFORM_NULL_PROBABILITY
+        second_probability = 1e-6 * UNIFORM_NULL_PROBABILITY
+        first = make_entries(first_probability, 1.0 - first_probability)
+        second = make_entries(second_probability, 1.0 - second_probability)
+        result = reconstruct_exact5_e_process(
+            [
+                make_record("draw-1", 1, first),
+                make_record("draw-2", 2, second),
+            ],
+            expected_target_ids=["draw-1", "draw-2"],
+            protocol_sha256=PROTOCOL,
+            model_sha256=MODEL,
+            alpha=0.05,
+        )
+        self.assertEqual(result["first_crossing"]["sequence_index"], 1)
+        self.assertAlmostEqual(result["maximum_log_e_value"], math.log(30.0))
+        self.assertEqual(result["maximum_at"]["target_id"], "draw-1")
+        self.assertLess(result["final_log_e_value"], math.log(20.0))
+        self.assertAlmostEqual(
+            result["final_log_e_value"],
+            math.log(30.0) + math.log(1e-6),
+        )
+
+    def test_pmf_mutation_after_binding_is_rejected(self):
+        entries = make_entries()
+        record = make_record("draw-1", 1, entries)
+        # Mutate a probability after the binding was computed.
+        record["pmf_entries"][0] = (OUTCOMES[0], 2 * UNIFORM_NULL_PROBABILITY)
+        with self.assertRaisesRegex(ValueError, "binding_mismatch"):
+            reconstruct_exact5_e_process(
+                [record],
+                expected_target_ids=["draw-1"],
+                protocol_sha256=PROTOCOL,
+                model_sha256=MODEL,
+            )
+
     def test_zero_probability_is_absorbing_and_not_clipped(self):
         zero_on_observed = make_entries(0.0, 2 * UNIFORM_NULL_PROBABILITY)
         result = reconstruct_exact5_e_process(
