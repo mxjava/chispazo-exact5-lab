@@ -1,8 +1,8 @@
 # PROYECTO ORIGEN v0.3 — Auditable Research Engine
 
-ORIGEN is a research framework for generating alternative representations of a problem, preregistering tests, tracking the full search path, evaluating chronological score streams, correcting multiplicity, and trying to falsify apparent discoveries.
+ORIGEN is a research framework for generating alternative representations of a problem, preregistering tests, tracking the full search path, summarizing caller-supplied score streams, correcting multiplicity, and trying to falsify apparent discoveries.
 
-It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. A result marked `EDGE_SUPPORTED` means the supplied score stream passed this package's explicit statistical and declared evidence gates; it does not mean ORIGEN independently verified the external truth of the supplied custody assertions.
+It is **not** an autonomous truth engine, a lottery predictor, or a model-promotion system. The evaluation CLI is a research-only diagnostic: its inputs are caller-supplied and unauthenticated, and it cannot emit a statistical candidate, edge certification, or promotion decision.
 
 ## v0.3 capabilities
 
@@ -11,8 +11,8 @@ It is **not** an autonomous truth engine, a lottery predictor, or a model-promot
 - Append-only research-frame registry and hash-chained-by-event search ledger (each event individually hashed; not a cryptographic signature or independent custody service).
 - Preregistration schema and protocol content hashes.
 - Chronological holdout splitting and expanding-window rolling-origin folds; no randomized split.
-- Paired prequential log-score comparison (`p_alt` vs `p_null`) with positive-rate, median and exact one-sided sign test.
-- Holm-Bonferroni family-wise correction over the full supplied hypothesis family, with ORIGEN's computed sign test automatically included in that same family.
+- Paired log-score summary (`p_alt` vs `p_null`) with positive-rate and median descriptive summaries; the CLI does not validate chronology or prequential generation, and no sign-test inference is performed.
+- Holm-Bonferroni family-wise correction over the full supplied hypothesis family.
 - Empirical adversarial-null benchmarking with finite-simulation +1 correction.
 - Search diversity diagnostics based on lenses, representations and observable Jaccard overlap.
 - SHA-256 file manifests and tamper verification.
@@ -43,13 +43,18 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
   "primary_test_id": "primary_log_lift",
   "family_p_values": {"primary_log_lift": 0.001, "all_other_attempts": 0.02},
   "min_observations": 100,
+  "exact5_max_log_e_value": 2.995732273553991,
   "alpha": 0.05,
   "gates": {
     "preregistered": true,
     "untouched_prospective": true,
     "independent_custody": true,
     "data_integrity_pass": true,
-    "two_prospective_outputs": true
+    "two_prospective_outputs": true,
+    "pmf_custody_verified": true,
+    "complete_target_ledger": true,
+    "official_modality_verified": true,
+    "preclose_snapshot_verified": true
   },
   "observations": [
     {"p_alt": 0.00001, "p_null": 0.00002}
@@ -57,9 +62,9 @@ python -m origen.cli audit --registry .\research\origen_frames.jsonl
 }
 ```
 
-Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream evaluator; it does not generate predictions or certify that those probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test; ORIGEN inserts its computed sign-test p-value into that same Holm family automatically.
+Each `p_alt` and `p_null` is the probability assigned to the *same realized outcome* by the alternative and null, respectively, for that observation. Both must be finite and in `(0,1]`. This is a scoring-stream diagnostic; it does not generate predictions, validate observation chronology or prequential generation, authenticate probability sources, or certify that probabilities were computed without leakage. `family_p_values` must include every other hypothesis in the predeclared family, not merely the winning test. ORIGEN does not compute or add a sign-test p-value. All p-values and the anytime e-value are caller-supplied and unverified.
 
-`EDGE_SUPPORTED` is intentionally difficult to reach: at least 100 observations by default, positive mean log lift, a primary Holm-adjusted p-value below alpha, a one-sided sign test below alpha, `PREREGISTERED` status, and every evidence gate true. This utility does not verify the truth of user-supplied booleans. Missing statistical support produces `NO_EDGE_EVIDENCE`; failed data-integrity or custody gates produce `BLOCKED_PROVENANCE`.
+The evaluator computes a descriptive screen from caller-supplied probabilities, p-values, e-values, protocol labels and gate booleans. It does not authenticate or independently recompute any of those inputs. Even if all caller assertions pass, output state is always `RESEARCH_ONLY_UNVERIFIED_INPUTS`; `research_screen_status` is explicitly labelled `CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT` or `CALLER_ASSERTIONS_DO_NOT_PASS`. The output always includes `statistical_inputs_authenticated=false`, `evidence_gates_authenticated=false`, `edge_certified=false` and `promotion_authorized=false`. A passing screen must never be interpreted as a statistical finding or used to promote a model.
 
 ## CLI examples
 
@@ -86,7 +91,7 @@ python -m origen.cli manifest --base .\data --verify .\research\manifest.json
 - No automatic access to official data or the user's GitHub repository.
 - No cryptographic signing, trusted timestamping, or external independent custody.
 - No guarantee that supplied p-values represent the complete search family; the protocol and search ledger must be independently audited.
-- The exact sign test checks direction consistency, not model calibration or stationarity.
+- Positive-log-lift frequency is descriptive only; it is not used as a sign-test p-value.
 - Adversarial-null quality depends on the null generators and full discovery pipeline supplied by the research team.
 - The framework cannot prove that a random process has no structure; it can report that tested claims failed to establish evidence under specified tests.
 
