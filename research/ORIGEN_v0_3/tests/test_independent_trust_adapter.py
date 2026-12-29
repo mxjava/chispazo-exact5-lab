@@ -1,0 +1,93 @@
+"""Adversarial tests for the fail-closed independent trust boundary."""
+from __future__ import annotations
+
+import unittest
+
+from origen.independent_trust_adapter import (
+    INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
+    ProvenanceStatus,
+    verify_independent_provenance,
+)
+from origen.trust_receipt_v1 import (
+    MAX_TRUST_RECEIPT_BYTES,
+    parse_unverified_receipt,
+)
+from test_trust_receipt_v1 import encode, valid_document
+
+
+class TestIndependentTrustAdapter(unittest.TestCase):
+    def test_unprovisioned_backend_always_blocks_authentication_looking_bytes(self):
+        result = verify_independent_provenance(b'{"status":"AUTHENTICATED"}')
+        self.assertIs(result, ProvenanceStatus.BLOCKED_PROVENANCE)
+        self.assertEqual(
+            INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED,
+            "INDEPENDENT_TRUST_BACKEND_NOT_PROVISIONED",
+        )
+        self.assertNotIn("AUTHENTICATED", ProvenanceStatus.__members__)
+
+    def test_structurally_valid_v1_receipt_still_cannot_authenticate_at_boundary(self):
+        raw = encode(valid_document())
+        parsed = parse_unverified_receipt(raw)
+        self.assertEqual(parsed.declared_status, "AUTHENTICATED")
+        self.assertIs(
+            verify_independent_provenance(raw),
+            ProvenanceStatus.BLOCKED_PROVENANCE,
+        )
+
+    def test_malformed_receipt_bytes_are_not_promoted_or_parsed_by_boundary(self):
+        # The adapter is deliberately not a structural parser: malformed input
+        # cannot cause it to fall through to a permissive or caller-selected path.
+        self.assertIs(
+            verify_independent_provenance(b'{"status":'),
+            ProvenanceStatus.BLOCKED_PROVENANCE,
+        )
+
+    def test_public_adapter_rejects_all_caller_controlled_trust_context(self):
+        injected_contexts = (
+            {"signed_policy_envelope_bytes": b"synthetic-policy"},
+            {"pinned_root_public_key_bytes": bytes(32)},
+            {"expected_root_key_id": "caller-root"},
+            {"minimum_policy_sequence": 1},
+            {"verification_time": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)},
+            {"verified_policy": object()},
+            {"verified_receipt": object()},
+            {"verifier": lambda *_: True},
+            {"provider": object()},
+        )
+        for kwargs in injected_contexts:
+            with self.subTest(kwargs=tuple(kwargs)):
+                with self.assertRaisesRegex(TypeError, "unexpected keyword argument"):
+                    verify_independent_provenance(b"receipt", **kwargs)
+
+    def test_bytes_subclasses_are_not_accepted_at_boundary(self):
+        class SpoofedBytes(bytes):
+            pass
+
+        with self.assertRaisesRegex(TypeError, "exact bytes"):
+            verify_independent_provenance(SpoofedBytes(b"receipt"))
+
+    def test_mutable_and_view_backed_buffers_are_rejected_at_boundary(self):
+        mutable = bytearray(b"receipt")
+        for candidate in (mutable, memoryview(mutable)):
+            with self.subTest(input_type=type(candidate).__name__):
+                with self.assertRaisesRegex(TypeError, "exact bytes"):
+                    verify_independent_provenance(candidate)
+
+    def test_empty_original_bytes_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "must not be empty"):
+            verify_independent_provenance(b"")
+
+    def test_input_at_shared_receipt_size_limit_remains_fail_closed(self):
+        result = verify_independent_provenance(b"x" * MAX_TRUST_RECEIPT_BYTES)
+        self.assertIs(result, ProvenanceStatus.BLOCKED_PROVENANCE)
+
+    def test_input_one_byte_over_shared_receipt_size_limit_is_rejected(self):
+        with self.assertRaisesRegex(
+            ValueError,
+            f"must not exceed {MAX_TRUST_RECEIPT_BYTES} bytes",
+        ):
+            verify_independent_provenance(b"x" * (MAX_TRUST_RECEIPT_BYTES + 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
