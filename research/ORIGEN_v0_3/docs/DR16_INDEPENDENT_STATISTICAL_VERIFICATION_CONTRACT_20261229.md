@@ -122,3 +122,12 @@ This is a design contract only. It adds no verifier, signing provider, trusted t
 - promotion_authorized=false
 
 Do not claim 4/5 or 5/5 predictive advantage. DR-16 acceptance is not a passing statistical result; it specifies what evidence would be required to test such a claim responsibly.
+
+
+## 13. Compatibility with the DR-15 executable boundary
+
+The current DR-15 evaluator is intentionally a research-screening/reporting function, not the independent verifier described here. Its stable output state remains `RESEARCH_ONLY_UNVERIFIED_INPUTS` regardless of caller assertions. A screen whose caller-provided fields appear to satisfy the declared criteria may be labeled `CALLER_ASSERTIONS_PASS_REQUIRES_EXTERNAL_AUDIT`; this label is not a statistical finding, gate authentication, or evidence acceptance. A screen that does not satisfy those assertions is labeled `CALLER_ASSERTIONS_DO_NOT_PASS`.
+
+Multiplicity output is explicitly namespaced as caller-supplied (for example, `caller_supplied_p_value_multiplicity`). Gate failures and e-value threshold assertions are similarly namespaced as caller assertions. Tests MUST assert these semantics and MUST NOT expect legacy states such as `BLOCKED_PROVENANCE`, `NO_EDGE_EVIDENCE`, or a candidate/signal state from this evaluator. Those legacy state expectations would incorrectly imply that unauthenticated caller input had been independently assessed.
+
+This compatibility section documents the current boundary; it does not add or imply implementation of DR-16 verification.
