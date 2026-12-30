@@ -101,6 +101,29 @@ class ParticipationIntakeTests(unittest.TestCase):
             report["quarantined"]["CHISPAZO_DE_LAS_TRES|13000"],
         )
 
+    def test_one_intake_file_cannot_mix_contests_or_modalities(self):
+        first = make_row(ref="row-1")
+        second = make_row(
+            (1, 2, 3, 4, 6),
+            ref="row-2",
+            contest_id="13001",
+        )
+        with self.assertRaisesRegex(
+            ValueError, "one_contest_and_modality_per_intake_file_required"
+        ):
+            validate_participation_rows([first, second])
+
+    def test_unicode_numerals_are_not_accepted_as_ascii_counts_or_outcomes(self):
+        bad_count = make_row(count="١")
+        with self.assertRaisesRegex(
+            ValueError, "participation_count_must_be_nonnegative_integer"
+        ):
+            validate_participation_rows([bad_count])
+
+        bad_combination = make_row(combination="٠١-02-03-04-05")
+        report = validate_participation_rows([bad_combination])
+        self.assertIn("Q_COMBINATION", report["quarantined"]["CLASSIC|13000"])
+
     def test_invalid_archive_hash_and_duplicate_source_reference_are_quarantined(self):
         rows = [
             make_row(ref="row-1", archive_sha256="not-a-hash"),
