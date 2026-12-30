@@ -57,6 +57,23 @@ Fuentes:
 - Convocatoria N-223-2026: https://www.loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-N-223-2026.PDF
 - Página de adquisiciones: https://www.loterianacional.gob.mx/Legal/AdquisicionesLicitaciones
 
+### Hallazgo de control documental — SGAF-PRO-47 publicado el 15-dic-2026
+
+Se descargó/inspeccionó visualmente el PDF oficial enlazado por la Normateca: `sgaf_pro_47.pdf`, 24 páginas según el visor. La portada declara publicación/vigencia 15-dic-2026 y versión 01, pero las páginas interiores muestran metadatos incompatibles entre sí: una hoja visible se identifica como hoja 3 de 21 y nivel de revisión 17; otra como hoja 3 de 23 y nivel de revisión 01; las páginas siguientes llevan pie DN-07 versión 10. El contenido visible también conserva la estructura y numeración de un procedimiento antiguo (emisión febrero 2007), aunque el registro institucional lo presenta como versión 01 vigente a diciembre de 2026.
+
+Esto es una **anomalía verificable de control de versiones y ensamblaje del documento**. No prueba manipulación intencional ni que el procedimiento sea inválido; sí impide tratar la portada por sí sola como evidencia suficiente de que todas las páginas pertenecen a una única versión coherente. Se incorpora a Folio D la solicitud de:
+- PDF maestro íntegro aprobado, con todas las páginas y anexos;
+- historial de versiones y revisiones, matriz de cambios y fecha efectiva por página;
+- acta/minuta de aprobación COMERI de 15-dic-2026 y expediente de publicación;
+- explicación de las discrepancias de paginación, nivel de revisión y pie DN-07;
+- versión anterior y documento fuente editable/controlado, con hashes y responsables de emisión, revisión, validación y autorización;
+- confirmación de cuál versión operativa se aplicó a los sorteos y monitoreos entre 15 y 30-dic-2026.
+
+La misma revisión visual confirma que el procedimiento contempla reportes/logs del SICAL, depósito oportuno de interfaces en servidores institucionales, registro de incidencias CA-07/CA-08 y documentación de riesgos de corrupción, abuso de funciones o fraude que puedan afectar confiabilidad de registros, integridad de transacciones y conservación de evidencias. Folio D pide los reportes, logs, registros de incidentes, CA-07/CA-08/CA-09, matrices de roles y evidencias de seguimiento pertinentes para Chispazo, con protección de credenciales y datos personales.
+
+Fuente primaria: https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgaf_pro_47.pdf
+Registro Normateca: https://www.loterianacional.gob.mx/Normateca/Sustantivas?id=2
+
 ### Registros comerciales / SICAL
 
 La especificación técnica de contratación identificada en V329 describe interfaces por producto y modalidad, archivos diarios de ventas/cancelaciones y campos agregados por sorteo. No demuestra que el sistema actual mantenga idénticos formatos ni que los cubos de ventas incluyan todas las combinaciones elegidas. Los archivos de ganadores no deben tratarse como un censo de todas las participaciones.
