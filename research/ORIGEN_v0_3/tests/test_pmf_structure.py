@@ -7,6 +7,12 @@ from origen.pmf import (UNIVERSE_SIZE, bind_exact5_pmf_to_target, validate_exact
 
 OUTCOMES = list(combinations(range(1, 29), 5))
 
+class FormatChangingInt(int):
+    """Adversarial int subtype that can redefine canonical serialization."""
+
+    def __format__(self, format_spec):
+        return "99"
+
 
 def uniform_entries():
     p = 1.0 / UNIVERSE_SIZE
@@ -90,6 +96,14 @@ class TestExact5PMFStructure(unittest.TestCase):
         rows = uniform_entries()
         rows[0] = ((0, 2, 3, 4, 5), rows[0][1])
         with self.assertRaisesRegex(ValueError, "out_of_range"):
+            validate_exact5_pmf_structure(rows)
+
+    def test_int_subclass_with_custom_format_is_rejected(self):
+        rows = uniform_entries()
+        outcome = list(rows[0][0])
+        outcome[0] = FormatChangingInt(outcome[0])
+        rows[0] = (tuple(outcome), rows[0][1])
+        with self.assertRaisesRegex(ValueError, "plain_integers"):
             validate_exact5_pmf_structure(rows)
 
     def test_boolean_tolerance_is_rejected(self):
