@@ -28,6 +28,21 @@ Fuentes oficiales:
 
 ## 2. Base documental y límites de lo que sabemos
 
+### Precisiones críticas del procedimiento operativo SGVO-PRO-05 (revisión 39; DN-07 v09; publicación 20-mar-2026)
+
+La inspección completa del procedimiento publicado en la Normateca permite afinar y corregir la interpretación del circuito:
+
+1. La política 8 dispone que **la firma electrónica del archivo de participaciones** se graba antes del sorteo en un dispositivo entregado al Inspector de SEGOB, que lo deposita en una caja de seguridad con acceso del OIC. La redacción no dice que el archivo completo de participaciones esté en ese primer dispositivo: exige pedir por separado el archivo y su firma.
+2. La política 5 del Anexo 1 dispone que, al final del día (después de las 21:00), se graben en CD/DVD **los archivos de participaciones y cancelaciones** de los productos vendidos ese día, con su firma electrónica, y se depositen en caja de seguridad; otro DVD contiene el archivo maestro de transacciones (MJF) y su formato de firma. Esto ofrece una segunda ruta de recuperación: el medio diario, el inventario y el MJF.
+3. Para Chispazo, el procedimiento lista como anexos del acta el Sumario de Sorteo (cierre de venta), Números Ganadores CS-11, Sumario de Sorteo y Tira de Pesaje. También identifica la Relación de Ganadores CLSBR140, Información Básica CLIER195, Resultados CLSKR170 y Máscara Ganadora CLSAR110. Estos son controles y evidencia del sorteo; **no son sustitutos del archivo de todas las participaciones**.
+4. La política 13 establece que, si hay discrepancias entre SICAL y Selección de Ganadores en ventas/cancelaciones o determinación de ganadores, para el acta se usa el resultado de Selección de Ganadores, se anexa la pantalla SICAL y se solicita por escrito al prestador una aclaración que debe formar parte del acta. Esto crea un rastro documental de discrepancias que debe pedirse sorteo por sorteo, incluyendo correo del mismo día, oficio al prestador, respuesta, pantallas, bitácora y acta/anexos.
+5. La política 12 prevé la entrega semanal al área operativa de un DVD con reportes anexos y firma electrónica de la Relación de Ganadores; es una tercera copia institucional para conciliación de resultados, pero tampoco demuestra que contenga todas las participaciones.
+
+**Corrección de alcance:** no afirmar que la firma pre-sorteo equivale al archivo completo ni que el DVD semanal de actas contiene las participaciones. Solicitar explícitamente: (a) archivo nativo completo; (b) firma pre-sorteo; (c) copia diaria CD/DVD de participaciones y cancelaciones; (d) MJF y su firma; (e) copia semanal de anexos del acta; (f) inventarios, recibos y accesos OIC; (g) crosswalk y conciliaciones entre las cinco representaciones.
+
+Fuente oficial, SGVO-PRO-05, revisión 39, en particular políticas 8, 11–13 y Anexo 1, política 5:
+https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
+
 ### Archivo de participaciones
 
 El artículo 9 del Reglamento de Chispazo publicado por Lotería Nacional describe el cierre de ventas, la generación inmediata de un archivo con todas las participaciones registradas para ese sorteo, la asignación de firma electrónica de integridad y el depósito previo a la ceremonia en un dispositivo bajo custodia indicada del OIC.
@@ -111,6 +126,8 @@ Para cada sorteo, solicito:
 
 1. El archivo de participaciones generado después del cierre de ventas y antes de la ceremonia, en su formato electrónico nativo y sin reserializar. En particular, solicito localizar y entregar todos los archivos de interfaz que correspondan a `CHISPAZO_SALES_<yyyymmdd>.PAP`, así como archivos asociados de firma/huella denominados `CHISPAZO_SALES_<yyyymmdd>.MD5`, sin limitar la búsqueda a esos nombres si existen otros patrones o versiones. Solicito el nombre original, extensión, tamaño en bytes, número de registros, estructura, diccionario de campos, versión del esquema y códigos de producto/modalidad.
 2. La firma electrónica asignada al archivo, el contenido literal del archivo `.MD5`, su manifiesto, huella/hash, mecanismo y algoritmo criptográfico realmente empleados, datos públicos necesarios para verificar integridad/autenticidad, certificado/cadena cuando exista, software o procedimiento de verificación, resultado de validación y cualquier sello de tiempo o constancia temporal. Aclárese expresamente si `.MD5` contiene solo un resumen de integridad MD5 o si existe una firma criptográfica separada; no se debe equiparar automáticamente un hash MD5 con una firma electrónica autenticada.
+3. El dispositivo pre-sorteo que contiene la firma electrónica del archivo de participaciones, su etiqueta, inventario, acta de entrega al Inspector de SEGOB, constancia de depósito en caja de seguridad, registros de acceso del OIC, aperturas, extracciones y copia espejo bajo resguardo de DTIT.
+4. El CD/DVD diario posterior a las 21:00 que, conforme al Anexo 1 política 5 de SGVO-PRO-05, debe contener los archivos de participaciones y cancelaciones con sus firmas; el MJF diario y su formato de firma; los inventarios, hashes, etiquetas, actas de grabación/entrega/depósito y registros de lectura o extracción.
 
 3. La fecha y hora del cierre de ventas, generación del archivo, firma, grabación en dispositivo, entrega al inspector, depósito en caja de seguridad y cualquier apertura, consulta, extracción, sustitución o traslado.
 4. Los recibos, actas, bitácoras y registros de custodia del inspector designado y del Órgano Interno de Control; identificación del área custodiante, dispositivo/medio, inventario, folios y responsables institucionales, con datos personales protegidos cuando corresponda.
@@ -172,6 +189,8 @@ Solicitar los archivos diarios existentes, reportes de cierre y registros de ven
 Solicitar además:
 - Archivos SICAL, manifiestos, firmas/MD5, registros de transferencia y recepción, versiones regeneradas y reenvíos.
 - Registros operativos CA-01 a CA-08, incidencias, estados primario/secundario/alterno, cambios y conciliaciones.
+- Para cada discrepancia SICAL vs. Selección de Ganadores en ventas, cancelaciones o determinación de ganadores: pantalla de ambos sistemas, correo de notificación del mismo día, oficio de solicitud de aclaración al prestador, respuesta, análisis/cierre, versión regenerada, registro de cambio y acta/anexos donde se incorporó la aclaración. Solicito también el universo de sorteos revisados sin discrepancia, con el control que permita acreditar que la búsqueda cubrió todos los concursos y ambas modalidades.
+- Inventario y expediente de los DVD semanales que contienen anexos de actas y firmas de Relación de Ganadores, distinguiéndolos de los CD/DVD diarios que contienen participaciones/cancelaciones y del DVD del MJF.
 - Diccionario de datos y muestras anonimizadas de esquema.
 - Identidad del prestador y contrato vigentes después del 30-sep-2026; acta de conclusión/entrega-recepción del contrato 186-2024, inventario de archivos y bases, respaldos, bitácoras, claves/certificados públicos de verificación, documentación técnica y constancias de migración/continuidad.
 - El expediente público de la licitación SICAL 2021 (LA-006HJY001-E177-2021, apartado de obligaciones del prestador, p. 100) contempla que, ante una nueva licitación, el prestador saliente facilite al nuevo ganador la implementación y migración del nuevo SICAL. Solicito el plan de transición aplicado, calendario, matriz de responsabilidades, pruebas de migración, conciliaciones antes/después, incidencias, aceptación formal y constancia de que los archivos históricos de participaciones/cancelaciones y sus firmas se conservaron íntegros y accesibles. Esta cláusula de 2021 no prueba qué ocurrió en 2026; se pide el expediente que acredite su aplicación o explique por qué no aplicó.
