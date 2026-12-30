@@ -16,6 +16,16 @@ No enviar una solicitud gigantesca e indiferenciada. Presentar folios separados,
 
 Solicitar **Chispazo Clásico y Chispazo De las Tres por separado**, del 25-sep-2017 al 29-dic-2026, o la totalidad del periodo que efectivamente se conserve si existe una retención menor. Nunca inferir modalidad por paridad del concurso ni por una secuencia numérica sin un registro oficial.
 
+## Ajuste de cobertura temporal — lanzamiento de la segunda modalidad
+
+La fecha inicial de las solicitudes se fija en **25 de septiembre de 2017**, no en 2019. El informe oficial de rendición de cuentas de Pronósticos 2012–2018 indica que ese día comenzó el sorteo adicional “Chispazo de las Tres”, pasando de una a dos celebraciones diarias. Las mascarillas oficiales de noviembre de 2017 identifican por separado De las Tres y Clásico.
+
+Por tanto, el periodo solicitado para ambas modalidades es **25-09-2017 a 29-12-2026**, separado por identificador oficial de concurso y modalidad. Para sorteos anteriores al 25-09-2017, solicitar Clásico en una serie histórica separada si también se desea estudiar esa etapa.
+
+Fuentes oficiales:
+- Inicio de la segunda modalidad: https://www.loterianacional.gob.mx/Documentos/Transparencia/RendicionCuentas/2012_2018_Consolidado1.pdf
+- Ejemplo de resultados oficiales con ambas modalidades: https://www.loterianacional.gob.mx/Documentos/juegos/Concursosysorteos/Mascarillas/RESULTADOS%202017-11-27.pdf
+
 ## 2. Base documental y límites de lo que sabemos
 
 ### Archivo de participaciones
