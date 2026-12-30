@@ -121,3 +121,67 @@ Add this block to the V331 draft request, citing SGAF-PRO-46, SGAF-INT-48 and SG
 - No provider after 30-Sep-2026 independently identified. March 2026 procedure revision is not evidence of a post-September contract.
 - Documentation only; no software tests claimed.
 - No changes to `main`, canonical history or V294; no merge.
+
+
+## 4. SGAF-PRO-25 — revenue transaction and accounting trail
+
+Official Normateca index:
+https://comercializadores.loterianacional.gob.mx/Normateca/Sustantivas?id=2
+
+Official PDF:
+https://comercializadores.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgaf-pro-25.pdf
+
+The current substantive-standards index lists "Procedimiento de ingresos por venta de quinielas" (SGAF-PRO-25), issued 01-Dec-2004 and updated 23-Mar-2026. The scanned public copy has revision level 13 and a publication stamp of 23-Mar-2026.
+
+Key visual inspection findings:
+- Printed page 3: scope covers Gerencia de Crédito y Cobranza, Subgerencia de Liberación and the Jefatura del Departamento de Lotería Electrónica. Its stated purpose includes recording revenue from sales, commissions and prizes paid by commercializers/agencies, plus recovery of their settlements.
+- Printed page 4: Gerencia de Crédito y Cobranza receives electronically transmitted TXT files containing sales transactions, commissions and paid prizes; it also receives signed product-balance listings and creates an electronic "Balance General" on the intranet as support for accounting entries.
+- Printed pages 4–5: Departamento de Lotería Electrónica reviews sales, commissions and prize-payment registrations in SILNI, validates/approves the figures, and sends the corresponding accounting entries to GRP.
+- Printed page 6: the procedure describes daily and weekly accounting records for sales transactions, commercializer/agent balances, commissions and prize payments, with supporting vouchers.
+- Printed pages 7–10: the workflow includes bank deposit and liquidation records, reconciliation of the SILNI total against bank statements, weekly closure and supporting records; the close process calls for monthly account statements and summaries of commercializers/agencies.
+
+This offers a financial-control path independent from the daily SICAL sales files and sales cubes. It does not establish that an accounting TXT or balance contains purchased number selections. Treat it as a sales denominator / accounting reconciliation source unless the data dictionary proves more detail.
+
+### Targeted PNT addition — transaction and accounting trail
+
+Add to the V331 request:
+
+**G. Archivos de transacciones, balances por producto y registros contables (SGAF-PRO-25)**
+
+25. Solicito los archivos electrónicos TXT que, conforme a SGAF-PRO-25, contienen las transacciones de ventas, comisiones y premios pagados por producto, canal y/o comercializador/agente; así como sus layouts, diccionarios, catálogos, reglas de validación, fechas de corte y definiciones de unidad de registro. Inclúyanse los archivos de transacciones semanales, sus versiones diarias cuando existan y sus equivalentes actuales para el periodo 2019-01-01 a 2026-12-30, identificando Chispazo Clásico y Chispazo de las Tres.
+
+26. Solicito los listados firmados de balance de ventas y comisiones por producto y los listados de premios pagados que sirven de soporte al archivo electrónico "Balance General"; además de los archivos de balance general, pólizas, soportes contables, registros diarios/semanales, estados de cuenta y concentrados mensuales mencionados en SGAF-PRO-25, en versión pública y con los datos personales o bancarios protegidos disociados.
+
+27. Solicito las evidencias de validación/aprobación de cifras en SILNI por el Departamento de Lotería Electrónica, envíos a GRP, conciliación del saldo SILNI contra estados de cuenta bancarios, diferencias, correcciones, ajustes, pólizas complementarias y constancias de cierre semanal/mensual, desglosadas por producto y modalidad cuando el sistema genere ese desglose.
+
+28. Solicito que cada exportación o reporte identifique expresamente el importe bruto de ventas, cancelaciones/devoluciones, comisiones, premios pagados, liquidación neta, número de transacciones y número de participaciones, si estos últimos campos existen. No equiparar transacción, boleto, participación y combinación; proporcionar las definiciones y factores de conversión que obren en los sistemas.
+
+29. Para selección numérica comprada, solicito que el área técnica confirme por separado si el TXT transaccional, la fuente SICAL, una tabla operativa u otro repositorio conserva las cinco cifras seleccionadas por participación de Chispazo. En caso afirmativo, solicitar extracción anonimizada o tabla agregada por concurso, modalidad y combinación de cinco números. En caso negativo, indicar cuáles layouts, tablas y repositorios se revisaron, los periodos disponibles y la política de retención aplicable.
+
+### Financial source reconciliation gates
+
+- Match source sales-close totals and cube totals to SILNI validated figures, TXT transaction totals, signed per-product balances and posted GRP journal amounts.
+- Preserve the distinction between gross sales, cancellations, commissions, prizes paid, deposits, net settlement and recognized accounting revenue.
+- Verify whether reports are by sale date, settlement date, accounting date, product, modality or retailer.
+- Verify if cashless/electronic sales, physical terminal sales, B2B sales, free/promotional play and reversals are included or excluded.
+- Never infer ticket count, line count or combination count from revenue alone without the rate and multi-play mapping.
+- Financial records can validate denominators and accounting totals; they do not by themselves identify the combination selected on a purchased line.
+
+## Revised practical acquisition order
+
+Ask the institution to produce in this order:
+1. Existing annual/monthly exports from Sales Cubes (New, Records, Gems), split by Chispazo modality.
+2. Daily SICAL source files and MD5/integrity logs.
+3. TXT transaction files, product balance lists and prize-paid summaries under SGAF-PRO-25.
+4. SILNI validated figures and GRP accounting journals, plus bank reconciliations.
+5. Exact five-number selection-level purchase data as a separate technical question, with anonymized/agregated alternative.
+6. If no historical export exists, request the custodian's written search report identifying repositories, systems, date ranges, retention/backup status, migration evidence and responsible areas.
+
+## New evidence update
+
+The request is no longer dependent only on contractor delivery. At least three current Normateca procedures describe an internal agency-side record trail:
+- SGAF-INT-48: SICAL server files, MD5, agency production/contingency copies, draw processing and prize files.
+- SGAF-PRO-46: daily sales input files, New/Records/Gems cubes, validation and reprocessing.
+- SGAF-PRO-25: sales/commission/prize TXT files, signed per-product balances, SILNI validation, GRP accounting and bank reconciliation.
+
+The key unknowns remain actual file availability for each draw, the exact schemas and selection-level granularity, completeness since 2019, and the post-30-Sep-2026 operator/custodian.
