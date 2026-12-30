@@ -19,6 +19,8 @@ DRAW_SIZE = 5
 DEFAULT_MASS_TOLERANCE = 1e-12
 MAX_MASS_TOLERANCE = 1e-9
 
+CanonicalPMFEntries = tuple[tuple[tuple[int, int, int, int, int], float], ...]
+
 
 def _canonical_outcome(raw: object) -> tuple[int, int, int, int, int]:
     if not isinstance(raw, (tuple, list)) or len(raw) != DRAW_SIZE:
@@ -41,7 +43,7 @@ def canonicalize_exact5_pmf_structure(
     entries: Iterable[tuple[object, object]],
     *,
     mass_tolerance: float = DEFAULT_MASS_TOLERANCE,
-) -> tuple[tuple[tuple[int, int, int, int, int], float], ...] | tuple[tuple, dict]:
+) -> tuple[CanonicalPMFEntries, dict]:
     """Materialize and validate a complete Exact5 PMF in one pass.
 
     The returned immutable entries are the exact binary64 probabilities and
@@ -105,9 +107,9 @@ def canonicalize_exact5_pmf_structure(
     for outcome, probability in canonical_entries:
         key = ",".join(f"{number:02d}" for number in outcome)
         digest.update(key.encode("ascii"))
-        digest.update(b"\\t")
+        digest.update(b"\t")
         digest.update(probability.hex().encode("ascii"))
-        digest.update(b"\\n")
+        digest.update(b"\n")
 
     report = {
         "verification_scope": "STRUCTURAL_ONLY_UNAUTHENTICATED",
