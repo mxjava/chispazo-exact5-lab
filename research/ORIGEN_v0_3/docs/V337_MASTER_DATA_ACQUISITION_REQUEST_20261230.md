@@ -202,6 +202,28 @@ Solicitar además:
 
 Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
 
+## 7C. Folio G — Datos abiertos de venta de participaciones y metadatos del conjunto
+
+**Título sugerido:** Conjunto de datos abiertos “Venta de participaciones en Sorteos y Concursos”: descarga íntegra, diccionario, granularidad y cobertura de Chispazo.
+
+### Texto listo para presentar
+
+En el portal oficial de Datos Abiertos de Lotería Nacional se publica un apartado denominado **“Venta de participaciones en Sorteos y Concursos”**. Solicito:
+
+1. La URL directa de descarga y todos los archivos actualmente asociados a ese conjunto de datos, en formato nativo (CSV, XLSX, JSON, ZIP u otro), sin limitarse a la vista HTML.
+2. Metadatos completos del conjunto: responsable, fecha de creación/actualización, periodicidad, cobertura temporal, fecha de corte, tamaño, número de filas, esquema, diccionario, licencia y política de actualización.
+3. Desglose de productos y modalidades incluidos; confirmar expresamente si contiene Chispazo Clásico y Chispazo De las Tres.
+4. Grano de cada registro: venta monetaria, boleto, participación, combinación sencilla, jugada múltiple, ganador o total agregado. Precisar si contiene los cinco números seleccionados por cada participación o conteos por combinación.
+5. Para cualquier agregado, campos, unidad, denominador, reglas de cancelación/anulación/devolución, tratamiento de jugadas múltiples, y si las filas de cero selecciones están representadas o solo se informan valores positivos.
+6. Historial de versiones del dataset, archivos sustituidos, cambios de esquema, correcciones y bitácora de publicación.
+7. Si el conjunto solo informa importes o volúmenes de participaciones por producto y no las selecciones numéricas, certificar esa limitación e indicar si existe un conjunto restringido o de acceso público alternativo que sí conserve los números seleccionados, con fundamento y procedimiento de acceso.
+
+**Límite:** el título “venta de participaciones” no prueba por sí solo que el dataset contenga la selección de números ni una fila por combinación. La inspección del esquema y sus datos es condición previa para usarlo en el modelo de popularidad.
+
+Fuente pública:
+- Portal de Datos Abiertos de Lotería Nacional: https://comercializadores.loterianacional.gob.mx/DatosAbiertos/DatosAbiertos
+- Apartado enlazado “Venta de participaciones en Sorteos y Concursos”: https://comercializadores.loterianacional.gob.mx/DatosAbiertos/VentasSorteos
+
 ## 7B. Folio F — Cubos de ventas, archivos fuente y bitácora ETL SICAL
 
 **Título sugerido:** Archivos fuente diarios, cubos de ventas y trazabilidad de cargas/reprocesos de SICAL para Chispazo.
