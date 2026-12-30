@@ -91,6 +91,15 @@ La misma revisión visual confirma que el procedimiento contempla reportes/logs 
 Fuente primaria: https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgaf_pro_47.pdf
 Registro Normateca: https://www.loterianacional.gob.mx/Normateca/Sustantivas?id=2
 
+### Alcance comprobado de la interfaz SICAL 2024-2026
+
+El Anexo técnico de la licitación LA-06-HJY-006HJY001-T-259-2024 confirma que el prestador debe transferir por SFTP archivos diarios de ventas y cancelaciones que contienen registros por producto y modalidad. El layout tiene tres secciones (encabezado, detalle y totales), formato ASCII separado por comas y validación de nombre de archivo/producto, fecha de creación, tipo y contenido, columnas, versión, tipo/estructura/campos y totales. La lista de productos incluye expresamente **Chispazo De las Tres** y **Chispazo Clásico**. El mismo anexo distingue los archivos de mascarillas (número ganador), tickets (solo todos los ganadores, premios y sorteo) y centinelas (total de registros del archivo de tickets): ninguno de esos tres debe confundirse con el archivo de ventas/cancelaciones de todas las participaciones.
+
+Este hallazgo refuerza la ruta de adquisición: el archivo diario de ventas/cancelaciones por modalidad puede ser la interfaz de mayor valor para reconstruir transacciones y selecciones, pero el contrato público no expone el layout de campos ni confirma en el extracto si el detalle incluye las cinco cifras. Solicitar el archivo nativo, el layout exacto, ejemplos anonimizados, diccionario, granularidad y reglas de expansión de múltiples antes de declarar que sirve para contar combinaciones.
+
+Fuente primaria: licitación SICAL 2024-2026, Anexo técnico, apartado 14, pp. 144–145:
+https://loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-T-259-2024.PDF#page=144
+
 ### Registros comerciales / SICAL
 
 La especificación técnica de contratación identificada en V329 describe interfaces por producto y modalidad, archivos diarios de ventas/cancelaciones y campos agregados por sorteo. No demuestra que el sistema actual mantenga idénticos formatos ni que los cubos de ventas incluyan todas las combinaciones elegidas. Los archivos de ganadores no deben tratarse como un censo de todas las participaciones.
@@ -189,7 +198,7 @@ Si un campo no existe, indíquese expresamente; no solicito que se reconstruya d
 Solicitar los archivos diarios existentes, reportes de cierre y registros de ventas/cancelaciones por producto y modalidad, con fecha, concurso, identificador estable, ventas brutas, cancelaciones, ventas netas, unidad de conteo, transacciones, apuestas, boletos, participaciones y equivalencia de jugadas múltiples. Pedir por separado los archivos de ganadores y los archivos de todas las participaciones: no son intercambiables.
 
 Solicitar además:
-- Archivos SICAL, manifiestos, firmas/MD5, registros de transferencia y recepción, versiones regeneradas y reenvíos.
+- Archivos SICAL, manifiestos, firmas/MD5, registros de transferencia y recepción, versiones regeneradas y reenvíos. El Anexo técnico de la licitación SICAL 2024-2026 especifica expresamente archivos de ventas/cancelaciones por producto y modalidad, entrega diaria, tres secciones (encabezado, detalle y totales), ASCII separado por comas y validación de nombre/producto, fecha de creación, tipo/contenido, columnas, versión, tipos/estructura/campos y totales. Identifica por separado Chispazo De las Tres y Chispazo Clásico. Solicito el layout exacto vigente, diccionario completo y ejemplos anonimizados de cada sección, además de todos los archivos reales por sorteo. El contrato de 2021 también documentaba esa interfaz de ventas/cancelaciones; no se debe asumir que sus campos permanecieron idénticos en 2024-2026.
 - Registros operativos CA-01 a CA-08, incidencias, estados primario/secundario/alterno, cambios y conciliaciones.
 - Para cada discrepancia SICAL vs. Selección de Ganadores en ventas, cancelaciones o determinación de ganadores: pantalla de ambos sistemas, correo de notificación del mismo día, oficio de solicitud de aclaración al prestador, respuesta, análisis/cierre, versión regenerada, registro de cambio y acta/anexos donde se incorporó la aclaración. Solicito también el universo de sorteos revisados sin discrepancia, con el control que permita acreditar que la búsqueda cubrió todos los concursos y ambas modalidades.
 - Para cada regeneración o reenvío de archivos de participaciones/cancelaciones: versiones anterior y posterior, hashes/firmas completas, razón de la regeneración, timestamps de generación/envío/recepción/carga, bitácora de validación, identidad funcional del responsable, evidencia de qué versión se usó para calcular ganadores y constancia de aviso al representante de la Dirección General/OIC cuando cambió una firma ya depositada. Incluir todos los formatos impresos de firmas, CDs sustituidos, notas al OIC y trazabilidad de reemplazo.
