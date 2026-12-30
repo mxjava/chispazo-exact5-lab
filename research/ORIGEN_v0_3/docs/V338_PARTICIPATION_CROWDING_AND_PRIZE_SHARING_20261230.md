@@ -94,6 +94,21 @@ S_4(L)=\frac{1}{115}
 
 The implementation builds \(W_4(D)\) for all 98,280 possible results using the four-subset identity, then scores candidates using their 115 exact-four outcomes. This avoids a 98,280-by-115-by-115 nested search.
 
+## 3A. Current custodian route for the records request
+
+Lotería Nacional's current public directory identifies:
+- Its **Unidad de Transparencia** as the recipient for access requests: `unidad.transparencia@loterianacional.gob.mx`, telephone 55 5482 0000, extensions 4920 and 4925.
+- Its current **Órgano Interno de Control en Lotería Nacional** as a named institutional office. The current Committee of Transparency directory lists the OIC holder as a committee member.
+
+Therefore, the participation-file request should be filed through the Plataforma Nacional de Transparencia against **Lotería Nacional**, and explicitly ask the Unidad de Transparencia to search with the current OIC, the draw-operations area, the IT/SICAL custodian and the institutional archive. The request should ask whether the present OIC holds the historical storage device, access log, receipt, electronic-signature manifest and file itself, or whether those records were transferred from the predecessor Pronósticos structure.
+
+The OIC webpage's published email is presented for complaints/denunciations, not as the records-access channel. Do not send the access request to the complaints inbox; use the PNT or the official Unidad de Transparencia.
+
+Current public directories:
+- https://www.loterianacional.gob.mx/Transparencia/UnidadTransparencia
+- https://www.loterianacional.gob.mx/Transparencia/ComiteTransparencia
+- https://www.loterianacional.gob.mx/Home/OrganoInternodeControl
+
 ## 4. Prototype implementation
 
 Added:
