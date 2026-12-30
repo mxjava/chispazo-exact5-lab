@@ -10,6 +10,14 @@ from origen.participation_crowding import (
     rank_candidate_lines,
 )
 
+class FormatChangingInt(int):
+    """Adversarial integer subclass with custom formatting behaviour."""
+
+    def __format__(self, format_spec):
+        return "99"
+
+
+
 class TestParticipationCrowding(unittest.TestCase):
     def test_simple_and_multiple_participations_expand_by_rule(self):
         self.assertEqual(len(expand_participation([1, 2, 3, 4, 5])), 1)
@@ -32,6 +40,21 @@ class TestParticipationCrowding(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     expand_participation(value)
+
+    def test_integer_subclasses_are_rejected_from_participations_and_candidates(self):
+        with self.assertRaisesRegex(ValueError, "selection_numbers_must_be_integers"):
+            expand_participation([FormatChangingInt(1), 2, 3, 4, 5])
+
+        with self.assertRaisesRegex(ValueError, "selection_numbers_must_be_integers"):
+            score_candidate_line(
+                (FormatChangingInt(1), 2, 3, 4, 5),
+                {},
+                {},
+            )
+
+    def test_integer_subclass_is_rejected_for_top_k(self):
+        with self.assertRaisesRegex(ValueError, "top_k_must_be_a_positive_integer"):
+            rank_candidate_lines({}, top_k=FormatChangingInt(1))
 
     def test_mean_line_frequencies_normalize_by_draw_not_by_ticket(self):
         draws = [
