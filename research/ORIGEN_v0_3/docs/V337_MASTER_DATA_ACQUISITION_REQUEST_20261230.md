@@ -1,0 +1,181 @@
+# V337 — Plan maestro de adquisición de evidencia primaria de Chispazo
+
+**Fecha de corte:** 30-dic-2026  
+**Clasificación:** INVESTIGACIÓN / SOLICITUDES PREPARADAS / NO PRESENTADAS  
+**Objetivo:** obtener archivos primarios que permitan estudiar selección de participaciones, resultado oficial y mecanismo físico por sorteo, conservando modalidad y custodia.  
+**Restricción:** no modificar histórico canónico, V294, umbrales ni producción; no afirmar ventaja predictiva.
+
+## 1. Decisión operativa
+
+No enviar una solicitud gigantesca e indiferenciada. Presentar folios separados, con alcance y unidad de análisis explícitos:
+
+1. **Prioridad máxima — Archivo pre-sorteo de todas las participaciones y custodia OIC.** Es la única vía identificada que potencialmente permite medir popularidad real de las 98,280 combinaciones por sorteo.
+2. **Resultado oficial — Acta del artículo 15 y anexos.** Es la autoridad para etiquetar el resultado observado; una página web o mascarilla no la sustituye.
+3. **Mecanismo físico — pesaje, identificación de esferas, máquina, calibración e incidentes.** Permite probar hipótesis físicas sin inferir sesgo a partir de tolerancias nominales.
+4. **Registros electrónicos SICAL — ventas, cancelaciones, cierres, versiones y transición del operador.** Complementan los tres folios anteriores y ayudan a reconciliar denominadores y custodia.
+
+Solicitar **Chispazo Clásico y Chispazo De las Tres por separado**, del 01-ene-2019 al 29-dic-2026, o la totalidad del periodo que efectivamente se conserve si existe una retención menor. Nunca inferir modalidad por paridad del concurso ni por una secuencia numérica sin un registro oficial.
+
+## 2. Base documental y límites de lo que sabemos
+
+### Archivo de participaciones
+
+El artículo 9 del Reglamento de Chispazo publicado por Lotería Nacional describe el cierre de ventas, la generación inmediata de un archivo con todas las participaciones registradas para ese sorteo, la asignación de firma electrónica de integridad y el depósito previo a la ceremonia en un dispositivo bajo custodia indicada del OIC.
+
+Fuente oficial publicada:
+- Reglamento de Chispazo: https://www.loterianacional.gob.mx/Documentos/Legal/ReglamentoJuegos/Reglamento-Chispazo.pdf
+- Solicitud de copias debe abarcar el archivo, la firma, el dispositivo/manifestación de depósito, los registros de acceso y la identificación del custodio. La norma publicada no prueba por sí sola que cada archivo histórico siga retenido ni que ya se haya obtenido alguno.
+
+### Resultado oficial
+
+El expediente de procedencia del laboratorio identifica el acta del artículo 15 como autoridad del resultado. Los resultados web, CSV histórico y mascarillas son auxiliares de descubrimiento y conciliación, no sustitutos automáticos del acta firmada.
+
+### Evidencia física
+
+La Normateca de Lotería Nacional publica procedimientos vigentes de operación de sorteos. Las tolerancias de peso publicadas no prueban probabilidades de extracción iguales o desiguales. Para una prueba física se necesita la correspondencia entre esfera física, número impreso, juego/set, máquina, pesaje individual, báscula/calibración, fecha, sorteo e incidentes.
+
+### Registros comerciales / SICAL
+
+La especificación técnica de contratación identificada en V329 describe interfaces por producto y modalidad, archivos diarios de ventas/cancelaciones y campos agregados por sorteo. No demuestra que el sistema actual mantenga idénticos formatos ni que los cubos de ventas incluyan todas las combinaciones elegidas. Los archivos de ganadores no deben tratarse como un censo de todas las participaciones.
+
+## 3. Folio A — Participaciones registradas y depósito previo al sorteo
+
+**Título sugerido:** Archivo íntegro de participaciones de Chispazo por sorteo, firma electrónica, depósito y custodia del OIC.
+
+### Texto listo para presentar
+
+Solicito acceso a los documentos y archivos existentes relacionados con el archivo de todas las participaciones registradas para cada sorteo de Chispazo, previsto en el artículo 9 del Reglamento del Sorteo Chispazo, para el periodo del 1 de enero de 2019 al 29 de diciembre de 2026. Solicito que Chispazo Clásico y Chispazo De las Tres se identifiquen y entreguen por separado.
+
+Para cada sorteo, solicito:
+
+1. El archivo de participaciones generado después del cierre de ventas y antes de la ceremonia, en su formato electrónico nativo y sin reserializar, junto con el nombre original, extensión, tamaño en bytes, número de registros, estructura, diccionario de campos, versión del esquema y códigos de producto/modalidad.
+2. La firma electrónica asignada al archivo, su manifiesto, huella/hash, datos públicos necesarios para verificar integridad, certificado/cadena cuando exista, resultado de validación y cualquier sello de tiempo o constancia temporal.
+3. La fecha y hora del cierre de ventas, generación del archivo, firma, grabación en dispositivo, entrega al inspector, depósito en caja de seguridad y cualquier apertura, consulta, extracción, sustitución o traslado.
+4. Los recibos, actas, bitácoras y registros de custodia del inspector designado y del Órgano Interno de Control; identificación del área custodiante, dispositivo/medio, inventario, folios y responsables institucionales, con datos personales protegidos cuando corresponda.
+5. Todas las versiones, regeneraciones, correcciones, reemplazos o archivos con nueva firma, conservando la relación entre versión anterior y posterior, causa, fecha, responsable, hash y notificaciones correspondientes.
+6. La definición operativa y estructura de los campos que distingan boleto, participación, apuesta, jugada múltiple y combinación sencilla. Solicito las reglas documentadas para una jugada de 6 o 7 números y su representación en combinaciones de cinco, sin asumir que un boleto equivale a una sola combinación.
+7. Si el archivo contiene datos personales o información legalmente protegida, solicito una versión pública que conserve las cinco cifras seleccionadas, la modalidad, el sorteo, las unidades de participación y los campos no confidenciales. En ese supuesto, solicito además el hash y tamaño del archivo original bajo custodia, la constancia de firma/validación y una descripción de los campos testados, para no confundir la copia pública con el original firmado.
+8. Si no es posible entregar el archivo individual, solicito los registros agregados existentes por cada una de las 98,280 combinaciones posibles y por sorteo/modalidad, con el conteo, unidad de conteo, tratamiento de múltiples, cancelaciones, anulaciones, devoluciones y ajustes. Indíquese expresamente si el agregado ya existe o si no se conserva; no solicito que se invente una medición ni que se confundan ventas monetarias con líneas simples.
+9. La serie documental, área generadora, área que conserva el archivo y cualquier contrato, migración, transferencia, respaldo o acta de entrega-recepción que explique dónde se conservaron los archivos al cambiar el operador o el sistema.
+10. Para registros faltantes, inexistentes, destruidos o transferidos, solicito la constancia de búsqueda, el instrumento archivístico/tabla de retención aplicable, acta de baja o transferencia, fecha de disposición y unidad o entidad receptora.
+
+No solicito nombres, domicilios, cuentas, medios de pago, identificadores personales ni datos que permitan identificar a participantes. Solicito únicamente los números seleccionados y metadatos técnicos/administrativos necesarios para verificar integridad, modalidad, conteo y custodia.
+
+Solicito entrega electrónica por lotes mensuales o trimestrales, manteniendo los archivos originales y metadatos. Si el volumen impide una entrega única, solicito un calendario de entregas y el inventario completo de archivos por sorteo, modalidad, fecha, tamaño y hash.
+
+## 4. Folio B — Actas oficiales y reconciliación de resultados
+
+**Título sugerido:** Copias íntegras de actas del artículo 15 de Chispazo y anexos por sorteo y modalidad.
+
+### Texto listo para presentar
+
+Solicito versiones electrónicas íntegras o copias certificadas de las actas del artículo 15 del Reglamento del Sorteo Chispazo, con todas sus páginas, anexos, firmas y constancias de aprobación, para cada sorteo del 1 de enero de 2019 al 29 de diciembre de 2026. Solicito separar Clásico y De las Tres e identificar número oficial de concurso, fecha, modalidad y folio de acta.
+
+Para cada acta solicito:
+1. Documento íntegro y anexos que registren resultado, incidentes, hora, participantes institucionales y observaciones.
+2. Nombre, cargo y fundamento de designación de las personas firmantes y del inspector; certificados, firmas electrónicas y metadatos de validación si el documento es digital.
+3. Actas complementarias, aclaratorias, sustituciones, correcciones, incidencias y constancias de entrega.
+4. Índice o registro oficial que vincule sorteo, fecha, modalidad, número de concurso y folio del acta.
+5. Relación con el resultado publicado en CSV histórico, página oficial y mascarilla PDF, incluyendo cualquier discrepancia, corrección o fecha de publicación.
+6. Si el acta no existe o no está en esa unidad, identificación del archivo, área, custodio, transferencia o disposición archivística.
+
+Solicito preservar el archivo electrónico original. Si solo existe copia pública testada, entregar también metadatos, hash del original bajo custodia y constancia de la versión pública. No solicito credenciales, llaves privadas ni datos personales ajenos a la identificación del cargo público.
+
+## 5. Folio C — Pesaje e identidad de las 28 esferas y equipo
+
+**Título sugerido:** Registros primarios de pesaje, identificación y operación física de Chispazo por sorteo.
+
+### Texto listo para presentar
+
+Solicito los registros y documentos existentes que permitan identificar las 28 esferas utilizadas en cada sorteo de Chispazo, su número impreso, juego/set, máquina y controles metrológicos, para el periodo del 1 de enero de 2019 al 29 de diciembre de 2026. Solicito modalidad y número oficial de concurso por separado.
+
+Por cada sorteo solicito, en el formato conservado:
+
+1. Tira/acta de pesaje firmada y los 28 pesos individuales, con unidad, resolución, incertidumbre cuando esté registrada, fecha/hora y responsable de medición.
+2. Correspondencia entre ID físico/RFID o identificador de inventario y número impreso de cada esfera; identificación del juego/set y máquina/urna asignados al sorteo.
+3. Identificador de báscula, certificados vigentes de calibración, verificaciones intermedias, mantenimiento, fallas, tolerancias aplicadas y acciones correctivas.
+4. Registros de inspección, aceptación/rechazo, re-pesaje, cambio de esfera, cambio de set, sustitución de máquina, reetiquetado, remapeo e incidencias.
+5. Actas y formatos relacionados (incluidos CS-11, CS-02, CS-12 si corresponden al procedimiento aplicable), sumarios, responsables, anexos y constancias de revisión del OIC/inspector.
+6. Registros de video originales continuos o índice/bitácora de conservación de video por sorteo, con hora de inicio/fin, ubicación de almacenamiento, retención y constancias de transferencia. Si no se conserva el video, informar la política de retención y disposición.
+7. Procedimiento vigente por fecha, control de cambios, identificación del equipo y registros de mantenimiento/servicio por proveedor.
+
+Si un campo no existe, indíquese expresamente; no solicito que se reconstruya de memoria ni que se infiera la identidad física de una esfera a partir de su número impreso.
+
+## 6. Folio D — SICAL, ventas, cancelaciones y transición
+
+**Título sugerido:** Archivos de ventas/cancelaciones de Chispazo y custodia operativa SICAL por modalidad.
+
+Solicitar los archivos diarios existentes, reportes de cierre y registros de ventas/cancelaciones por producto y modalidad, con fecha, concurso, identificador estable, ventas brutas, cancelaciones, ventas netas, unidad de conteo, transacciones, apuestas, boletos, participaciones y equivalencia de jugadas múltiples. Pedir por separado los archivos de ganadores y los archivos de todas las participaciones: no son intercambiables.
+
+Solicitar además:
+- Archivos SICAL, manifiestos, firmas/MD5, registros de transferencia y recepción, versiones regeneradas y reenvíos.
+- Registros operativos CA-01 a CA-08, incidencias, estados primario/secundario/alterno, cambios y conciliaciones.
+- Diccionario de datos y muestras anonimizadas de esquema.
+- Custodio actual, operador, contrato, sucesor, transición, migración, respaldos, pruebas y actas de aceptación desde 30-sep-2026 y 01-oct-2026.
+- Si un tercero conserva información por cuenta de Lotería Nacional, identificación de la unidad responsable de requerirla.
+
+Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
+
+## 7. Canal actualizado para presentación y seguimiento
+
+**Canal preferido:** Plataforma Nacional de Transparencia, que genera folio y seguimiento:
+https://www.plataformadetransparencia.org.mx/
+
+**Unidad de Transparencia de Lotería Nacional (datos publicados en su portal):**
+- Correo: unidad.transparencia@loterianacional.gob.mx
+- Teléfono: 55 5482 0000, extensiones 4920 y 4925
+- Domicilio: Avenida Insurgentes Sur 1397, piso 11, Col. Insurgentes Mixcoac, Benito Juárez, CP 03920, Ciudad de México.
+- Horario publicado: días hábiles, 9:00–14:30 y 17:00–18:00.
+
+La autoridad garante federal actual para recursos de revisión relacionados con la administración pública federal es **Transparencia para el Pueblo**, organismo creado en marzo de 2025 y sectorizado a la Secretaría Anticorrupción y Buen Gobierno:
+https://www.transparencia.gob.mx/transparencia-para-el-pueblo.html
+
+No usar referencias históricas al INAI como si siguiera siendo la autoridad garante federal vigente. Conservar el folio PNT, acuse, anexos, fechas y respuesta íntegra.
+
+## 8. Protocolo de recepción y aceptación de evidencia
+
+Al recibir cualquier archivo:
+
+1. Guardar los bytes originales sin abrir/guardar de nuevo con Excel, PDF editor u otra herramienta que reescriba el archivo.
+2. Calcular SHA-256 local, registrar tamaño, nombre original, fecha/hora de descarga/recepción y folio PNT.
+3. Conservar por separado original, copia pública testada, metadatos, firma, constancia de verificación y respuesta administrativa.
+4. Validar firma/certificado con el método aplicable; si no es verificable, etiquetar la evidencia como no autenticada, no como inválida automáticamente.
+5. Construir un manifiesto por sorteo con concurso, fecha, modalidad, tipo de evidencia, origen, hash, firma, custodio y estado.
+6. Comprobar continuidad de sorteos y modalidades contra fuentes oficiales independientes; registrar faltantes explícitamente.
+7. No unir sorteos por paridad de concurso. Exigir identificador oficial de modalidad y acto.
+8. Normalizar ventas, boletos, jugadas múltiples y líneas sencillas solo después de recibir el diccionario de datos y validar la equivalencia.
+9. Para la base de participaciones, comprobar la cobertura de las 98,280 combinaciones y distinguir cero observado de dato faltante.
+10. Mantener separado el análisis de popularidad de combinaciones (posible reparto de premios) del análisis de probabilidades físicas de extracción.
+
+### Estados permitidos del expediente
+
+- `ORIGINAL_BYTES_RECEIVED`
+- `PUBLIC_REDACTED_COPY_RECEIVED`
+- `AGGREGATE_ONLY_RECEIVED`
+- `METADATA_ONLY_RECEIVED`
+- `NOT_HELD_TRANSFERRED`
+- `NO_RECORD_FOUND_WITH_SEARCH_EVIDENCE`
+- `RESPONSE_PENDING`
+
+Ningún estado por sí solo autoriza un modelo. Los datos históricos solo pueden habilitar hipótesis retrospectivas; cualquier ventaja necesita prueba prospectiva, preinscripción, custodia independiente y resultados no usados para selección.
+
+## 9. Orden de ejecución
+
+1. Presentar Folio A primero: es el activo de mayor valor para medir participaciones reales.
+2. Presentar Folio B en paralelo: sin acta oficial no se puede cerrar la etiqueta del resultado.
+3. Presentar Folio C: solo con IDs y mediciones originales se puede probar mecanismo físico.
+4. Presentar Folio D para reconciliar unidades, denominadores, versiones y continuidad del proveedor.
+5. Registrar por separado fecha de presentación, folio, ampliaciones, prevención, respuesta, reserva, inexistencia, transferencia y recurso de revisión si procede.
+
+**Estado al corte:** cuatro textos preparados; cero solicitudes presentadas; cero archivos primarios nuevos recibidos; cero conclusiones predictivas nuevas. La ejecución PNT requiere que la persona solicitante ingrese a su cuenta y confirme el envío; este documento no afirma haberlo enviado.
+
+## 10. Referencias internas del laboratorio
+
+- V329 — operación de archivos de ventas/cancelaciones.
+- V330 — migración histórica y sucesor SICAL.
+- V331 — ruta de adquisición de registros.
+- V332 — cubos y rastro interno SICAL.
+- V333 — monitoreo SICAL.
+- V334 — archivo pre-sorteo de participaciones.
+- V335 — evidencia completa por sorteo y procedencia física.
+- V336 — continuidad del proveedor y manual operativo.
