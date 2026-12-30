@@ -211,6 +211,31 @@ Solicitar además:
 
 Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
 
+## 7D. Folio H — Extracción prioritaria de la interfaz CHISPAZO_SALES
+
+**Prioridad operativa: máxima.** La licitación SICAL 2024-2026 identifica dos interfaces separadas para Chispazo: `CHISPAZO_SALES_<yyyymmdd>.PAP` (archivo de ventas) y `CHISPAZO_SALES_<yyyymmdd>.MD5` (firma electrónica). La tabla contractual fija entrega del MD5 30 minutos después del cierre y del PAP 40 minutos después del cierre. El apartado 14 establece que los archivos de ventas/cancelaciones son diarios, contienen registros por producto y modalidad, se estructuran en encabezado/detalle/totales y se validan por nombre/producto, fecha de creación, tipo/contenido, columnas, versión, estructura/campos y totales. Incluye expresamente Chispazo De las Tres y Chispazo Clásico.
+
+### Texto listo para presentar
+
+Solicito como primera entrega prioritaria, para una muestra de dos días consecutivos con ambos sorteos diarios (De las Tres y Clásico), los archivos originales completos `CHISPAZO_SALES_<yyyymmdd>.PAP` y sus correspondientes `CHISPAZO_SALES_<yyyymmdd>.MD5`, además del layout/diccionario de campos y registros de transferencia SFTP. Para cada archivo solicito: nombre original, tamaño, SHA-256 calculado al momento de entrega, fecha/hora de creación, fecha/hora de depósito, CDC, identificador oficial de sorteo, modalidad, versión, número de registros por sección, estado de validación y cualquier reenvío/sustitución.
+
+Para la misma muestra solicito:
+1. El archivo comprimido de participaciones y cancelaciones usado por “Selección de Ganadores”, con su firma electrónica original, y la correspondencia inequívoca con el PAP de interfaz (si son artefactos distintos).
+2. Las capturas/reportes de ventas brutas, cancelaciones y ventas netas de SICAL y de Selección de Ganadores, junto con la conciliación por sorteo.
+3. La versión exacta del archivo cargada para localizar ganadores y la evidencia de integridad/validación de firma.
+4. Logs SFTP del proveedor y del servidor receptor, acuses, errores, retransmisiones, timestamps y hashes de cada versión.
+5. El registro de cualquier regeneración: versión anterior y nueva, motivo, autorización/solicitud, hora, firma anterior/nueva, aviso al OIC y evidencia de cuál versión quedó en custodia y cuál se usó para calcular ganadores.
+6. Confirmación de si el PAP incluye cada selección individual de cinco números, si expande jugadas múltiples o conserva una fila con seis/siete números, y cómo representa cancelaciones y participaciones parciales.
+
+**Regla de interpretación:** el contrato identifica el archivo de ventas y el contrato define su detalle, pero el texto público consultado no revela los campos concretos. No asumir que PAP contiene los cinco números hasta inspeccionar un archivo original y validar su diccionario. El MD5 listado es un archivo de firma/huella contractual; no debe describirse como firma criptográfica autenticada sin verificar algoritmo, origen, controles y mecanismo de validación.
+
+**Fundamento de custodia adicional:** el procedimiento SVO-PRO-05 revisión 39 describe que, después de cada cierre, el prestador envía una firma electrónica por archivo de participaciones; Control de Datos descomprime los archivos de participaciones/cancelaciones, verifica integridad y firma y los carga a Selección de Ganadores; ante discrepancias o daño se solicita regeneración; al cierre diario se graban los archivos y firmas en CD/DVD para caja de seguridad y el OIC retira la información. Solicitar todas las versiones y constancias, no solo la última copia.
+
+Fuentes primarias:
+- Licitación SICAL 2024-2026, Anexo X, pp. 81–82: https://loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-T-259-2024.PDF#page=81
+- Licitación SICAL 2024-2026, apartado 14, p. 144: https://loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-T-259-2024.PDF#page=144
+- Procedimiento SVO-PRO-05, revisión 39, Anexo 1: https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/PROYECTO/svo_p_05.pdf#page=33
+
 ## 7C. Folio G — Datos abiertos de venta de participaciones y metadatos del conjunto
 
 **Título sugerido:** Conjunto de datos abiertos “Venta de participaciones en Sorteos y Concursos”: descarga íntegra, diccionario, granularidad y cobertura de Chispazo.
