@@ -211,6 +211,33 @@ Solicitar además:
 
 Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
 
+## 7E. Folio I — Cadena operativa de servidores de producción/respaldo y archivos MD5
+
+**Prioridad operativa: máxima.** La copia pública del documento SGAF-MAN-13, “Manual de Operación con el Prestador del Servicio Integral para Captación de Apuestas en Línea”, revisión 08, alojada en Normateca/PROYECTO y publicada como proyecto en marzo de 2026, describe el flujo operativo siguiente: después del cierre automático el PSICAL envía archivos de concursos/sorteos a servidores de Lotería; el personal carga archivos en producción y compara contra el reporte diario SICAL; para sorteos de 13:00, 15:00, 17:00 y 19:00 copia ventas y firma MD5 a respaldo para cargar/verificar/seleccionar ganadores; para el sorteo de 21:00, copia a respaldo al día siguiente y allí carga/verifica/selecciona. Ante diferencias, solicita reenvío al PSICAL y puede notificarse una deductiva contractual. La misma copia identifica cubos actualizados con archivos `daily_sales.txt` y `instant_daily_sales.txt`.
+
+### Texto listo para presentar
+
+Solicito el ejemplar aprobado y vigente de SGAF-MAN-13 y todos sus antecedentes, junto con bitácoras y evidencia técnica que permitan reconstruir, para cada sorteo Chispazo De las Tres y Chispazo Clásico, la ruta completa desde el cierre de ventas hasta la selección de ganadores:
+
+1. Identificador de sorteo/CDC, fecha, modalidad, hora de cierre, hora de envío del proveedor, hora de recepción en producción, hora de copia a respaldo, hora de carga y hora de selección de ganadores.
+2. Nombre, ruta, tamaño, SHA-256 y MD5 de cada archivo recibido, copiado, cargado, rechazado, regenerado o sustituido; conservar los archivos originales y todas las versiones.
+3. Logs de transferencia entre proveedor y producción, producción y respaldo; acuses, usuario/cuenta de servicio, host origen/destino, timestamps, errores, reintentos y resultado de cada operación.
+4. Registros de carga a producción y respaldo: archivo exacto, versión, conteos de filas, totales de ventas brutas/cancelaciones/netas, errores, validaciones y operador.
+5. Registros de comparación contra reportes SICAL, diferencias detectadas, correos/folios de reenvío, respuestas del proveedor, deducciones contractuales y conciliación final.
+6. Evidencia de cuál copia/versión fue utilizada para determinar ganadores en cada sorteo y cuál quedó como copia de custodia.
+7. Para el sorteo de las 21:00, la cadena del día siguiente completa, con fecha/hora de copia a respaldo, carga, validación, selección de ganadores, generación del acta y relación de ganadores. Entregar evidencia de que la fecha de archivo y la fecha de procesamiento se relacionan con el CDC correcto y no se cruzan con el sorteo siguiente.
+8. Inventario de los servidores de producción, respaldo y contingencia, propietarios, responsables, rutas, políticas de retención, respaldos y restauración. No se solicitan credenciales ni acceso a sistemas; se solicitan exportaciones documentales y bitácoras certificadas.
+9. Versiones del manual y matriz de diferencias entre borradores y versión autorizada; fechas de aprobación/publicación, responsables, cambios y periodo de vigencia. La copia de marzo 2026 está en carpeta PROYECTO y no se presume vigente.
+
+### Observación de contrato y continuidad
+
+El testimonio público del testigo social identifica el Contrato Abierto Plurianual 186-2024 con IGT México Lottery e IGT Global Solutions y señala vigencia del 01-nov-2024 al 30-sep-2026. Solicito contrato firmado, convenios modificatorios/prórrogas, acta de cierre, actas de entrega-recepción, plan de transición, inventario de archivos y bases entregadas, y el nombre/figura del operador/custodio que continuó el servicio desde el 01-oct-2026. No asumir continuidad del mismo proveedor sin soporte contractual ni asumir interrupción del servicio sin evidencia.
+
+Fuentes primarias:
+- Proyecto SGAF-MAN-13, revisión 08, Normateca/PROYECTO, pp. 1–8: https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/PROYECTO/sgaf_man_13p.pdf
+- Testimonio público del testigo social SICAL 2024–2026, contrato 186-2024 y vigencia: https://loterianacional.gob.mx/Documentos/Legal/AdqLic/TESTIMONIO%20P%C3%9ABLICO%20TESTIGO%20SOCIAL%20SICAL%202024-2026.PDF
+- Convocatoria SICAL 2024–2026, vigencia y anexo técnico: https://loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-T-259-2024.PDF
+
 ## 7D. Folio H — Extracción prioritaria de la interfaz CHISPAZO_SALES
 
 **Prioridad operativa: máxima.** La licitación SICAL 2024-2026 identifica dos interfaces separadas para Chispazo: `CHISPAZO_SALES_<yyyymmdd>.PAP` (archivo de ventas) y `CHISPAZO_SALES_<yyyymmdd>.MD5` (firma electrónica). La tabla contractual fija entrega del MD5 30 minutos después del cierre y del PAP 40 minutos después del cierre. El apartado 14 establece que los archivos de ventas/cancelaciones son diarios, contienen registros por producto y modalidad, se estructuran en encabezado/detalle/totales y se validan por nombre/producto, fecha de creación, tipo/contenido, columnas, versión, estructura/campos y totales. Incluye expresamente Chispazo De las Tres y Chispazo Clásico.
