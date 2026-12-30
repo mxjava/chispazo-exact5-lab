@@ -229,6 +229,8 @@ En el portal oficial de Datos Abiertos de Lotería Nacional se publica un aparta
 
 **Límite:** el título “venta de participaciones” no prueba por sí solo que el dataset contenga la selección de números ni una fila por combinación. La inspección del esquema y sus datos es condición previa para usarlo en el modelo de popularidad.
 
+**Pista histórica de catálogo, no sustituto de la fuente:** un catálogo externo de datos abiertos indexa una descarga antigua llamada `Participaciones-Anuales-2008-2016.xls`, descrita como número de participaciones vendidas anualmente a nivel nacional, desglosada por estado. Si ese recurso sigue disponible, solo sirve para volúmenes geográficos anuales; no es un registro por sorteo, modalidad ni combinación. Se solicita a Lotería confirmar si existe una versión actualizada y entregar sus metadatos oficiales. No se incorporará como evidencia de popularidad numérica.
+
 Fuente pública:
 - Portal de Datos Abiertos de Lotería Nacional: https://comercializadores.loterianacional.gob.mx/DatosAbiertos/DatosAbiertos
 - Apartado enlazado “Venta de participaciones en Sorteos y Concursos”: https://comercializadores.loterianacional.gob.mx/DatosAbiertos/VentasSorteos
