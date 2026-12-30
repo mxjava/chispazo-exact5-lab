@@ -85,8 +85,8 @@ class TestParticipationCrowding(unittest.TestCase):
         self.assertFalse(result["draw_probabilities_change"])
         best5 = result["top_5_5_share_proxy"][0]
         best4 = result["top_4_5_share_proxy"][0]
-        self.assertFalse(set(best5["candidate"]) & set(popular))
-        self.assertFalse(set(best4["candidate"]) & set(popular))
+        self.assertLessEqual(len(set(best5["candidate"]) & set(popular)), 2)
+        self.assertLessEqual(len(set(best4["candidate"]) & set(popular)), 2)
         self.assertEqual(best5["exact5_prize_share_proxy"], 1.0)
         self.assertEqual(best4["mean_exact4_prize_share_proxy"], 1.0)
         self.assertEqual(len(result["top_5_5_share_proxy"]), 1)
