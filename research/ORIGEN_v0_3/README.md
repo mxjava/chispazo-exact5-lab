@@ -123,7 +123,7 @@ python -m origen.cli manifest --base .\data --verify .\research\manifest.json
 
 - V319 completed: 6,075 Classic draws before 2022-03-10 and 1,648 on/after. Global 590-category max-statistic p=0.1820 (363/1,999 null replicates >= observed); no era difference detected. This does not identify or establish a machine change. See `docs/V319_FIXED_ERA_CONTRAST_RESULT_20261119.md`.
 
-### V338 participation archive intake — structural gate only
+### V339 participation archive intake — structural gate only
 - Adds `origen.participation_intake` and CLI command `validate-participations --file` for a normalized archive containing one row per Exact5 combination and draw.
 - Requires all 98,280 combinations for each draw, including explicit zero-count rows; missing rows are never interpreted as zero.
 - Requires a declared `EXACT5_LINE` count unit, an archive SHA-256, a unique source-row reference, canonical modality token, and timezone-aware chronology from sales close to archive creation to draw.
