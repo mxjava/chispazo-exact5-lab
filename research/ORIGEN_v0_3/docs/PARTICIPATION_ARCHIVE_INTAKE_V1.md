@@ -34,7 +34,7 @@ This schema is a normalization contract only. The official source may require mu
 
 ## Required conditions
 
-For each contest and modality, the validator requires:
+Each intake CSV is restricted to exactly one official contest and one modality; process historical archives per draw rather than concatenating the entire series into one file. For that one contest and modality, the validator requires:
 
 1. Exactly 98,280 distinct combinations, matching \`C(28,5)\`.
 2. One explicit row for every combination, including a count of zero where no participation was recorded.
