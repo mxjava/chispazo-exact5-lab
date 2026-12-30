@@ -44,6 +44,19 @@ El expediente de procedencia del laboratorio identifica el acta del artículo 15
 
 La Normateca de Lotería Nacional publica procedimientos vigentes de operación de sorteos. Las tolerancias de peso publicadas no prueban probabilidades de extracción iguales o desiguales. Para una prueba física se necesita la correspondencia entre esfera física, número impreso, juego/set, máquina, pesaje individual, báscula/calibración, fecha, sorteo e incidentes.
 
+### Señal de transición y control vigente al 30-dic-2026
+
+La Normateca institucional lista el **Procedimiento Monitoreo de Sistemas del Servicio Integral de Captación de Apuestas en Línea (SICAL)** con última actualización **15-dic-2026**. Es una fuente posterior al fin de vigencia del contrato SICAL 186-2024 (30-sep-2026) y debe revisarse como procedimiento operativo vigente, no asumir que el contrato anterior siguió sin cambios.
+
+La página pública de adquisiciones 2026 también lista un proyecto de convocatoria **LA-06-HJY-006HJY001-N-223-2026**, denominado “Servicio de plataforma de soporte a canales comerciales electrónicos”, con vigencia descrita para el ejercicio 2026 hasta 31-dic-2026. No hay evidencia suficiente en ese documento para equiparar esa plataforma de soporte a canales con el contrato integral SICAL ni para identificarla como sucesor del servicio de captación de apuestas. Deben solicitarse el fallo, contrato, alcance, proveedor y matriz de interfaces para determinar si afecta canales, no confundir ambos servicios.
+
+La búsqueda pública localizó también convocatorias 2026 N-220 (seguridad de la información) y N-231 (mantenimiento de telecomunicaciones), pero son objetos distintos; se excluyen expresamente como prueba de adjudicación o sucesión del SICAL.
+
+Fuentes:
+- Normateca vigente: https://comercializadores.loterianacional.gob.mx/Normateca/Sustantivas?id=2
+- Convocatoria N-223-2026: https://www.loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-N-223-2026.PDF
+- Página de adquisiciones: https://www.loterianacional.gob.mx/Legal/AdquisicionesLicitaciones
+
 ### Registros comerciales / SICAL
 
 La especificación técnica de contratación identificada en V329 describe interfaces por producto y modalidad, archivos diarios de ventas/cancelaciones y campos agregados por sorteo. No demuestra que el sistema actual mantenga idénticos formatos ni que los cubos de ventas incluyan todas las combinaciones elegidas. Los archivos de ganadores no deben tratarse como un censo de todas las participaciones.
