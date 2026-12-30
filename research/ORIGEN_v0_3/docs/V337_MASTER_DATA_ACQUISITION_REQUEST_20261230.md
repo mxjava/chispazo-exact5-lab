@@ -202,6 +202,33 @@ Solicitar además:
 
 Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
 
+## 7B. Folio F — Cubos de ventas, archivos fuente y bitácora ETL SICAL
+
+**Título sugerido:** Archivos fuente diarios, cubos de ventas y trazabilidad de cargas/reprocesos de SICAL para Chispazo.
+
+### Texto listo para presentar
+
+Solicito los archivos, bases de datos, reportes, diccionarios y registros que sustentan la actualización de los cubos de ventas descritos en SGAF-PRO-46 (Procedimiento para la Actualización de Información de los Cubos de Ventas, revisión 04, publicado 23-mar-2026) y en SGAF-INT-48 (Instructivo del SICAL, revisión 08, publicado 27-mar-2026), para Chispazo Clásico y Chispazo De las Tres por separado.
+
+La documentación vigente describe cinco archivos diarios depositados por PSICAL para actualizar el cubo GEMS: `daily_sales.txt`, `instant_daily_sales.txt`, `agent_location.txt`, `device_location.txt` e `instant_products.txt`. También describe tareas automáticas de procesamiento y validación de cubos, tablas temporales, reprocesos y comparación contra el cierre de ventas SICAL. Solicito:
+
+1. Los cinco archivos fuente nativos para todo el periodo conservado, al menos desde el 25-sep-2017, con nombres, rutas, fechas, tamaños, hashes, número de filas, esquema, diccionario de campos, codificación, delimitadores, versión y unidad de cada campo.
+2. La definición de grano de cada archivo: transacción, boleto, participación, combinación sencilla, importe, producto, agente, terminal, canal o agregado diario. Indicar expresamente si contiene números seleccionados o solo importes/volúmenes de venta.
+3. Todos los archivos diarios de ventas de Chispazo y sus variantes por modalidad, incluyendo versiones originales, reenvíos, sustituciones, registros SFTP y archivos del servidor de contingencia.
+4. El modelo lógico/físico de los cubos Nuevo, Registros y GEMS; tablas fuente y destino, vistas, columnas, claves, granularidad, relaciones, reglas de agregación y catálogo de productos/modalidades.
+5. Los jobs y logs de `ProcesaCuboVentas`, `DTS_Archivos_Sybase_Agentes`, `Proceso_Diario_Cubo_Ventas_Siscal`, `ValidarCubos` y `ProcesaCuboGems`, incluyendo horarios efectivos, estado, duración, filas leídas/escritas/rechazadas, errores, reintentos y reprocesos.
+6. Las tablas temporales, bitácoras de ejecución, reportes de validación, correos de discrepancias, solicitudes al proveedor, correcciones y conciliaciones entre archivos PSICAL, servidor de contingencia, Selección de Ganadores y cubos.
+7. Los respaldos, snapshots, exportaciones históricas y política de retención de los cubos y de los cinco archivos fuente, incluidos los registros de recuperación y restauración.
+8. La identificación del responsable técnico y custodio de cada archivo, servidor, base de datos y cubo; contratos, actas de entrega y continuidad durante migraciones o cambios de proveedor.
+9. Si los cubos solo contienen agregados por producto/canal/agente y no contienen combinaciones seleccionadas, certificarlo expresamente y entregar de todos modos el inventario, diccionario y agregados existentes. No inferir conteos por combinación a partir de ventas monetarias ni de número de boletos.
+
+**Límite metodológico:** SGAF-PRO-46 describe resúmenes diarios por producto y catálogos de agentes/dispositivos, con comparación contra cierres SICAL. Por sí solo no acredita que los cubos conserven las cinco cifras elegidas por los participantes. Este folio es una vía de recuperación y reconciliación auxiliar; no reemplaza el archivo completo del artículo 9.
+
+Fuentes oficiales:
+- SGAF-PRO-46, revisión 04, publicada 23-mar-2026: https://comercializadores.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgaf_pro_46.pdf
+- SGAF-INT-48, revisión 08, publicada 27-mar-2026: https://comercializadores.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgaf_int_48.pdf
+- Normateca vigente: https://comercializadores.loterianacional.gob.mx/Normateca/Sustantivas?id=2
+
 ## 7A. Folio E — Expediente de aprobación y versiones del procedimiento operativo
 
 **Título sugerido:** Expediente de aprobación, publicación y control de versiones de SGVO-PRO-05 y proyectos normativos 2026.
