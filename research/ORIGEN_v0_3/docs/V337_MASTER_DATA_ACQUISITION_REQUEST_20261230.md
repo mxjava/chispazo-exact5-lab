@@ -14,7 +14,7 @@ No enviar una solicitud gigantesca e indiferenciada. Presentar folios separados,
 3. **Mecanismo físico — pesaje, identificación de esferas, máquina, calibración e incidentes.** Permite probar hipótesis físicas sin inferir sesgo a partir de tolerancias nominales.
 4. **Registros electrónicos SICAL — ventas, cancelaciones, cierres, versiones y transición del operador.** Complementan los tres folios anteriores y ayudan a reconciliar denominadores y custodia.
 
-Solicitar **Chispazo Clásico y Chispazo De las Tres por separado**, del 01-ene-2019 al 29-dic-2026, o la totalidad del periodo que efectivamente se conserve si existe una retención menor. Nunca inferir modalidad por paridad del concurso ni por una secuencia numérica sin un registro oficial.
+Solicitar **Chispazo Clásico y Chispazo De las Tres por separado**, del 25-sep-2017 al 29-dic-2026, o la totalidad del periodo que efectivamente se conserve si existe una retención menor. Nunca inferir modalidad por paridad del concurso ni por una secuencia numérica sin un registro oficial.
 
 ## 2. Base documental y límites de lo que sabemos
 
@@ -44,7 +44,7 @@ La especificación técnica de contratación identificada en V329 describe inter
 
 ### Texto listo para presentar
 
-Solicito acceso a los documentos y archivos existentes relacionados con el archivo de todas las participaciones registradas para cada sorteo de Chispazo, previsto en el artículo 9 del Reglamento del Sorteo Chispazo, para el periodo del 1 de enero de 2019 al 29 de diciembre de 2026. Solicito que Chispazo Clásico y Chispazo De las Tres se identifiquen y entreguen por separado.
+Solicito acceso a los documentos y archivos existentes relacionados con el archivo de todas las participaciones registradas para cada sorteo de Chispazo, previsto en el artículo 9 del Reglamento del Sorteo Chispazo, para el periodo del 25 de septiembre de 2017 al 29 de diciembre de 2026. Solicito que Chispazo Clásico y Chispazo De las Tres se identifiquen y entreguen por separado.
 
 Para cada sorteo, solicito:
 
@@ -69,7 +69,7 @@ Solicito entrega electrónica por lotes mensuales o trimestrales, manteniendo lo
 
 ### Texto listo para presentar
 
-Solicito versiones electrónicas íntegras o copias certificadas de las actas del artículo 15 del Reglamento del Sorteo Chispazo, con todas sus páginas, anexos, firmas y constancias de aprobación, para cada sorteo del 1 de enero de 2019 al 29 de diciembre de 2026. Solicito separar Clásico y De las Tres e identificar número oficial de concurso, fecha, modalidad y folio de acta.
+Solicito versiones electrónicas íntegras o copias certificadas de las actas del artículo 15 del Reglamento del Sorteo Chispazo, con todas sus páginas, anexos, firmas y constancias de aprobación, para cada sorteo del 25 de septiembre de 2017 al 29 de diciembre de 2026. Solicito separar Clásico y De las Tres e identificar número oficial de concurso, fecha, modalidad y folio de acta.
 
 Para cada acta solicito:
 1. Documento íntegro y anexos que registren resultado, incidentes, hora, participantes institucionales y observaciones.
@@ -87,7 +87,7 @@ Solicito preservar el archivo electrónico original. Si solo existe copia públi
 
 ### Texto listo para presentar
 
-Solicito los registros y documentos existentes que permitan identificar las 28 esferas utilizadas en cada sorteo de Chispazo, su número impreso, juego/set, máquina y controles metrológicos, para el periodo del 1 de enero de 2019 al 29 de diciembre de 2026. Solicito modalidad y número oficial de concurso por separado.
+Solicito los registros y documentos existentes que permitan identificar las 28 esferas utilizadas en cada sorteo de Chispazo, su número impreso, juego/set, máquina y controles metrológicos, para el periodo del 25 de septiembre de 2017 al 29 de diciembre de 2026. Solicito modalidad y número oficial de concurso por separado.
 
 Por cada sorteo solicito, en el formato conservado:
 
