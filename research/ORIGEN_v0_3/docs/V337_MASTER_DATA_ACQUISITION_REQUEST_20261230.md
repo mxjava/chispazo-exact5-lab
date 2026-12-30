@@ -143,7 +143,8 @@ Solicitar además:
 - Archivos SICAL, manifiestos, firmas/MD5, registros de transferencia y recepción, versiones regeneradas y reenvíos.
 - Registros operativos CA-01 a CA-08, incidencias, estados primario/secundario/alterno, cambios y conciliaciones.
 - Diccionario de datos y muestras anonimizadas de esquema.
-- Custodio actual, operador, contrato, sucesor, transición, migración, respaldos, pruebas y actas de aceptación desde 30-sep-2026 y 01-oct-2026.
+- Identidad del prestador y contrato vigentes después del 30-sep-2026; acta de conclusión/entrega-recepción del contrato 186-2024, inventario de archivos y bases, respaldos, bitácoras, claves/certificados públicos de verificación, documentación técnica y constancias de migración/continuidad.
+- El expediente público de la licitación SICAL 2021 (LA-006HJY001-E177-2021, apartado de obligaciones del prestador, p. 100) contempla que, ante una nueva licitación, el prestador saliente facilite al nuevo ganador la implementación y migración del nuevo SICAL. Solicito el plan de transición aplicado, calendario, matriz de responsabilidades, pruebas de migración, conciliaciones antes/después, incidencias, aceptación formal y constancia de que los archivos históricos de participaciones/cancelaciones y sus firmas se conservaron íntegros y accesibles. Esta cláusula de 2021 no prueba qué ocurrió en 2026; se pide el expediente que acredite su aplicación o explique por qué no aplicó.
 - Si un tercero conserva información por cuenta de Lotería Nacional, identificación de la unidad responsable de requerirla.
 
 Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
