@@ -132,29 +132,11 @@ def build_exact4_draw_crowding(
     return result
 
 
-def score_candidate_line(
-    candidate: Sequence[int],
-    line_frequencies: Mapping[Sequence[int], Real],
+def _score_candidate_normalized(
+    line: tuple[int, ...],
+    frequencies: Mapping[tuple[int, ...], float],
     exact4_draw_crowding: Mapping[tuple[int, ...], float],
 ) -> dict:
-    """Score conditional prize-sharing proxies for one future simple line.
-
-    The 5/5 proxy is 1/(1 + estimated other identical lines per draw).
-    The 4/5 proxy averages 1/(1 + estimated other exact-4 winning lines)
-    over the 115 equally likely results that give this candidate exactly 4 hits.
-
-    These are plug-in sharing proxies, not exact expected payouts: the
-    variance of future participation counts and draw-specific prize-pool
-    transfers are not modelled. Draw probabilities remain exactly 1/98,280
-    for 5/5 and 115/98,280 for exactly 4/5 under a uniform 5-of-28 draw.
-    """
-    line = _canonical_selection(candidate)
-    if len(line) != DRAW_SIZE:
-        raise ValueError("candidate_must_contain_exactly_5_numbers")
-    frequencies = _normalize_line_frequencies(line_frequencies)
-    if not isinstance(exact4_draw_crowding, Mapping):
-        raise ValueError("exact4_draw_crowding_must_be_a_mapping")
-
     exact4_shares = []
     exact4_counts = []
     for four in combinations(line, 4):
@@ -193,6 +175,30 @@ def score_candidate_line(
     }
 
 
+def score_candidate_line(
+    candidate: Sequence[int],
+    line_frequencies: Mapping[Sequence[int], Real],
+    exact4_draw_crowding: Mapping[tuple[int, ...], float],
+) -> dict:
+    """Score conditional prize-sharing proxies for one future simple line.
+
+    The 5/5 proxy is 1/(1 + estimated other identical lines per draw).
+    The 4/5 proxy averages 1/(1 + estimated other exact-4 winning lines)
+    over the 115 equally likely results that give this candidate exactly 4 hits.
+
+    These are plug-in sharing proxies, not exact expected payouts: the
+    variance of future participation counts and draw-specific prize-pool
+    transfers are not modelled. Draw probabilities remain exactly 1/98,280
+    for 5/5 and 115/98,280 for exactly 4/5 under a uniform 5-of-28 draw.
+    """
+    line = _canonical_selection(candidate)
+    if len(line) != DRAW_SIZE:
+        raise ValueError("candidate_must_contain_exactly_5_numbers")
+    frequencies = _normalize_line_frequencies(line_frequencies)
+    if not isinstance(exact4_draw_crowding, Mapping):
+        raise ValueError("exact4_draw_crowding_must_be_a_mapping")
+    return _score_candidate_normalized(line, frequencies, exact4_draw_crowding)
+
 def rank_candidate_lines(
     line_frequencies: Mapping[Sequence[int], Real],
     *,
@@ -213,7 +219,7 @@ def rank_candidate_lines(
     for index, candidate in enumerate(
         combinations(range(NUMBER_MIN, NUMBER_MAX + 1), DRAW_SIZE)
     ):
-        score = score_candidate_line(candidate, frequencies, crowding)
+        score = _score_candidate_normalized(candidate, frequencies, crowding)
         tie_break = tuple(-number for number in candidate)
         key5 = (
             score["exact5_prize_share_proxy"],
