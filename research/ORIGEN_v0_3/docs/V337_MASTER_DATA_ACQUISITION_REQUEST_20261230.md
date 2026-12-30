@@ -48,6 +48,27 @@ La Normateca de Lotería Nacional publica procedimientos vigentes de operación 
 
 La especificación técnica de contratación identificada en V329 describe interfaces por producto y modalidad, archivos diarios de ventas/cancelaciones y campos agregados por sorteo. No demuestra que el sistema actual mantenga idénticos formatos ni que los cubos de ventas incluyan todas las combinaciones elegidas. Los archivos de ganadores no deben tratarse como un censo de todas las participaciones.
 
+### Hallazgo operativo directo — archivo de participaciones y firmas
+
+La consulta del procedimiento institucional vigente **SGVO-PRO-05, Procedimiento Sorteos Electrónicos, revisión 39 / DN-07 versión 09** (listado por la Normateca como actualizado el 20-mar-2026) precisa el circuito del archivo:
+
+1. Inmediatamente después de cada cierre automático, el prestador SICAL genera y envía a Lotería Nacional una firma electrónica por cada archivo de participaciones de ventas de los productos y lo aloja en los servidores que Lotería determine.
+2. El personal de Operación descomprime los archivos de ventas con participaciones y cancelaciones, verifica que no estén dañados y que tengan su firma correspondiente, y los carga al sistema institucional **“Selección de Ganadores”**.
+3. Si los archivos están dañados o hay discrepancias de ventas, se solicita al prestador regenerarlos y volverlos a alojar, con una nueva firma.
+4. Después de las 21:00, el procedimiento indica grabar en CD/DVD los archivos diarios de participaciones y cancelaciones de los productos vendidos ese día, junto con sus firmas; el medio se firma y deposita en caja de seguridad. El DVD del MJF también se deposita y el OIC retira la información para su resguardo.
+
+El anexo técnico de la licitación SICAL 2024-2026 identifica las interfaces concretas:
+
+- `CHISPAZO_SALES_<yyyymmdd>.PAP` — clasificado como archivo de ventas, después de cada cierre; tiempo de entrega completa: 40 minutos después del cierre.
+- `CHISPAZO_SALES_<yyyymmdd>.MD5` — clasificado como archivo de firmas electrónicas, después de cada cierre; tiempo indicado: 30 minutos después del cierre.
+- El anexo indica transferencia del prestador a los servidores de Lotería por SFTP.
+
+**Precaución criptográfica y de granularidad:** la norma interna llama a estos metadatos “firma electrónica”, pero la extensión `.MD5` del anexo no basta para demostrar una firma digital con certificado ni autenticación del emisor. Debe pedirse el contenido exacto del .MD5, el mecanismo de firma real, algoritmo, clave/certificado público, manifiesto y verificador. Tampoco se publica en ese anexo el diccionario de campos, el grano del .PAP ni cómo el nombre con solo fecha distingue los dos cierres diarios de Chispazo. No afirmar todavía que el .PAP equivale, byte por byte, al archivo de artículo 9: pedir crosswalk firmado entre interfaz, archivo completo de participaciones/cancelaciones y copia bajo custodia OIC.
+
+Fuentes institucionales:
+- SGVO-PRO-05 vigente: https://loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
+- Anexo X de interfaces, licitación SICAL LA-06-HJY-006HJY001-T-259-2024: https://loterianacional.gob.mx/Documentos/Legal/AdqLic/LA-06-HJY-006HJY001-T-259-2024.PDF
+
 ## 3. Folio A — Participaciones registradas y depósito previo al sorteo
 
 **Título sugerido:** Archivo íntegro de participaciones de Chispazo por sorteo, firma electrónica, depósito y custodia del OIC.
@@ -58,15 +79,16 @@ Solicito acceso a los documentos y archivos existentes relacionados con el archi
 
 Para cada sorteo, solicito:
 
-1. El archivo de participaciones generado después del cierre de ventas y antes de la ceremonia, en su formato electrónico nativo y sin reserializar, junto con el nombre original, extensión, tamaño en bytes, número de registros, estructura, diccionario de campos, versión del esquema y códigos de producto/modalidad.
-2. La firma electrónica asignada al archivo, su manifiesto, huella/hash, datos públicos necesarios para verificar integridad, certificado/cadena cuando exista, resultado de validación y cualquier sello de tiempo o constancia temporal.
+1. El archivo de participaciones generado después del cierre de ventas y antes de la ceremonia, en su formato electrónico nativo y sin reserializar. En particular, solicito localizar y entregar todos los archivos de interfaz que correspondan a `CHISPAZO_SALES_<yyyymmdd>.PAP`, así como archivos asociados de firma/huella denominados `CHISPAZO_SALES_<yyyymmdd>.MD5`, sin limitar la búsqueda a esos nombres si existen otros patrones o versiones. Solicito el nombre original, extensión, tamaño en bytes, número de registros, estructura, diccionario de campos, versión del esquema y códigos de producto/modalidad.
+2. La firma electrónica asignada al archivo, el contenido literal del archivo `.MD5`, su manifiesto, huella/hash, mecanismo y algoritmo criptográfico realmente empleados, datos públicos necesarios para verificar integridad/autenticidad, certificado/cadena cuando exista, software o procedimiento de verificación, resultado de validación y cualquier sello de tiempo o constancia temporal. Aclárese expresamente si `.MD5` contiene solo un resumen de integridad MD5 o si existe una firma criptográfica separada; no se debe equiparar automáticamente un hash MD5 con una firma electrónica autenticada.
+
 3. La fecha y hora del cierre de ventas, generación del archivo, firma, grabación en dispositivo, entrega al inspector, depósito en caja de seguridad y cualquier apertura, consulta, extracción, sustitución o traslado.
 4. Los recibos, actas, bitácoras y registros de custodia del inspector designado y del Órgano Interno de Control; identificación del área custodiante, dispositivo/medio, inventario, folios y responsables institucionales, con datos personales protegidos cuando corresponda.
 5. Todas las versiones, regeneraciones, correcciones, reemplazos o archivos con nueva firma, conservando la relación entre versión anterior y posterior, causa, fecha, responsable, hash y notificaciones correspondientes.
 6. La definición operativa y estructura de los campos que distingan boleto, participación, apuesta, jugada múltiple y combinación sencilla. Solicito las reglas documentadas para una jugada de 6 o 7 números y su representación en combinaciones de cinco, sin asumir que un boleto equivale a una sola combinación.
 7. Si el archivo contiene datos personales o información legalmente protegida, solicito una versión pública que conserve las cinco cifras seleccionadas, la modalidad, el sorteo, las unidades de participación y los campos no confidenciales. En ese supuesto, solicito además el hash y tamaño del archivo original bajo custodia, la constancia de firma/validación y una descripción de los campos testados, para no confundir la copia pública con el original firmado.
 8. Si no es posible entregar el archivo individual, solicito los registros agregados existentes por cada una de las 98,280 combinaciones posibles y por sorteo/modalidad, con el conteo, unidad de conteo, tratamiento de múltiples, cancelaciones, anulaciones, devoluciones y ajustes. Indíquese expresamente si el agregado ya existe o si no se conserva; no solicito que se invente una medición ni que se confundan ventas monetarias con líneas simples.
-9. La serie documental, área generadora, área que conserva el archivo y cualquier contrato, migración, transferencia, respaldo o acta de entrega-recepción que explique dónde se conservaron los archivos al cambiar el operador o el sistema.
+9. La serie documental, área generadora, área que conserva el archivo y cualquier contrato, migración, transferencia, respaldo o acta de entrega-recepción que explique dónde se conservaron los archivos al cambiar el operador o el sistema. Para cada fecha con más de un sorteo de Chispazo, solicito explicar cómo se separan los archivos de De las Tres y Clásico cuando el patrón documentado solo incorpora `<yyyymmdd>); incluir nombres reales, sufijos, lotes, secuencias, directorios, metadatos, regeneraciones y logs SFTP que eviten sobreescritura o mezcla entre cierres. Solicito también el crosswalk que vincula cada .PAP/.MD5 con el archivo de artículo 9 y con el CD/DVD entregado al inspector/OIC.
 10. Para registros faltantes, inexistentes, destruidos o transferidos, solicito la constancia de búsqueda, el instrumento archivístico/tabla de retención aplicable, acta de baja o transferencia, fecha de disposición y unidad o entidad receptora.
 
 No solicito nombres, domicilios, cuentas, medios de pago, identificadores personales ni datos que permitan identificar a participantes. Solicito únicamente los números seleccionados y metadatos técnicos/administrativos necesarios para verificar integridad, modalidad, conteo y custodia.
