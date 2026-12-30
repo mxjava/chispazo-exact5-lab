@@ -4,8 +4,8 @@
 
 Combine two official record chains into one draw-level evidence package:
 
-1. **Purchased participations:** the Chispazo regulation (Article 9) describes a complete per-draw participation file generated after sales close, electronically signed and deposited under OIC custody. The official SVO-PRO-05 process describes SICAL participation and cancellation files, integrity signatures, upload into Lotería's "Selección de Ganadores" database, reconciliation of gross/cancelled/net sales, re-generation when files are damaged or totals differ, and deposit of signed CD/DVD media and the MJF in a safe.
-2. **Physical draw:** SVO-PRO-05 describes equipment inspection CS-02, weighing of balls, signed weight strips attached to draw records, and control of the numbers entered on CS-11. Lotería's 2018–2024 management report describes 14 electronic draw machines delivered in March 2022, RFID on machines and balls, and 10 ball sets per named product, including Chispazo.
+1. **Purchased participations:** the Chispazo regulation (Article 9) describes a complete per-draw participation file generated after sales close, electronically signed and deposited under OIC custody. The official SGVO-PRO-05 process describes SICAL participation and cancellation files, integrity signatures, upload into Lotería's "Selección de Ganadores" database, reconciliation of gross/cancelled/net sales, re-generation when files are damaged or totals differ, and deposit of signed CD/DVD media and the MJF in a safe.
+2. **Physical draw:** SGVO-PRO-05 describes equipment inspection CS-02, weighing of balls, signed weight strips attached to draw records, and control of the numbers entered on CS-11. Lotería's 2018–2024 management report describes 14 electronic draw machines delivered in March 2022, RFID on machines and balls, and 10 ball sets per named product, including Chispazo.
 
 This creates a tractable path to a single row per contest with:
 - complete purchased selections and cancellation/replacement history;
@@ -17,15 +17,24 @@ This creates a tractable path to a single row per contest with:
 
 This is a data-acquisition strategy, **not evidence that a physical bias exists**. No participation file, signed source file, physical measurement or complete per-draw provenance record has yet been acquired.
 
-## Source 1 — SVO-PRO-05 "Sorteos", official current normative directory
+## Source 1 — SGVO-PRO-05 "Sorteos", official current normative directory
 
 Public official PDF:
-https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/svo_p_05.pdf
+https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
 
-The PDF is in the official directory SUSTANTIVAS/VIGENTES, is marked **SVO-PRO-05, level of revision 38**, issued October 2003, area Subdirección General de Ventas y Operaciones. Its visible change-history table lists revision 36 (March 2022) and 37 (December 2022), but does not show a row for revision 38. Therefore:
-- Cite it as the public procedure currently served from the official VIGENTES directory, with header revision 38.
-- Do not claim that revision 38 was made in 2026 or on a particular later date.
-- Ask Lotería for the signed/controlled revision 38 master, its approval date, authorization record, full missing change-history entry and superseded versions.
+The correct current Normateca entry is the **electronic-draw procedure SGVO-PRO-05, revision 39, DN-07 version 09**, with last update/publication 20-Mar-2026. The authoritative URL is `sgvo_pro_05.pdf`, not the distinct older `svo_p_05.pdf` file. The current Normateca index lists “Procedimiento Sorteos Electrónicos” with that last-update date. The revision history in the correct PDF records revision 38 in July 2024 and revision 39 in March 2026; revision 39 aligns the procedure with the authorized operating structure after the 2-Jan-2026 Organic Statute change. There is no missing revision-history entry in the correct current document.
+
+Official current Normateca:
+https://www.loterianacional.gob.mx/Normateca/Sustantivas?id=2
+
+Official SGVO-PRO-05 revision 39:
+https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
+
+The older `svo_p_05.pdf` path is a different document (SVO-PRO-05, revision 38) and is not used as the controlling electronic-draw procedure in this V335. Existing repository evidence matrices already document SGVO-PRO-05 revision 39:
+- `research/ORIGEN_v0_3/docs/SGVO_PRO05_REV39_EVIDENCE_MATRIX_20261123.md`
+- `research/ORIGEN_v0_3/docs/SGVO_PRO05_REV39_PHYSICAL_EVIDENCE_MATRIX_20261124.md`
+
+Retain the distinction between the document's original emission date (October 2003) and the current revision date (March 2026).
 
 ### 1.1 Participation files, signatures and internal data load
 
@@ -45,8 +54,8 @@ Annex 1, printed pages 33–35 (PDF around pages 33–35), provides the highest-
 
 ### 1.2 Draw records explicitly covering Chispazo
 
-SVO-PRO-05's report/acta matrix explicitly has a Chispazo column and lists:
-- CLSB R140 (printed with a space in the matrix) — Reporte "Relación de Ganadores" and electronic signature;
+SGVO-PRO-05's report/acta matrix explicitly has a Chispazo column and lists:
+- CLSBR140 (printed with a space in the matrix) — Reporte "Relación de Ganadores" and electronic signature;
 - CLIER195 — Información Básica;
 - CLSKR170 — Resultados Obtenidos;
 - CS-11 — Números Ganadores de los Sorteos;
@@ -59,14 +68,14 @@ The procedure states that the daily draw reports are stored on a CD for delivery
 
 ## Source 2 — physical controls and sphere measurements
 
-### 2.1 SVO-PRO-05 physical preparation
+### 2.1 SGVO-PRO-05 physical preparation
 
 The procedure states:
 - equipment condition is checked before every draw using daily inspection form **CS-02**; non-compliant equipment or scales are replaced;
 - the sphere set is weighed one sphere at a time, in numeric order, in the presence of a SEGOB Inspector and Lotería representatives;
 - the signed weight strip records the weight of each sphere and is signed by the weighing responsible person, Subdirección de Concursos y Sorteos representative, General Directorate representative and SEGOB Inspector;
-- for Ping Pong spheres: each sphere must be 2.3–3.0 g and max-minus-min must not exceed 0.15 g;
-- for Smartballs: each sphere must be 4.2–5.2 g and max-minus-min must not exceed 0.30 g;
+- for Ping Pong spheres: each sphere must be 2.30–3.00 g and max-minus-min must not exceed 0.15 g;
+- for Smartballs: each sphere must be 4.25–5.25 g and max-minus-min must not exceed 0.30 g;
 - if weight is incorrect, a different case/set is selected; if correct, the strip is signed and attached to the draw act; Lotería and the Inspector verify that the balls deposited in the feeder correspond to the draw.
 
 These are stated control limits. They are not the measured weights of any actual Chispazo draw and must not be substituted for actual per-ball records. Do not infer whether Chispazo used Ping Pong or Smartballs for a given draw without machine and set identifiers.
@@ -95,7 +104,7 @@ The report does not reveal which individual machine or ball set was used for eac
 
 **Texto:**
 
-Solicito, respecto de cada concurso de Chispazo Clásico y Chispazo De las Tres realizado del 1 de enero de 2019 al 30 de diciembre de 2026, acceso a copias electrónicas o versiones públicas de los archivos, reportes, firmas, constancias, actas y registros que se describen en el Reglamento de Chispazo (artículos 6, 7, 9, 10 y 15) y en el procedimiento público SVO-PRO-05 "Sorteos", actualmente publicado en el directorio de normas vigentes con nivel de revisión 38.
+Solicito, respecto de cada concurso de Chispazo Clásico y Chispazo De las Tres realizado del 1 de enero de 2019 al 30 de diciembre de 2026, acceso a copias electrónicas o versiones públicas de los archivos, reportes, firmas, constancias, actas y registros que se describen en el Reglamento de Chispazo (artículos 6, 7, 9, 10 y 15) y en el procedimiento público SGVO-PRO-05 "Sorteos", actualmente publicado en el directorio de normas vigentes con nivel de revisión 38.
 
 ### A. Archivo completo de participaciones y cancelaciones
 1. Archivo nativo de participaciones y archivo de cancelaciones por concurso, generados por SICAL o por el sistema vigente después del cierre automático de ventas; para el archivo por concurso que contempla el artículo 9, solicito la versión íntegra de todas las participaciones registradas antes del sorteo.
@@ -112,14 +121,14 @@ Solicito, respecto de cada concurso de Chispazo Clásico y Chispazo De las Tres 
 
 ### C. Conciliación
 10. Pantalla/reporte de cierre SICAL ("Sumario de Sorteo" y "Ventas Diarias"), reporte del sistema "Selección de Ganadores", cifras de ventas brutas, cancelaciones y netas, bitácora de comparación y diferencias.
-11. Reportes por Chispazo identificados en SVO-PRO-05: CLSB R140, CLIER195, CLSKR170, Sumario de Sorteo y CS-11, así como sus firmas y los archivos/medios CD que se anexaron a las actas.
+11. Reportes por Chispazo identificados en SGVO-PRO-05: CLSBR140, CLIER195, CLSKR170, Sumario de Sorteo y CS-11, así como sus firmas y los archivos/medios CD que se anexaron a las actas.
 12. Acta oficial y anexos completos del concurso, incluyendo las firmas electrónicas y soportes digitales que se mencionan en el procedimiento.
 13. MJF (Master Transaction File) de cada fecha, firma electrónica impresa, archivo digital y evidencia de depósito/consulta por el OIC, indicando si incluye la totalidad de transacciones de Chispazo y cómo se vincula con cada concurso.
 
 ### D. Custodia
 14. Inventario de CD/DVD y otros medios, identificadores de soporte, fechas, tamaños, firmas, registros de recepción/entrega, sellado, depósito, retiro, acceso, copia y traslado.
 15. Identificar qué archivos conserva la Dirección de TI, qué entregó al Inspector y qué tomó bajo custodia el OIC, incluyendo repositorio y periodo de retención.
-16. Entregar las versiones controladas y aprobadas de SVO-PRO-05. El ejemplar público aparece con revisión 38, pero el historial de revisiones visible sólo detalla hasta la revisión 37 (diciembre de 2022). Solicito la entrada faltante de revisión 38, su fecha, descripción, autorización y copia maestra firmada; o confirmar si el encabezado nivel 38 es un error documental.
+16. Entregar las versiones controladas y aprobadas de SGVO-PRO-05. El ejemplar público aparece con revisión 38, pero el historial de revisiones visible sólo detalla hasta la revisión 37 (diciembre de 2022). Solicito la entrada faltante de revisión 38, su fecha, descripción, autorización y copia maestra firmada; o confirmar si el encabezado nivel 38 es un error documental.
 
 ### E. Medición física, máquinas y esferas
 17. Por concurso, copia de tira de pesaje individual de las 28 esferas, con peso en gramos, número, tipo de esfera, juego/estuche, código RFID, fecha/hora, báscula utilizada, operador y firmas. Solicito los registros originales y las correcciones, sustituciones o no conformidades.
@@ -133,7 +142,7 @@ Solicito, respecto de cada concurso de Chispazo Clásico y Chispazo De las Tres 
 ### F. Búsqueda y entrega parcial
 24. Solicito búsqueda en la Subdirección General de Ventas y Operaciones, Subdirección de Concursos y Sorteos, Dirección de Tecnologías de la Información y Telecomunicaciones / Control de Datos, Centro de Monitoreo, unidades custodias del OIC, archivo de actas, área de mantenimiento y unidad administradora de contratos.
 25. Si se considera que los archivos de participación son confidenciales, solicito versión pública disociada que preserve números seleccionados, modalidad, concurso y conteos. Si el volumen impide entregar todo, comenzar por todos los concursos de 2026 y 2025, después 2024–2019.
-26. Solicito que se informe expresamente si el mecanismo descrito en SVO-PRO-05 se aplicó a Clásico y De las Tres, con qué diferencia para sorteos de mediodía/de las Tres y noche; no asumir que el proceso de archivo CD/DVD nocturno se aplicó a cada sorteo de las Tres.
+26. Solicito que se informe expresamente si el mecanismo descrito en SGVO-PRO-05 se aplicó a Clásico y De las Tres, con qué diferencia para sorteos de mediodía/de las Tres y noche; no asumir que el proceso de archivo CD/DVD nocturno se aplicó a cada sorteo de las Tres.
 
 La finalidad es un análisis estadístico independiente, agregado y no identificable, así como una auditoría de integridad y trazabilidad física por concurso. No solicito acceso a sistemas productivos ni credenciales ni datos personales.
 
@@ -171,13 +180,13 @@ Create one immutable per-contest record with these linked components:
 
 - Official Chispazo regulation (Articles 6, 7, 9, 10 and 15):
   https://loterianacional.gob.mx/Documentos/Legal/ReglamentoJuegos/Reglamento-Chispazo.pdf
-- Current normative PDF directory file SVO-PRO-05, revision header 38:
-  https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/svo_p_05.pdf
+- Current normative PDF directory file SGVO-PRO-05, revision header 39:
+  https://www.loterianacional.gob.mx/Documentos/NormatecaInterna/2014/SUSTANTIVAS/VIGENTES/sgvo_pro_05.pdf
 - Official 2018–2024 government management report, machine inventory/delivery:
   https://www.loterianacional.gob.mx/Documentos/Transparencia/InformacionSocialmenteUtil/Informe_Consolidado.pdf
 
 Caveats:
-- The SVO-PRO-05 visible change-history entries stop at revision 37 (Dec-2022), despite the file header stating revision 38. Ask for the controlled source and revision 38 audit trail.
+- The SGVO-PRO-05 visible change-history entries stop at revision 37 (Dec-2022), despite the file header stating revision 39. Ask for the controlled source and revision 39 audit trail.
 - The procedure states a generic process for product files; verify Chispazo and each modality by actual product code and per-contest logs. Explicit nightly storage language must not be generalized to the earlier De las Tres draw.
 - The official management report's seven products × ten sets each does not arithmetically match the stated total of 60 sets. Request the itemized inventory and explanation.
 - The 2022 report does not show contest-level use of a machine or a particular sphere set; no RFID or weight data by draw have been obtained.
@@ -186,3 +195,68 @@ Caveats:
 - No PNT/OIC request has been submitted; this is a prepared request.
 - Documentation only, no code tests claimed.
 - No edits to main, canonical history or V294; no merge.
+
+
+## Authoritative revision-39 correction and deeper operational evidence
+
+This V335 corrects the earlier draft's accidental use of the similarly named but different `svo_p_05.pdf` revision-38 document. All operative electronic-draw statements below are grounded in **SGVO-PRO-05 revision 39**, the current Normateca entry updated 20-Mar-2026.
+
+### Corrected physical tolerances, calibration and maintenance
+
+- **Smartballs:** 4.25–5.25 g per sphere; maximum difference between heaviest and lightest no greater than 0.30 g.
+- **Ping Pong:** 2.30–3.00 g per sphere; maximum difference no greater than 0.15 g.
+- If any sphere/set does not meet its standard, the set is changed and weighed again.
+- The procedure requires annual calibration of scales used to weigh the spheres, subject to possible frequency changes if the number of draws requiring weighing increases significantly; equipment preventive/corrective maintenance is separately controlled.
+- These thresholds are specification limits only, not actual measurements for a contest.
+
+### Participation-file lineage and modality-specific correction loop
+
+Revision 39 describes a more detailed electronic evidence path:
+1. Immediately after automatic sales closure, SICAL supplies the electronic integrity signature of each participation file to Lotería's servers.
+2. Control de Datos validates the participation and cancellation files (integrity/damage/signature) and loads them into the institutional "Selección de Ganadores" database.
+3. For daytime products including De las Tres, the SICAL "Sumario de Sorteo" net sales must reconcile to "Apuestas Consolidadas". For night draws, gross sales, cancellations and net sales in the imported participation/cancellation files are checked against SICAL "Ventas Diarias".
+4. If the files are damaged, signatures differ, or totals fail reconciliation, the SICAL provider must regenerate the participation and cancellation files with a **new signature**. The original, each regenerated version, the reason, timestamps, email/phone request, validation result, and exact version subsequently loaded are all important primary evidence.
+5. For daytime draws, the procedure describes revalidation after the close and, where a signature changes after a prior deposit, creation of a replacement CD and notification to OIC. Therefore do not treat De las Tres as having no custody trail merely because the nightly CD/DVD/MJF routine has a different schedule.
+6. For night draws after 21:00, participation/cancellation files and signatures plus the MJF (Master Transaction File) are written to CD/DVD, signed and sent through IT to secure storage for OIC custody. Do not assume every daytime draw uses this exact nightly MJF handling.
+7. The procedure also requires a weekly Monday–Sunday DVD containing electronic draw reports and signatures for delivery to the responsible draw area to be attached to the acts.
+
+### Complete Chispazo report/acta package
+
+The revision-39 attachment matrix lists Chispazo records including:
+- Sumario de Sorteo (cierre de venta);
+- CS-11 — Números Ganadores de los Sorteos;
+- Sumario de Sorteo;
+- Tira de Pesaje;
+- CLSBR140 — Relación de Ganadores and electronic signature;
+- CLIER195 — Información Básica;
+- CLSKR170 — Resultados Obtenidos;
+- CLSAR110 — Máscara de Premios / winning mask.
+
+Request these exact identifiers, not approximate filenames, plus all source media, signatures, CD/DVD weekly packages and acta attachments. The sumario contains contest/date/status/close time, gross/cancellations/net, drawn numbers and prize-tier winner counts/amounts. It provides cross-checks between the participation dataset, settlement and declared result.
+
+### Physical-control expansion
+
+- The procedure calls for CS-02 daily equipment inspection, signed weighing strip, CS-11 number capture, and room attendance form CS-12.
+- It mandates recording from sphere weighing through the electronic draw, with the edited draw-only recording attached to the acta. Request both the full original and edited segment, original metadata and custody trail.
+- Scale calibration is separate from machine preventive/corrective maintenance and should be linked to each contest's actual measurement instrument.
+- A complete per-contest data package must distinguish the machine, ball set/case, sphere type, mapping of printed numbers to physical spheres, all 28 individual readings, scale calibration, substitutions, times and signatures.
+
+### Corrections to the priority PNT request
+
+In the preceding Spanish request:
+- use **SGVO-PRO-05 revision 39**, not SVO-PRO-05 revision 38;
+- replace the old PDF URL with the `sgvo_pro_05.pdf` URL above;
+- replace the approximate report code “CLSB R140” with **CLSBR140**;
+- also request **CLSAR110**;
+- request the complete revision-39 procedure and the change-control records for rev. 38 (July 2024) and rev. 39 (March 2026), but do not claim a missing revision 38/39 changelog row;
+- use the corrected Smartballs range 4.25–5.25 g, not 4.2–5.2 g;
+- expressly request records of replacement CDs and OIC notices after a daytime signature change, in addition to nightly DVD/MJF custody.
+
+### Current and previous evidence linkage
+
+The existing ORIGEN evidence work already has a physical intake validator and independent manifest specifications. This V335 therefore does not introduce another parser or repeat the physical validator. It directs the acquisition package into existing fail-closed gates:
+- `PHYSICAL_SPHERE_INTAKE_VALIDATOR_V1.md`: 28-row completeness, unique physical sphere IDs, 1–28 mapping, timezone-aware pre-close set assignment/measurement/mapping, and calibration interval checks;
+- `PHYSICAL_EVIDENCE_INTAKE_PROTOCOL_V1.md` and `PHYSICAL_EVIDENCE_MANIFEST_V1_CONTRACT_20261123.md`: quarantine and original-byte evidence expectations;
+- `SGVO_PRO05_REV39_EVIDENCE_MATRIX_20261123.md` and `SGVO_PRO05_REV39_PHYSICAL_EVIDENCE_MATRIX_20261124.md`: already established policy-to-evidence mappings.
+
+No new software tests are claimed in this document. Once real records arrive, first run the existing intake/manifest validators, quarantine structural failures, independently verify signatures and custody, and only then preregister statistical work.
