@@ -115,14 +115,15 @@ class ParticipationIntakeTests(unittest.TestCase):
 
     def test_unicode_numerals_are_not_accepted_as_ascii_counts_or_outcomes(self):
         bad_count = make_row(count="١")
-        with self.assertRaisesRegex(
-            ValueError, "participation_count_must_be_nonnegative_integer"
-        ):
-            validate_participation_rows([bad_count])
+        count_report = validate_participation_rows([bad_count])
+        self.assertIn("Q_COUNT", count_report["quarantined"]["CLASSIC|13000"])
 
         bad_combination = make_row(combination="٠١-02-03-04-05")
-        report = validate_participation_rows([bad_combination])
-        self.assertIn("Q_COMBINATION", report["quarantined"]["CLASSIC|13000"])
+        combination_report = validate_participation_rows([bad_combination])
+        self.assertIn(
+            "Q_COMBINATION",
+            combination_report["quarantined"]["CLASSIC|13000"],
+        )
 
     def test_invalid_archive_hash_and_duplicate_source_reference_are_quarantined(self):
         rows = [
