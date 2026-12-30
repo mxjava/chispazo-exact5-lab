@@ -219,6 +219,8 @@ Este folio complementa las solicitudes y evidencia documentadas en V329–V336; 
 
 Solicito como primera entrega prioritaria, para una muestra de dos días consecutivos con ambos sorteos diarios (De las Tres y Clásico), los archivos originales completos `CHISPAZO_SALES_<yyyymmdd>.PAP` y sus correspondientes `CHISPAZO_SALES_<yyyymmdd>.MD5`, además del layout/diccionario de campos y registros de transferencia SFTP. Para cada archivo solicito: nombre original, tamaño, SHA-256 calculado al momento de entrega, fecha/hora de creación, fecha/hora de depósito, CDC, identificador oficial de sorteo, modalidad, versión, número de registros por sección, estado de validación y cualquier reenvío/sustitución.
 
+**Prueba de colisión de nombres (obligatoria):** el patrón contractual contiene únicamente `yyyymmdd`, pero Chispazo celebra dos sorteos diarios. Solicito explicar y demostrar cómo se distinguen y conservan los dos archivos PAP y los dos MD5 del mismo día: directorios separados, sufijos, CDC, renombrado al recibir, versiones o mecanismo equivalente. Entregar listado de rutas/nombres antes y después de cada cierre y los logs que acrediten que el segundo sorteo no sobrescribe ni sustituye silenciosamente al primero. No aceptar una única copia diaria sin demostrar cómo representa ambas modalidades.
+
 Para la misma muestra solicito:
 1. El archivo comprimido de participaciones y cancelaciones usado por “Selección de Ganadores”, con su firma electrónica original, y la correspondencia inequívoca con el PAP de interfaz (si son artefactos distintos).
 2. Las capturas/reportes de ventas brutas, cancelaciones y ventas netas de SICAL y de Selección de Ganadores, junto con la conciliación por sorteo.
