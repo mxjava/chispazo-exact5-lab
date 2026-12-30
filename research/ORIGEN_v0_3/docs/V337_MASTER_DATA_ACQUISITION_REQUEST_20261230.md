@@ -202,6 +202,26 @@ Solicitar además:
 
 Este folio complementa las solicitudes y evidencia documentadas en V329–V336; no debe confundirse un archivo de ganadores con el universo de participaciones.
 
+## 7A. Folio E — Expediente de aprobación y versiones del procedimiento operativo
+
+**Título sugerido:** Expediente de aprobación, publicación y control de versiones de SGVO-PRO-05 y proyectos normativos 2026.
+
+### Texto listo para presentar
+
+Solicito el expediente documental completo de aprobación, modificación, publicación y vigencia del procedimiento **SGVO-PRO-05, Procedimiento Sorteos Electrónicos**, incluyendo:
+1. Versión íntegra vigente y versiones inmediatamente anteriores, con todas las páginas, anexos, firmas, metadatos, número de revisión y pies de control.
+2. Proyecto normativo publicado en la Normateca de Proyectos el 04-mar-2026, archivo `sgvo_pro_05p.pdf`, comentarios recibidos, matriz de atención, dictamen jurídico, validación técnica, acta/minuta del comité competente, aprobación final y constancia de publicación o retiro.
+3. Historial de cambios entre el proyecto 2026 y la versión marcada revisión 39 / DN-07 v09, identificando texto agregado, eliminado y modificado.
+4. Confirmación de la fecha desde la cual cada versión fue obligatoria para cada unidad, proveedor y modalidad de sorteo.
+5. Evidencia de difusión, capacitación, acuse de conocimiento y supervisión de cumplimiento.
+6. Si el proyecto no fue aprobado, informar su estado final, causa, responsable de trámite y norma que permaneció vigente.
+
+La Normateca vigente consultada muestra SGVO-PRO-05 como revisión 39 / DN-07 v09; por separado, la Normateca de Proyectos lista un **proyecto** del Procedimiento Sorteos Electrónicos con fecha 23-feb-2026 y publicación 04-mar-2026. Solicito no tratar el proyecto como norma vigente: requiero el expediente que determine si fue aprobado, modificado, rechazado o retirado.
+
+Fuentes públicas:
+- Normateca vigente: https://www.loterianacional.gob.mx/Normateca/Sustantivas?id=2
+- Normateca de Proyectos: https://www.loterianacional.gob.mx/Normateca/Proyectos?id=0
+
 ## 7. Canal actualizado para presentación y seguimiento
 
 **Canal preferido:** Plataforma Nacional de Transparencia, que genera folio y seguimiento:
