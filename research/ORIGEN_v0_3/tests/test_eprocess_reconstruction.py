@@ -17,6 +17,37 @@ OUTCOMES = list(combinations(range(1, 29), 5))
 PROTOCOL = "b" * 64
 MODEL = "c" * 64
 
+class StatefulFloat(float):
+    """Adversarial Real whose value changes after repeated float conversion."""
+
+    def __new__(cls, value, replacement):
+        instance = super().__new__(cls, value)
+        instance.calls = 0
+        instance.replacement = replacement
+        return instance
+
+    def __float__(self):
+        self.calls += 1
+        if self.calls >= 3:
+            return self.replacement
+        return float.__float__(self)
+
+
+class StatefulOutcome(list):
+    """Adversarial list whose yielded outcome changes on a later traversal."""
+
+    def __init__(self, initial, replacement):
+        super().__init__(initial)
+        self.iterations = 0
+        self.replacement = replacement
+
+    def __iter__(self):
+        self.iterations += 1
+        if self.iterations >= 3:
+            return iter(self.replacement)
+        return list.__iter__(self)
+
+
 
 def make_entries(observed_probability=None, donor_probability=None):
     base = UNIFORM_NULL_PROBABILITY
@@ -251,6 +282,59 @@ class TestExact5EProcess(unittest.TestCase):
         )
         self.assertEqual(result["path"][0]["forecast_probability"], 0.0)
         self.assertEqual(result["final_log_e_value"], float("-inf"))
+
+
+    def test_stateful_probability_is_not_reconverted_after_binding(self):
+        entries = make_entries()
+        stateful_probability = StatefulFloat(
+            UNIFORM_NULL_PROBABILITY, 1.0
+        )
+        entries[0] = (OUTCOMES[0], stateful_probability)
+        record = make_record("draw-1", 1, entries)
+
+        result = reconstruct_exact5_e_process(
+            [record],
+            expected_target_ids=["draw-1"],
+            protocol_sha256=PROTOCOL,
+            model_sha256=MODEL,
+        )
+
+        self.assertEqual(stateful_probability.calls, 2)
+        self.assertAlmostEqual(
+            result["path"][0]["forecast_probability"],
+            UNIFORM_NULL_PROBABILITY,
+        )
+        self.assertAlmostEqual(
+            result["path"][0]["likelihood_ratio_increment"], 1.0
+        )
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_stateful_outcome_is_not_reiterated_after_binding(self):
+        entries = make_entries(0.0, 1.0)
+        observed = OUTCOMES[0]
+        second_original = OUTCOMES[2]
+        second_replacement = OUTCOMES[0]
+        first_mutating_outcome = StatefulOutcome(observed, OUTCOMES[1])
+        second_mutating_outcome = StatefulOutcome(
+            second_original, second_replacement
+        )
+        entries[0] = (first_mutating_outcome, 0.0)
+        entries[1] = (second_mutating_outcome, 1.0)
+        entries[2] = (OUTCOMES[1], 0.0)
+        record = make_record("draw-1", 1, entries, observed=observed)
+
+        result = reconstruct_exact5_e_process(
+            [record],
+            expected_target_ids=["draw-1"],
+            protocol_sha256=PROTOCOL,
+            model_sha256=MODEL,
+        )
+
+        self.assertEqual(first_mutating_outcome.iterations, 2)
+        self.assertEqual(second_mutating_outcome.iterations, 2)
+        self.assertEqual(result["path"][0]["forecast_probability"], 0.0)
+        self.assertEqual(result["final_log_e_value"], float("-inf"))
+        self.assertFalse(result["promotion_authorized"])
 
     def test_invalid_alpha_is_rejected(self):
         for alpha in (True, 0.0, 1.0, float("nan"), float("inf")):
