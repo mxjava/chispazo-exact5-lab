@@ -31,8 +31,7 @@ def _canonical_selection(numbers: Sequence[int]) -> tuple[int, ...]:
     if len(values) not in (5, 6, 7):
         raise ValueError("participation_must_select_5_6_or_7_numbers")
     if any(
-        isinstance(value, bool)
-        or not isinstance(value, int)
+        type(value) is not int
         or not NUMBER_MIN <= value <= NUMBER_MAX
         for value in values
     ):
@@ -209,7 +208,7 @@ def rank_candidate_lines(
     No arbitrary weighted objective combines the two prize tiers. Ties prefer
     lexicographically smaller lines only for deterministic output.
     """
-    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+    if type(top_k) is not int or top_k < 1:
         raise ValueError("top_k_must_be_a_positive_integer")
     frequencies = _normalize_line_frequencies(line_frequencies)
     crowding = build_exact4_draw_crowding(frequencies)
