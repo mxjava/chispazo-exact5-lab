@@ -27,8 +27,8 @@ def _canonical_outcome(raw: object) -> tuple[int, int, int, int, int]:
         raise ValueError("outcome_must_contain_exactly_five_numbers")
     values = []
     for value in raw:
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError("outcome_numbers_must_be_integers")
+        if type(value) is not int:
+            raise ValueError("outcome_numbers_must_be_plain_integers")
         if not NUMBER_MIN <= value <= NUMBER_MAX:
             raise ValueError("outcome_number_out_of_range")
         values.append(value)

@@ -17,6 +17,13 @@ OUTCOMES = list(combinations(range(1, 29), 5))
 PROTOCOL = "b" * 64
 MODEL = "c" * 64
 
+class FormatChangingInt(int):
+    """Adversarial int subtype with caller-controlled formatting."""
+
+    def __format__(self, format_spec):
+        return "99"
+
+
 class StatefulFloat(float):
     """Adversarial Real whose value changes after repeated float conversion."""
 
@@ -178,6 +185,17 @@ class TestExact5EProcess(unittest.TestCase):
         self.assertEqual(result["path"][0]["log_e_increment"], float("-inf"))
         self.assertEqual(result["final_log_e_value"], float("-inf"))
         self.assertIsNone(result["first_crossing"])
+
+    def test_observed_outcome_int_subclass_is_rejected(self):
+        record = make_record("draw-1", 1, make_entries())
+        record["observed_outcome"] = (FormatChangingInt(1), 2, 3, 4, 5)
+        with self.assertRaisesRegex(ValueError, "plain_integers"):
+            reconstruct_exact5_e_process(
+                [record],
+                expected_target_ids=["draw-1"],
+                protocol_sha256=PROTOCOL,
+                model_sha256=MODEL,
+            )
 
     def test_missing_target_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "cardinality_mismatch"):
