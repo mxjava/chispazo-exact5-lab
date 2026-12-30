@@ -24,9 +24,9 @@ DRAW_SIZE = 5
 MODALITIES = {"CLASSIC", "TRES"}
 COUNT_UNIT = "EXACT5_LINE"
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
-DRAW_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
-COMBINATION_RE = re.compile(r"\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\Z")
-DIGITS_RE = re.compile(r"\d+\Z")
+DRAW_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+COMBINATION_RE = re.compile(r"[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{2}\Z")
+DIGITS_RE = re.compile(r"[0-9]+\Z")
 DRAW_TIMEZONE = ZoneInfo("America/Mexico_City")
 
 REQUIRED_COLUMNS = (
@@ -125,6 +125,10 @@ def validate_participation_rows(rows: Iterable[Mapping[str, Any]]) -> dict[str, 
             continue
 
         group_key = f"{modality}|{contest_id}"
+        if groups and group_key not in groups:
+            raise ValueError(
+                "one_contest_and_modality_per_intake_file_required"
+            )
         group = groups.setdefault(
             group_key,
             {
