@@ -167,3 +167,30 @@ Upon receipt, ORIGEN must first:
 - No PNT/OIC request submitted.
 - No predictive edge claimed.
 - No changes to main, canonical history or V294. No PR merged.
+## 8. Confirmed institutional custody and maintenance owners (2026 organization manual)
+
+The February 2026 Lotería Nacional General Organization Manual (SAF-MAN-12, public) gives a stronger records-owner map than a generic request to IT:
+
+- **Subgerencia de Operación de Concursos, Juegos y Sorteos Electrónicos e Instantáneos** (SAF-MAN-12 §3.2.3.1, printed p. 146): among its express functions are administering creation, custody and archiving of documents produced during electronic/instant draws, including acts, video recordings and operational records; and providing original records under its custody to support certifications.
+- **Gerencia de Operación de Concursos, Juegos y Sorteos** (SAF-MAN-12 §3.2.3, printed p. 144): supervises the annual preventive/corrective maintenance calendar for draw machinery and the electronic draw set.
+- **Dirección de Recursos Materiales y Servicios Generales**: SGVO-PRO-05 revision 39 policy 26 assigns preventive/corrective maintenance of the physical draw set according to the annual calendar prepared by the responsible electronic-draw Subgerencia.
+- **Subgerencia de Operación de Concursos, Juegos y Sorteos Electrónicos e Instantáneos**: SGVO-PRO-05 revision 39 policies 24–25 assign preparation of the annual draw-equipment maintenance calendar and annual scale calibration schedule; calibration frequency may change if draw volume increases significantly.
+- **Dirección de Tecnologías de la Información y Telecomunicaciones / Control de Datos / Centro de Monitoreo**: electronic participation/cancellation files, signatures, interfaces, SICAL logs, CA records and database/cube copies.
+- **OIC**: custody of the sealed participation-file media and records formally transferred under the applicable procedure.
+
+Official 2026 General Organization Manual:
+https://www.loterianacional.gob.mx/Documentos/Manual_de_Organizacion_General_de_Loteria_Nacional.pdf
+
+### Required routing sentence for Request A
+
+Add the following paragraph to section H of the Spanish request:
+
+“De manera específica, solicito que la búsqueda de actas, anexos, videograbaciones y registros operativos se realice en la Subgerencia de Operación de Concursos, Juegos y Sorteos Electrónicos e Instantáneos, que conforme al Manual de Organización General de febrero de 2026 tiene funciones expresas de elaboración, custodia y archivo de esa documentación y de facilitar los originales para certificación. Para mantenimiento y calibración, solicito búsqueda también en la Gerencia de Operación de Concursos, Juegos y Sorteos, la Dirección de Recursos Materiales y Servicios Generales y la propia Subgerencia responsable del calendario anual. Para cada clase documental, identifíquese el área que mantiene el original, la copia de consulta y la versión certificada.”
+
+### Update to request section H
+
+Add the Subgerencia de Operación de Concursos, Juegos y Sorteos Electrónicos e Instantáneos, Gerencia de Operación de Concursos, Juegos y Sorteos and Dirección de Recursos Materiales y Servicios Generales to the explicit area list. Do not assume that Technology is the custodian of the Acta or original video when the 2026 organization manual assigns custody/archiving functions to the draw-operations Subgerencia.
+
+### Practical consequence
+
+Request the original/certified record package from the documentary custodian, not just an export from the vendor: complete Acta, CS-11, signed weight strip, original video, edit/copy linkage, CS-02, CS-12 and operational incident records. This also creates a documented route to certify missing or incomplete records. The organizational manual establishes assigned functions, not that every file in the 2019–2026 scope is present or complete.
