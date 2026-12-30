@@ -79,11 +79,16 @@ class TestParticipationCrowding(unittest.TestCase):
             estimate_mean_line_frequencies([])
 
     def test_full_universe_rank_keeps_4_5_and_5_5_objectives_separate(self):
-        result = rank_candidate_lines({}, top_k=1)
+        popular = (1, 2, 3, 4, 5)
+        result = rank_candidate_lines({popular: 10.0}, top_k=1)
         self.assertEqual(result["ranking_scope"], "PRIZE_SHARING_DIAGNOSTIC_ONLY")
         self.assertFalse(result["draw_probabilities_change"])
-        self.assertEqual(result["top_5_5_share_proxy"][0]["candidate"], (1, 2, 3, 4, 5))
-        self.assertEqual(result["top_4_5_share_proxy"][0]["candidate"], (1, 2, 3, 4, 5))
+        best5 = result["top_5_5_share_proxy"][0]
+        best4 = result["top_4_5_share_proxy"][0]
+        self.assertFalse(set(best5["candidate"]) & set(popular))
+        self.assertFalse(set(best4["candidate"]) & set(popular))
+        self.assertEqual(best5["exact5_prize_share_proxy"], 1.0)
+        self.assertEqual(best4["mean_exact4_prize_share_proxy"], 1.0)
         self.assertEqual(len(result["top_5_5_share_proxy"]), 1)
         self.assertEqual(len(result["top_4_5_share_proxy"]), 1)
 
