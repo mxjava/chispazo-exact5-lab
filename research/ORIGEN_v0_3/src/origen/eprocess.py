@@ -13,7 +13,7 @@ from typing import Iterable
 from .pmf import (
     UNIVERSE_SIZE,
     _canonical_outcome,
-    validate_exact5_pmf_structure,
+    canonicalize_exact5_pmf_structure,
     verify_exact5_pmf_binding,
 )
 
@@ -102,10 +102,11 @@ def reconstruct_exact5_e_process(
 
         outcome = _canonical_outcome(record["observed_outcome"])
         try:
-            entries = list(record["pmf_entries"])
+            canonical_entries, structural = canonicalize_exact5_pmf_structure(
+                record["pmf_entries"]
+            )
         except TypeError as exc:
             raise ValueError(f"pmf_entries_must_be_iterable_at_sequence_{position}") from exc
-        structural = validate_exact5_pmf_structure(entries)
         verify_exact5_pmf_binding(
             record["binding_report"],
             expected_target_id=expected_target_id,
@@ -113,9 +114,9 @@ def reconstruct_exact5_e_process(
             expected_model_sha256=model_sha256,
             expected_pmf_sha256=structural["canonical_sha256"],
         )
-        probability_by_outcome = {
-            tuple(entry[0]): float(entry[1]) for entry in entries
-        }
+        # Score only the immutable values that were validated and hashed.
+        # Never reconvert or re-iterate caller-owned PMF objects here.
+        probability_by_outcome = dict(canonical_entries)
         if outcome not in probability_by_outcome:
             raise ValueError(f"observed_outcome_missing_from_pmf_at_sequence_{position}")
         forecast_probability = probability_by_outcome[outcome]

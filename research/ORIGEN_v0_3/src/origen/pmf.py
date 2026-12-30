@@ -19,6 +19,8 @@ DRAW_SIZE = 5
 DEFAULT_MASS_TOLERANCE = 1e-12
 MAX_MASS_TOLERANCE = 1e-9
 
+CanonicalPMFEntries = tuple[tuple[tuple[int, int, int, int, int], float], ...]
+
 
 def _canonical_outcome(raw: object) -> tuple[int, int, int, int, int]:
     if not isinstance(raw, (tuple, list)) or len(raw) != DRAW_SIZE:
@@ -37,15 +39,16 @@ def _canonical_outcome(raw: object) -> tuple[int, int, int, int, int]:
     return tuple(values)  # type: ignore[return-value]
 
 
-def validate_exact5_pmf_structure(
+def canonicalize_exact5_pmf_structure(
     entries: Iterable[tuple[object, object]],
     *,
     mass_tolerance: float = DEFAULT_MASS_TOLERANCE,
-) -> dict:
-    """Validate all 98,280 Exact5 outcomes and return a canonical SHA-256.
+) -> tuple[CanonicalPMFEntries, dict]:
+    """Materialize and validate a complete Exact5 PMF in one pass.
 
-    Entries yield (five-number outcome, probability) pairs. Probabilities are
-    converted to binary64 and encoded using float.hex() in canonical order.
+    The returned immutable entries are the exact binary64 probabilities and
+    canonical outcome tuples used for the digest. Downstream scoring must use
+    these entries, never revisit caller-supplied objects.
     """
     if isinstance(mass_tolerance, bool) or not isinstance(mass_tolerance, Real):
         raise ValueError("mass_tolerance_must_be_finite_nonnegative_number")
@@ -97,15 +100,18 @@ def validate_exact5_pmf_structure(
     if not isfinite(total_mass) or abs(total_mass - 1.0) > tolerance:
         raise ValueError("pmf_probability_mass_does_not_sum_to_one")
 
+    canonical_entries = tuple(
+        (outcome, probabilities[outcome]) for outcome in sorted(probabilities)
+    )
     digest = sha256()
-    for outcome in sorted(probabilities):
+    for outcome, probability in canonical_entries:
         key = ",".join(f"{number:02d}" for number in outcome)
         digest.update(key.encode("ascii"))
         digest.update(b"\t")
-        digest.update(probabilities[outcome].hex().encode("ascii"))
+        digest.update(probability.hex().encode("ascii"))
         digest.update(b"\n")
 
-    return {
+    report = {
         "verification_scope": "STRUCTURAL_ONLY_UNAUTHENTICATED",
         "outcome_count": len(probabilities),
         "expected_outcome_count": UNIVERSE_SIZE,
@@ -119,7 +125,19 @@ def validate_exact5_pmf_structure(
         "edge_certified": False,
         "promotion_authorized": False,
     }
+    return canonical_entries, report
 
+
+def validate_exact5_pmf_structure(
+    entries: Iterable[tuple[object, object]],
+    *,
+    mass_tolerance: float = DEFAULT_MASS_TOLERANCE,
+) -> dict:
+    """Validate a complete Exact5 PMF and return its canonical SHA-256."""
+    _, report = canonicalize_exact5_pmf_structure(
+        entries, mass_tolerance=mass_tolerance
+    )
+    return report
 
 def bind_exact5_pmf_to_target(
     structural_report: dict,
