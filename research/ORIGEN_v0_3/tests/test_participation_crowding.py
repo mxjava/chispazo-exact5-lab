@@ -7,6 +7,7 @@ from origen.participation_crowding import (
     estimate_mean_line_frequencies,
     expand_participation,
     score_candidate_line,
+    rank_candidate_lines,
 )
 
 class TestParticipationCrowding(unittest.TestCase):
@@ -76,6 +77,15 @@ class TestParticipationCrowding(unittest.TestCase):
     def test_nonempty_historical_draws_required_for_frequency_estimate(self):
         with self.assertRaisesRegex(ValueError, "at_least_one"):
             estimate_mean_line_frequencies([])
+
+    def test_full_universe_rank_keeps_4_5_and_5_5_objectives_separate(self):
+        result = rank_candidate_lines({}, top_k=1)
+        self.assertEqual(result["ranking_scope"], "PRIZE_SHARING_DIAGNOSTIC_ONLY")
+        self.assertFalse(result["draw_probabilities_change"])
+        self.assertEqual(result["top_5_5_share_proxy"][0]["candidate"], (1, 2, 3, 4, 5))
+        self.assertEqual(result["top_4_5_share_proxy"][0]["candidate"], (1, 2, 3, 4, 5))
+        self.assertEqual(len(result["top_5_5_share_proxy"]), 1)
+        self.assertEqual(len(result["top_4_5_share_proxy"]), 1)
 
 if __name__ == "__main__":
     unittest.main()
