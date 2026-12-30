@@ -112,3 +112,30 @@ Do not use a dataset to claim ticket-popularity structure until all applicable c
 - The 2026 electronic-channel support procurement is not treated as a SICAL successor absent contract-level proof.
 - This document prepares the strongest records-based request; it has not been submitted.
 - Documentation only. No tests claimed.
+
+
+## 2026 organizational routing and archive search
+
+The February 2026 Lotería Nacional General Organization Manual (SAF-MAN-12, public, issued February 2026) identifies concrete areas that should be named in the search. This materially improves the request: it can no longer be routed only to an unspecified “SICAL area”.
+
+- **Technology / source systems:** Dirección de Tecnologías de la Información y Telecomunicaciones; Gerencia de Sistemas; Subgerencia de Sistemas Sustantivos; Departamento de Desarrollo de Sorteos Electrónicos.
+- **Technology / operations and logs:** Gerencia de Operación y Tecnología; Subgerencia de Operación de Sistemas de Sorteos Electrónicos; Departamento de Centro de Monitoreo; Subgerencia de Base de Datos; Departamento de Administración de Centro de Cómputo.
+- **Sales and historical sales statistics:** Dirección de Ventas; Gerencia de Ventas de Lotería Electrónica; Subgerencia de Comercio Electrónico. The manual assigns the electronic lottery sales management strategic analysis of sales and integration of historical statistical reports.
+- **Draw operations and control:** Dirección de Operación de Concursos, Juegos y Sorteos; Gerencia de Operación de Concursos, Juegos y Sorteos; Subgerencia de Operación de Concursos, Juegos y Sorteos Electrónicos e Instantáneos; and the Gerencia de Control de Marcas de Juegos y Sorteos / relevant responsible unit. The manual describes operational compilation and historical information functions in its games-and-draws organization.
+- **Financial reconciliation:** Dirección de Recursos Financieros; Gerencia de Contabilidad; Departamento de Contabilidad de Ingresos; Gerencia de Crédito y Cobranza; Departamento de Lotería Electrónica.
+- **Contract and transition records:** Dirección de Recursos Materiales y Servicios Generales; Gerencia de Adquisiciones; the SICAL contract administrator and technical area identified in the executed contract.
+- **Archives:** the institutional Coordinación de Archivos and current archival inventories. Lotería Nacional's public “Instrumentos de Control y Consulta Archivística” page lists the Cuadro General de Clasificación Archivística, CADIDO, Inventario de Archivo de Trámite and Inventario de Archivo de Concentración. The inventory links were present but the PDF endpoints returned an anti-automation security page during this research; no inventory rows were inspected. Request the current, complete inventories and retention schedules directly rather than assume the older published instruments are current.
+
+Official references:
+- February 2026 General Organization Manual:
+  https://www.loterianacional.gob.mx/documentos/Manual_de_Organizacion_General_de_Loteria_Nacional.pdf
+- Official archival instruments and inventory index:
+  https://www.loterianacional.gob.mx/Transparencia/InstrumentosControlConsultaArchivistica
+
+### Add this sentence to the information request
+
+“Para evitar una búsqueda limitada a una sola unidad o al proveedor histórico, solicito que el requerimiento se turne y se realice búsqueda documentada, al menos, en la Dirección de Tecnologías de la Información y Telecomunicaciones (Gerencia de Sistemas, Subgerencia de Sistemas Sustantivos, Departamento de Desarrollo de Sorteos Electrónicos, Gerencia de Operación y Tecnología, Subgerencia de Operación de Sistemas de Sorteos Electrónicos, Departamento de Centro de Monitoreo y Subgerencia de Base de Datos); Dirección de Ventas (Gerencia de Ventas de Lotería Electrónica y Subgerencia de Comercio Electrónico); Dirección de Operación de Concursos, Juegos y Sorteos; Dirección de Recursos Financieros (Gerencia de Contabilidad y Departamento de Contabilidad de Ingresos); Dirección de Recursos Materiales y Servicios Generales (Gerencia de Adquisiciones); Coordinación de Archivos; y áreas administradoras/validadoras del contrato SICAL. Solicito que se identifique qué unidad respondió por cada grupo documental y qué repositorios físicos o electrónicos fueron consultados.”
+
+### Important scope refinement
+
+The procurement's own contract annex and the 2026 organization manual support a multi-owner search. The manual is an organizational routing instrument, not proof that each named area actually holds every requested field. Ask the agency to identify the actual owner and search locations in its response. The public archival inventory index is evidence that formal inventories exist; because their PDF endpoints could not be inspected here, it is not evidence that any particular SICAL or Chispazo record-series entry exists.
